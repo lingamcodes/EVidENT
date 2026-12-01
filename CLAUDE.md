@@ -83,7 +83,8 @@ follows
   -- people are FRIENDS (request → accept, like LinkedIn); orgs are FOLLOWED (instant).
   --   Request = 'pending' row; accepting adds the mirror row, so a friendship is two
   --   'accepted' rows ("people I follow" queries must filter status = 'accepted').
-  --   Declined = 'rejected' (asker still sees "Requested"). Removing either side
+  --   Declining deletes the request (asker sees "Add friend" again; 'rejected'
+  --   is unused). Removing either side
   --   removes both. Asking someone who asked you accepts theirs. Rules live in
   --   triggers (private.before_follow / after_follow_*); writes only via RPCs
   --   follow_user, unfollow_user, respond_to_request; rows readable by the two parties.

@@ -477,14 +477,15 @@ const JPEG = Buffer.from(
     check('Asking someone who asked you = accepting', back === 'friends' && (await rel(mei, ID.arjun)) === 'friends', back);
     await mei.rpc('unfollow_user', { p_target: ID.arjun });
 
-    // Decline: the asker isn't told (still "requested"); they can cancel.
+    // Decline: the request is removed, so the asker can ask again.
     await mei.rpc('follow_user', { p_target: ID.arjun });
     const { data: dec } = await arjun.rpc('respond_to_request', { p_requester: ID.mei, p_accept: false });
-    check('Declining: no friendship, asker still sees "requested"', dec === 'none' && (await rel(mei, ID.arjun)) === 'requested', dec);
+    check('Declining resets it: asker sees "Add friend" again', dec === 'none' && (await rel(mei, ID.arjun)) === 'none', dec);
     const { data: feedA3 } = await arjun.rpc('get_home_feed', { p_limit: 30 });
     check('…and the request leaves their feed', !feedA3?.some((f) => f.verb === 'request' && f.actor_id === ID.mei));
+    await mei.rpc('follow_user', { p_target: ID.arjun });
     const { data: cancelled } = await mei.rpc('unfollow_user', { p_target: ID.arjun });
-    check('Cancelling a request', cancelled === 'none', cancelled);
+    check('Cancelling a request', cancelled === 'none' && (await rel(arjun, ID.mei)) === 'none', cancelled);
 
     // Invite lists: only accepted friends.
     await mei.rpc('follow_user', { p_target: ID.dev });

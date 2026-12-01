@@ -41,7 +41,7 @@ export async function loadProfile(userId: string): Promise<Profile | null> {
 
 /**
  * How you relate to someone. People become friends by request + accept; orgs are
- * followed instantly. 'requested' = you asked (still pending, or quietly declined);
+ * followed instantly. 'requested' = you asked and they haven't answered yet;
  * 'incoming' = they asked you.
  */
 export type Relation = 'me' | 'friends' | 'following' | 'requested' | 'incoming' | 'none';
@@ -103,7 +103,7 @@ export async function unfollow(targetId: string): Promise<Relation> {
   return data as Relation;
 }
 
-/** Accept or decline someone's friend request (declining doesn't tell them). */
+/** Accept or decline someone's friend request (declining removes it; they can ask again). */
 export async function respondToRequest(requesterId: string, accept: boolean): Promise<Relation> {
   const { data, error } = await supabase.rpc('respond_to_request', { p_requester: requesterId, p_accept: accept });
   if (error) throw error;
