@@ -18,6 +18,7 @@ import {
 } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { loadEventPage, type EventPage } from '@/lib/events';
+import { PREVIEW_COUNT } from '@/lib/lists';
 import {
   answerText,
   loadResponses,
@@ -48,6 +49,16 @@ export default function ResponsesScreen() {
   const [open, setOpen] = useState<string | null>(null); // expanded option id
   const [guest, setGuest] = useState<GuestResponse | null>(null);
   const [exporting, setExporting] = useState<'text' | 'csv' | null>(null);
+  // Lists past PREVIEW_COUNT the host chose to expand (question / option / 'guests').
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const expand = (key: string) => setExpanded((s) => new Set(s).add(key));
+  const preview = <T,>(key: string, items: T[]) => (expanded.has(key) ? items : items.slice(0, PREVIEW_COUNT));
+  const showAll = (key: string, total: number) =>
+    !expanded.has(key) && total > PREVIEW_COUNT ? (
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button label={`Show all ${total}`} variant="ghost" size="sm" onPress={() => expand(key)} />
+      </View>
+    ) : null;
 
   useFocusEffect(
     useCallback(() => {
@@ -165,11 +176,14 @@ export default function ResponsesScreen() {
                   <Text variant="small" tone="subtle">{`${answered.length} answered`}</Text>
                 </View>
                 {q.type === 'short'
-                  ? answered.map((g) => (
-                      <Text key={g.person.id} variant="body" tone="strong">
-                        <Text variant="bodyStrong">{g.person.name.split(' ')[0]}</Text> — {g.answers[q.id].text}
-                      </Text>
-                    ))
+                  ? [
+                      ...preview(q.id, answered).map((g) => (
+                        <Text key={g.person.id} variant="body" tone="strong">
+                          <Text variant="bodyStrong">{g.person.name.split(' ')[0]}</Text> — {g.answers[q.id].text}
+                        </Text>
+                      )),
+                      <View key="more">{showAll(q.id, answered.length)}</View>,
+                    ]
                   : optionPickers(q, data.guests).map(({ option, people }) => (
                       <TallyRow
                         key={option.id}
@@ -180,7 +194,7 @@ export default function ResponsesScreen() {
                         onPress={() => setOpen(open === option.id ? null : option.id)}
                       >
                         <View style={{ gap: spacing.xs }}>
-                          {people.map((g) => {
+                          {preview(option.id, people).map((g) => {
                             const detail = g.answers[q.id]?.options.find((o) => o.id === option.id)?.detail;
                             return (
                               <Pressable key={g.person.id} onPress={() => setGuest(g)} accessibilityRole="button">
@@ -191,6 +205,7 @@ export default function ResponsesScreen() {
                               </Pressable>
                             );
                           })}
+                          {showAll(option.id, people.length)}
                         </View>
                       </TallyRow>
                     ))}
@@ -202,7 +217,7 @@ export default function ResponsesScreen() {
       {/* A: per guest */}
       {data && !!data.guests.length && view === 'guests' && (
         <View style={{ gap: spacing.sm }}>
-          {data.guests.map((g) => (
+          {preview('guests', data.guests).map((g) => (
             <Pressable key={g.person.id} onPress={() => setGuest(g)} accessibilityRole="button" accessibilityLabel={`${g.person.name}'s answers`}>
               <PersonRow
                 name={g.person.name}
@@ -212,6 +227,7 @@ export default function ResponsesScreen() {
               />
             </Pressable>
           ))}
+          {showAll('guests', data.guests.length)}
         </View>
       )}
 

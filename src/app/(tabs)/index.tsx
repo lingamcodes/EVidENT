@@ -23,6 +23,7 @@ import {
 } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { loadMyEvents, parseInviteCode, type MyEvent } from '@/lib/events';
+import { needsReload } from '@/lib/freshness';
 import {
   addSeenKeys,
   advanceSeen,
@@ -159,8 +160,12 @@ export default function HomeScreen() {
   const [inviteIndex, setInviteIndex] = useState(0);
 
   // ── Data ───────────────────────────────────────────────────────────────
+  // Skip reloading if Home loaded under 30 s ago for this account and nothing changed.
+  const loaded = useRef<{ userId?: string; at: number }>({ at: 0 });
   const reload = useCallback(() => {
     if (!userId) return;
+    if (loaded.current.userId === userId && !needsReload(loaded.current.at)) return;
+    loaded.current = { userId, at: Date.now() };
     loadMyGoing().then(setGoing).catch(() => setGoing([]));
     loadMyEvents(userId).then(setHosting).catch(() => setHosting([]));
     loadFeed(FEED_LIMIT).then(setFeed).catch(() => setFeed([]));

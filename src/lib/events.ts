@@ -4,6 +4,7 @@ import type { Question, QuestionType } from '@/components/questionnaire/types';
 import { sizes } from '@/theme/tokens';
 import { combineDateAndTime } from './format';
 import { pickAndUploadImage } from './images';
+import { markDataChanged } from './freshness';
 import { supabase } from './supabase';
 
 export type Person = { id: string; name: string; username: string | null; avatar_url: string | null };
@@ -295,6 +296,7 @@ export async function inviteToEvent(eventId: string, userId: string, inviteeIds:
       { onConflict: 'event_id,invitee_id', ignoreDuplicates: true },
     );
   if (error) throw error;
+  markDataChanged();
 }
 
 export type EventPage = {
@@ -402,6 +404,7 @@ export async function saveEvent(form: EventForm, status: 'draft' | 'published', 
   if (error) throw error;
 
   await syncInvites(id, form.invitees, userId);
+  markDataChanged();
   return id;
 }
 
@@ -439,6 +442,7 @@ async function syncInvites(eventId: string, invitees: Person[], userId: string) 
 export async function deleteEvent(id: string) {
   const { error } = await supabase.from('events').delete().eq('id', id);
   if (error) throw error;
+  markDataChanged();
 }
 
 /** Cover cropped to a square, 1600 × 1600 JPEG at 75% (~250–450 KB). */
@@ -486,5 +490,6 @@ export async function getInvitePreview(code: string): Promise<InvitePreview | nu
 export async function joinByCode(code: string): Promise<string> {
   const { data, error } = await supabase.rpc('join_event_by_code', { code });
   if (error) throw error;
+  markDataChanged();
   return data;
 }

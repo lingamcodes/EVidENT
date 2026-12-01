@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { borders, colors, opacity, radii, sizes, spacing } from '@/theme/tokens';
 import { Avatar } from './Avatar';
@@ -13,16 +13,26 @@ type Props = {
   meId?: string;
   /** Comes first in the row (e.g. the box of people you invited). */
   leading?: ReactNode;
+  /** More people than shown: ends the row with a "+N · See all" tile. */
+  more?: { count: number; onPress: () => void };
 };
 
 /** Everyone going, spread out: a face with the first name underneath. */
-export function ParticipantGrid({ people, meId, leading }: Props) {
+export function ParticipantGrid({ people, meId, leading, more }: Props) {
   return (
     <View style={styles.grid}>
       {leading}
       {people.map((p) => (
         <PersonTile key={p.id} person={p} label={p.id === meId ? 'You' : undefined} />
       ))}
+      {more && more.count > 0 && (
+        <Pressable onPress={more.onPress} accessibilityRole="button" accessibilityLabel={`See all, ${more.count} more`} style={styles.tile}>
+          <View style={styles.moreFace}>
+            <Text variant="label" tone="accent">{`+${more.count}`}</Text>
+          </View>
+          <Text variant="small" tone="accent" align="center" numberOfLines={1}>See all</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -77,6 +87,14 @@ const styles = StyleSheet.create({
   // Same height as a face, so the captions line up.
   faceSlot: { height: sizes.avatar.md, justifyContent: 'center' },
   dimmed: { opacity: opacity.dimmed },
+  moreFace: {
+    width: sizes.avatar.md,
+    height: sizes.avatar.md,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSoft,
+  },
   // Vertical padding is cancelled by negative margin so the faces stay level with the row.
   box: {
     flexDirection: 'row',

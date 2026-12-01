@@ -2,6 +2,7 @@ import type { Href } from 'expo-router';
 
 import type { QuestionType } from '@/components/questionnaire/types';
 import type { Database } from './database.types';
+import { markDataChanged } from './freshness';
 import { supabase } from './supabase';
 
 export type RsvpStatus = Database['public']['Enums']['rsvp_status'];
@@ -26,6 +27,7 @@ export async function setRsvp(eventId: string, status: RsvpStatus | null): Promi
     p_status: status as RsvpStatus,
   });
   if (error) throw error;
+  markDataChanged();
   return data as unknown as RsvpResult;
 }
 
@@ -185,6 +187,7 @@ export async function rsvpWithAnswers(eventId: string, questions: GuestQuestion[
     p_answers: answersPayload(questions, answers),
   });
   if (error) throw error;
+  markDataChanged();
   return data as unknown as RsvpResult;
 }
 
@@ -195,6 +198,7 @@ export async function saveAnswers(eventId: string, questions: GuestQuestion[], a
     p_answers: answersPayload(questions, answers),
   });
   if (error) throw error;
+  markDataChanged();
 }
 
 /** Every question answered (choice questions need a pick; short text needs words). */

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { Linking, Pressable, ScrollView, Share, View } from 'react-native';
+import { FlatList, Linking, Pressable, ScrollView, Share, View } from 'react-native';
 
 import {
   ActionTile,
@@ -35,6 +35,7 @@ import {
   type Person,
 } from '@/lib/events';
 import { formatEventWhen } from '@/lib/format';
+import { PREVIEW_COUNT } from '@/lib/lists';
 import { loadResponses, responsesHref, type EventResponses } from '@/lib/responses';
 import { loadEventSocial, loadParticipants, rsvpHref, setRsvp, socialLine, type EventSocial, type FriendGoing, type RsvpStatus } from '@/lib/rsvp';
 import { sizes, spacing } from '@/theme/tokens';
@@ -54,6 +55,7 @@ export default function EventScreen() {
   // Everyone going — only filled in once you're going yourself.
   const [participants, setParticipants] = useState<FriendGoing[]>([]);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [allGoingOpen, setAllGoingOpen] = useState(false);
   const [sentInvites, setSentInvites] = useState<Person[]>([]);
   // Host: questionnaire responses summary (only for events with questions).
   const [responses, setResponses] = useState<EventResponses | null>(null);
@@ -288,11 +290,12 @@ export default function EventScreen() {
             <View style={{ gap: spacing.md }}>
               <Text variant="eyebrow">{`Going · ${participants.length}`}</Text>
               <ParticipantGrid
-                people={orderedParticipants}
+                people={orderedParticipants.slice(0, PREVIEW_COUNT)}
                 meId={userId}
+                more={{ count: orderedParticipants.length - PREVIEW_COUNT, onPress: () => setAllGoingOpen(true) }}
                 leading={
                   <InvitedBox
-                    people={sentInvites.map((p) => ({
+                    people={sentInvites.slice(0, PREVIEW_COUNT).map((p) => ({
                       id: p.id,
                       name: p.name,
                       avatarUrl: p.avatar_url,
@@ -383,6 +386,24 @@ export default function EventScreen() {
       />
 
       <Dialog
+        visible={allGoingOpen}
+        onClose={() => setAllGoingOpen(false)}
+        title={`Going · ${participants.length}`}
+        actions={<Button label="Done" onPress={() => setAllGoingOpen(false)} fullWidth />}
+      >
+        {/* Virtualised: only the rows on screen are drawn, however big the event. */}
+        <FlatList
+          style={{ maxHeight: sizes.guestListMax }}
+          data={orderedParticipants}
+          keyExtractor={(p) => p.id}
+          contentContainerStyle={{ gap: spacing.sm }}
+          renderItem={({ item }) => (
+            <PersonRow name={item.id === userId ? `${item.name} (you)` : item.name} avatarUrl={item.avatarUrl} />
+          )}
+        />
+      </Dialog>
+
+      <Dialog
         visible={guestsOpen}
         onClose={() => setGuestsOpen(false)}
         title="Guest list"
@@ -409,13 +430,20 @@ export default function EventScreen() {
 }
 
 function GuestGroup({ title, people }: { title: string; people: Person[] }) {
+  const [showAll, setShowAll] = useState(false);
   if (!people.length) return null;
+  const shown = showAll ? people : people.slice(0, PREVIEW_COUNT);
   return (
     <View style={{ gap: spacing.sm }}>
       <Text variant="eyebrow">{`${title} · ${people.length}`}</Text>
-      {people.map((p) => (
+      {shown.map((p) => (
         <PersonRow key={p.id} name={p.name} avatarUrl={p.avatar_url} subtitle={p.username ? `@${p.username}` : undefined} />
       ))}
+      {people.length > shown.length && (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button label={`Show all ${people.length}`} variant="ghost" size="sm" onPress={() => setShowAll(true)} />
+        </View>
+      )}
     </View>
   );
 }
