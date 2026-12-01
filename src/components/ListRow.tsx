@@ -41,7 +41,8 @@ export function ListRow({ label, detail, onPress, tone = 'default', trailing, di
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  // Flush with the section headers (no card around the rows).
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
   divided: { borderTopWidth: borders.hairline, borderTopColor: colors.border },
   pressed: { backgroundColor: colors.pressedTint },
   label: { flexShrink: 0 },

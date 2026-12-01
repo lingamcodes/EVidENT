@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
 
-import { Button, Card, Icon, IconButton, ListRow, Screen, SectionHeader, Text } from '@/components';
+import { Icon, IconButton, ListRow, Screen, SectionHeader, Text } from '@/components';
 import { signOut, useAuth } from '@/lib/auth';
 import { emailSupport, siteUrl } from '@/lib/links';
 import { spacing } from '@/theme/tokens';
@@ -39,9 +39,9 @@ export default function SettingsScreen() {
         <Text variant="title">Settings</Text>
       </View>
 
-      <View style={{ gap: spacing.sm }}>
+      <View style={{ gap: spacing.xs }}>
         <SectionHeader title="Account" />
-        <Card padding="none">
+        <View>
           <ListRow label="Edit profile" onPress={() => router.push('/settings/profile' as Href)} />
           <ListRow label="Email" detail={profile?.email ?? session?.user.email ?? ''} divided />
           <ListRow
@@ -50,48 +50,42 @@ export default function SettingsScreen() {
             divided
           />
           <ListRow label="Sign-in methods" detail={providers} divided />
-        </Card>
+        </View>
       </View>
 
-      <View style={{ gap: spacing.sm }}>
+      <View style={{ gap: spacing.xs }}>
         <SectionHeader title="Privacy & safety" />
-        <Card padding="none">
-          <ListRow label="Blocked accounts" onPress={() => router.push('/settings/blocked' as Href)} />
-        </Card>
+        <ListRow label="Blocked accounts" onPress={() => router.push('/settings/blocked' as Href)} />
       </View>
 
-      <View style={{ gap: spacing.sm }}>
+      <View style={{ gap: spacing.xs }}>
         <SectionHeader title="Notifications" />
-        <Card padding="none">
-          <ListRow label="Push notifications" detail="Coming soon" />
-        </Card>
+        <ListRow label="Push notifications" detail="Coming soon" />
       </View>
 
-      <View style={{ gap: spacing.sm }}>
+      <View style={{ gap: spacing.xs }}>
         <SectionHeader title="Support" />
-        <Card padding="none">
+        <View>
           <ListRow label="Contact us" onPress={() => contact('Evident: question')} />
           <ListRow label="Report a problem" onPress={() => contact('Evident: problem report')} divided />
-        </Card>
+        </View>
       </View>
 
-      <View style={{ gap: spacing.sm }}>
+      <View style={{ gap: spacing.xs }}>
         <SectionHeader title="About" />
-        <Card padding="none">
+        <View>
           <ListRow label="Terms of Service" onPress={() => openPage('/terms')} />
           <ListRow label="Privacy Policy" onPress={() => openPage('/privacy')} divided />
           <ListRow label="Version" detail={Constants.expoConfig?.version ?? '—'} divided />
           {__DEV__ && (
             <ListRow label="Developer: components gallery" onPress={() => router.push('/dev-components')} divided />
           )}
-        </Card>
+        </View>
       </View>
 
-      <View style={{ gap: spacing.sm }}>
-        <Button label="Sign out" variant="secondary" onPress={signOut} fullWidth />
-        <Card padding="none">
-          <ListRow label="Delete account" tone="danger" onPress={() => router.push('/settings/delete-account' as Href)} />
-        </Card>
+      <View>
+        <ListRow label="Sign out" onPress={signOut} />
+        <ListRow label="Delete account" tone="danger" onPress={() => router.push('/settings/delete-account' as Href)} divided />
       </View>
     </Screen>
   );
