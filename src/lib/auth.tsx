@@ -52,7 +52,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
-  const [profileLoaded, setProfileLoaded] = useState(false);
+  // Which account the profile was loaded for (undefined = none yet). Comparing it with
+  // the session's user means a new sign-in counts as loading from its first render —
+  // otherwise the router briefly sees "signed in, not onboarded" and redirects there.
+  const [profileFor, setProfileFor] = useState<string | null | undefined>(undefined);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
@@ -79,17 +82,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfile = useCallback(async () => {
     if (!userId) {
       setProfile(null);
-      setProfileLoaded(true);
+      setProfileFor(null);
       return;
     }
     // Own full row via RPC: other users' email/has_password aren't readable directly.
     const { data } = await supabase.rpc('get_my_profile').maybeSingle();
+    // Ignore a late answer for an account that has since signed out / switched.
+    if (sessionRef.current?.user.id !== userId) return;
     setProfile(data);
-    setProfileLoaded(true);
+    setProfileFor(userId);
   }, [userId]);
 
   useEffect(() => {
-    setProfileLoaded(false);
     refreshProfile();
   }, [refreshProfile]);
 
@@ -115,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthState = {
     session,
     profile,
-    loading: !sessionLoaded || (!!session && !profileLoaded),
+    loading: !sessionLoaded || (!!session && profileFor !== session.user.id),
     passwordRecovery,
     refreshProfile,
     finishPasswordRecovery: () => setPasswordRecovery(false),

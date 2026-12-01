@@ -1,6 +1,7 @@
 import { Caprasimo_400Regular } from '@expo-google-fonts/caprasimo';
 import { Figtree_400Regular, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
 import { useFonts } from 'expo-font';
+import { useState } from 'react';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -35,20 +36,34 @@ export default function RootLayout() {
 function RootNavigator() {
   const { session, profile, loading, passwordRecovery, notice, dismissNotice } = useAuth();
 
-  // Wait for the stored session and profile so the wrong screen never flashes.
-  if (loading) return null;
-
-  const signedIn = !!session && !passwordRecovery;
-  const onboarded = !!profile?.onboarded_at;
+  // Which part of the app is reachable. Decided only once the session AND that
+  // account's profile are loaded; while a new profile loads (e.g. right after
+  // signing in) the previous decision stays, so the navigator never unmounts and
+  // never briefly routes to onboarding.
+  const current = loading
+    ? null
+    : {
+        hasSession: !!session,
+        recovery: !!session && passwordRecovery,
+        signedIn: !!session && !passwordRecovery,
+        onboarded: !!profile?.onboarded_at,
+      };
+  const [decided, setDecided] = useState(current);
+  // Adopt a new decision once loaded (React's "adjust state during render" pattern).
+  if (current && JSON.stringify(current) !== JSON.stringify(decided)) setDecided(current);
+  // First launch: keep the splash until the stored session and profile are known.
+  const routes = current ?? decided;
+  if (!routes) return null;
+  const { hasSession, recovery, signedIn, onboarded } = routes;
 
   return (
     <>
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={!session}>
+        <Stack.Protected guard={!hasSession}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
 
-        <Stack.Protected guard={!!session && passwordRecovery}>
+        <Stack.Protected guard={recovery}>
           <Stack.Screen name="reset-password" />
         </Stack.Protected>
 
