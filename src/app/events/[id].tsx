@@ -12,6 +12,7 @@ import {
   Dialog,
   Divider,
   DropdownMenu,
+  EventPageSkeleton,
   Icon,
   IconButton,
   InvitedBox,
@@ -135,7 +136,7 @@ export default function EventScreen() {
     return (
       <Screen>
         {backButton}
-        <Text variant="body" tone={error ? 'danger' : 'muted'}>{error ?? 'Loading…'}</Text>
+        {error ? <Text variant="body" tone="danger">{error}</Text> : <EventPageSkeleton />}
       </Screen>
     );
   }

@@ -10,6 +10,7 @@ import {
   Icon,
   IconButton,
   PersonRow,
+  ResponsesSkeleton,
   Screen,
   SegmentedControl,
   TallyRow,
@@ -130,7 +131,7 @@ export default function ResponsesScreen() {
         </Text>
       </View>
 
-      {!data && <Text variant="body" tone={error ? 'danger' : 'muted'}>{error ?? 'Loading…'}</Text>}
+      {!data && (error ? <Text variant="body" tone="danger">{error}</Text> : <ResponsesSkeleton />)}
       {data && !data.questions.length && <Text variant="body" tone="muted">This event has no questions.</Text>}
       {data && !!data.questions.length && !data.guests.length && (
         <Text variant="body" tone="muted">No responses yet — they appear here as guests RSVP.</Text>

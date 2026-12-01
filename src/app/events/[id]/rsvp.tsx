@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { AnswerPreview, Button, Card, ChoiceRow, Dialog, IconButton, Input, Screen, Text } from '@/components';
+import { AnswerPreview, Button, Card, ChoiceRow, Dialog, FormSkeleton, IconButton, Input, Screen, Text } from '@/components';
 import { isAllergyOption } from '@/components/questionnaire/types';
 import { useAuth } from '@/lib/auth';
 import { directionsUrl, loadEventPage, type EventPage } from '@/lib/events';
@@ -115,7 +115,11 @@ export default function RsvpScreen() {
     return (
       <Screen>
         <IconButton icon={<Text variant="heading">‹</Text>} onPress={back} accessibilityLabel="Back" variant="ghost" />
-        <Text variant="body" tone={error ? 'danger' : 'muted'}>{error ?? (loaded ? 'This event is not available.' : 'Loading…')}</Text>
+        {error || loaded ? (
+          <Text variant="body" tone={error ? 'danger' : 'muted'}>{error ?? 'This event is not available.'}</Text>
+        ) : (
+          <FormSkeleton fields={3} />
+        )}
       </Screen>
     );
   }

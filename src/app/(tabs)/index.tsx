@@ -3,16 +3,19 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { ScrollView, View } from 'react-native';
 
 import {
+  ActivityListSkeleton,
   ActivityRow,
   Bold,
   Button,
   Card,
   EventCard,
   EventCarousel,
+  EventCarouselSkeleton,
   Icon,
   IconButton,
   Input,
   InviteCard,
+  InviteCardSkeleton,
   PeekStrip,
   Screen,
   ScrollPanel,
@@ -262,7 +265,7 @@ export default function HomeScreen() {
 
               <View style={{ gap: spacing.sm }}>
                 <SectionHeader title="You're going" />
-                {going === null && <Text variant="small" tone="muted">Loading…</Text>}
+                {going === null && <EventCarouselSkeleton cardWidth={cardWidth} />}
                 {going?.length === 0 && (
                   <Card>
                     <Text variant="body" tone="strong">Nothing lined up yet. Check your invites below, or find something in Explore.</Text>
@@ -289,7 +292,7 @@ export default function HomeScreen() {
 
               <View style={{ gap: spacing.sm }}>
                 <SectionHeader title="Your events" />
-                {hosting === null && <Text variant="small" tone="muted">Loading…</Text>}
+                {hosting === null && <EventCarouselSkeleton cardWidth={cardWidth} />}
                 {hosting?.length === 0 && (
                   <Card>
                     <Text variant="body" tone="strong">No events yet. Tap the + below to host one.</Text>
@@ -351,7 +354,7 @@ export default function HomeScreen() {
                   viewFriends();
                 }}
               >
-                {feed === null && <Text variant="small" tone="muted">Loading…</Text>}
+                {feed === null && <ActivityListSkeleton />}
                 {feed?.length === 0 && (
                   <Text variant="body" tone="muted">When people you follow host or join public events, it shows up here.</Text>
                 )}
@@ -396,7 +399,7 @@ export default function HomeScreen() {
                   {!!inviteInput.trim() && <Button label="Open invite" variant="secondary" size="sm" onPress={openInvite} fullWidth />}
                 </View>
 
-                {shownInvites === null && <Text variant="small" tone="muted">Loading…</Text>}
+                {shownInvites === null && <InviteCardSkeleton />}
                 {shownInvites?.length === 0 && <Text variant="body" tone="muted">No invites waiting for a reply.</Text>}
                 {!!shownInvites?.length && (
                   <SlidePager height="content" onPullBack={goToEvents} onIndexChange={setInviteIndex}>

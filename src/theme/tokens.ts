@@ -61,6 +61,8 @@ export const colors = {
   background: palette.sand,
   surface: palette.sandDeep,
   surfaceSunken: palette.neutral200,
+  /** Loading placeholders (skeleton shapes). */
+  skeleton: palette.neutral200,
   surfaceRaised: palette.neutral100,
 
   text: palette.ink,
@@ -169,6 +171,11 @@ export const sizes = {
   tabsRowHeight: 40,
   /** Home: thin "back to Your events" strip shown at the top of slide 2. */
   peekStrip: 36,
+  /** Skeleton text lines: body / title. */
+  skeletonLine: 12,
+  skeletonTitle: 20,
+  /** Skeleton stand-in for an input field. */
+  skeletonField: 48,
   /** Responses summary: height of an option's count bar. */
   tallyBar: 6,
   /** Event page: one face + first name in the participants grid. */
@@ -196,6 +203,17 @@ export const opacity = {
   dimmed: 0.5,
   /** Floating buttons while pressed. */
   pressed: 0.8,
+  /** Skeleton pulse: faintest point of the fade. */
+  skeletonLow: 0.45,
+} as const;
+
+/* ── Motion (ms) ── */
+export const motion = {
+  /** Loading placeholders only appear if loading takes longer than this (no flash). */
+  skeletonDelay: 200,
+  skeletonFadeIn: 150,
+  /** One half of the skeleton pulse (fade out, then back in). */
+  skeletonPulse: 800,
 } as const;
 
 /* ── Shadows (RN boxShadow strings) ── */

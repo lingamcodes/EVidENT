@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { Button, Screen, Text } from '@/components';
+import { Button, FormSkeleton, Screen, Text } from '@/components';
 import { EventForm } from '@/components/event-form/EventForm';
 import { loadEventForm, type EventForm as Form } from '@/lib/events';
 
@@ -20,7 +20,7 @@ export default function EditEventScreen() {
 
   return (
     <Screen>
-      <Text variant="body" tone={error ? 'danger' : 'muted'}>{error ?? 'Loading…'}</Text>
+      {error ? <Text variant="body" tone="danger">{error}</Text> : <FormSkeleton fields={5} />}
       {error && <Button label="Back" variant="secondary" onPress={() => router.back()} />}
     </Screen>
   );
