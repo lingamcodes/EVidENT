@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
@@ -22,6 +22,7 @@ export type Database = {
           id: string
           posted_by: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -61,6 +62,7 @@ export type Database = {
           invited_by: string
           invitee_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -106,6 +108,7 @@ export type Database = {
           position: number
           question_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           label: string
@@ -139,6 +142,7 @@ export type Database = {
           text: string
           type: Database["public"]["Enums"]["question_type"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -192,6 +196,7 @@ export type Database = {
           updated_at: string
           visibility: Database["public"]["Enums"]["event_visibility"]
         }
+        ComputedFields: never
         Insert: {
           allow_guest_invites?: boolean
           capacity?: number | null
@@ -255,6 +260,7 @@ export type Database = {
           status: Database["public"]["Enums"]["follow_status"]
           target_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decided_at?: string | null
@@ -298,6 +304,7 @@ export type Database = {
           uploader_id: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -342,6 +349,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -384,6 +392,7 @@ export type Database = {
           rsvp_id: string
           text_answer: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -434,6 +443,7 @@ export type Database = {
           user_id: string
           waitlist_position: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -476,6 +486,7 @@ export type Database = {
           seen_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           item_key: string
           kind: string
@@ -514,6 +525,7 @@ export type Database = {
           onboarded_at: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           account_type?: Database["public"]["Enums"]["account_type"]
           avatar_url?: string | null
@@ -557,15 +569,22 @@ export type Database = {
       }
       can_view_event: { Args: { target_event_id: string }; Returns: boolean }
       check_account: { Args: { lookup_email: string }; Returns: Json }
-      generate_invite_code: { Args: never; Returns: string }
+      generate_invite_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_event_participants: { Args: { p_event_id: string }; Returns: Json }
       get_event_social: { Args: { p_event_id: string }; Returns: Json }
+      get_followers: {
+        Args: { p_limit?: number; p_offset?: number; p_user: string }
+        Returns: Json
+      }
       get_home_feed: { Args: { p_limit?: number }; Returns: Json }
       get_invite_preview: { Args: { code: string }; Returns: Json }
-      get_my_going: { Args: never; Returns: Json }
-      get_my_invites: { Args: never; Returns: Json }
+      get_my_going: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_my_invites: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_profile: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           account_type: Database["public"]["Enums"]["account_type"]
           avatar_url: string | null
@@ -588,6 +607,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_profile: { Args: { p_user: string }; Returns: Json }
       is_event_host: { Args: { target_event_id: string }; Returns: boolean }
       join_event_by_code: { Args: { code: string }; Returns: string }
       rsvp_with_answers: {

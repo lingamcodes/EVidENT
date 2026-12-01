@@ -15,15 +15,22 @@ type Props = {
   leading?: ReactNode;
   /** More people than shown: ends the row with a "+N · See all" tile. */
   more?: { count: number; onPress: () => void };
+  /** Tap a face (e.g. open their profile). */
+  onPressPerson?: (id: string) => void;
 };
 
 /** Everyone going, spread out: a face with the first name underneath. */
-export function ParticipantGrid({ people, meId, leading, more }: Props) {
+export function ParticipantGrid({ people, meId, leading, more, onPressPerson }: Props) {
   return (
     <View style={styles.grid}>
       {leading}
       {people.map((p) => (
-        <PersonTile key={p.id} person={p} label={p.id === meId ? 'You' : undefined} />
+        <PersonTile
+          key={p.id}
+          person={p}
+          label={p.id === meId ? 'You' : undefined}
+          onPress={onPressPerson ? () => onPressPerson(p.id) : undefined}
+        />
       ))}
       {more && more.count > 0 && (
         <Pressable onPress={more.onPress} accessibilityRole="button" accessibilityLabel={`See all, ${more.count} more`} style={styles.tile}>
@@ -55,29 +62,52 @@ export function ActionTile({ button, label }: { button: ReactNode; label: string
 export function InvitedBox({
   people,
   inviteButton,
+  onPressPerson,
 }: {
   people: (Person & { dimmed?: boolean })[];
   inviteButton?: ReactNode;
+  onPressPerson?: (id: string) => void;
 }) {
   if (!people.length) return inviteButton ? <>{inviteButton}</> : null;
   return (
     <View style={styles.box}>
       {inviteButton}
       {people.map((p) => (
-        <PersonTile key={p.id} person={p} dimmed={p.dimmed} />
+        <PersonTile
+          key={p.id}
+          person={p}
+          dimmed={p.dimmed}
+          onPress={onPressPerson ? () => onPressPerson(p.id) : undefined}
+        />
       ))}
     </View>
   );
 }
 
-function PersonTile({ person, label, dimmed }: { person: Person; label?: string; dimmed?: boolean }) {
+function PersonTile({
+  person,
+  label,
+  dimmed,
+  onPress,
+}: {
+  person: Person;
+  label?: string;
+  dimmed?: boolean;
+  onPress?: () => void;
+}) {
   return (
-    <View style={[styles.tile, dimmed && styles.dimmed]}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={person.name}
+      style={[styles.tile, dimmed && styles.dimmed]}
+    >
       <Avatar name={person.name} uri={person.avatarUrl} size="md" />
       <Text variant="small" tone="strong" align="center" numberOfLines={1}>
         {label ?? person.name.split(' ')[0]}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 

@@ -1,26 +1,23 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Avatar, Button, Divider, Screen, Text } from '@/components';
+import { Button, Divider, Screen } from '@/components';
+import { ProfileView } from '@/components/profile/ProfileView';
 import { signOut, useAuth } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
 
-/** Placeholder profile (design 3c comes later). Account options live here until Settings exists. */
+/** Your own profile (design 3c). */
 export default function YouScreen() {
-  const { profile } = useAuth();
+  const { session, profile } = useAuth();
+  if (!session) return null;
 
   return (
     <Screen>
-      <View style={{ alignItems: 'center', gap: spacing.sm, paddingTop: spacing.lg }}>
-        <Avatar name={profile?.name ?? '?'} uri={profile?.avatar_url} size="xl" />
-        <Text variant="title">{profile?.name}</Text>
-        {profile?.username && <Text variant="small" tone="muted">@{profile.username}</Text>}
-        {profile?.bio && <Text variant="body" tone="strong" align="center">{profile.bio}</Text>}
-      </View>
+      <ProfileView userId={session.user.id} />
 
       <Divider />
 
-      {/* TEMP: these move to a Settings screen. */}
+      {/* TEMP: these move to the Settings screen (next step). */}
       <View style={{ gap: spacing.sm }}>
         <Button
           label={profile?.has_password ? 'Change password' : 'Add a password'}

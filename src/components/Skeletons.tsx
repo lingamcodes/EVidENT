@@ -106,6 +106,33 @@ export function EventPageSkeleton() {
   );
 }
 
+/** A profile: big photo, name, bio, two counts, the main button, event tiles. */
+export function ProfileSkeleton() {
+  return (
+    <Skeleton label="Loading profile" style={styles.page}>
+      <View style={styles.centre}>
+        <Bone shape="circle" height={sizes.avatar.xxl} />
+        <Bone shape="title" width="55%" />
+        <Bone shape="text" width="75%" />
+        <View style={styles.statsRow}>
+          <Bone shape="title" width={60} />
+          <Bone shape="title" width={60} />
+        </View>
+      </View>
+      <Bone height={sizes.skeletonField} radius="pill" />
+      <View style={styles.card}>
+        <Bone aspectRatio={1} radius="none" />
+        <View style={styles.details}>
+          <View style={styles.lines}>
+            <Bone shape="text" width="40%" />
+            <Bone shape="text" width="80%" />
+          </View>
+        </View>
+      </View>
+    </Skeleton>
+  );
+}
+
 /** A form: heading, then labelled fields. */
 export function FormSkeleton({ fields = 4 }: { fields?: number }) {
   return (
@@ -166,4 +193,5 @@ const styles = StyleSheet.create({
   centre: { alignItems: 'center', gap: spacing.sm },
   hostRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
   questionCard: { gap: spacing.md, padding: spacing.lg },
+  statsRow: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'stretch', marginTop: spacing.md },
 });

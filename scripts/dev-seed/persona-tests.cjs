@@ -62,7 +62,7 @@ const JPEG = Buffer.from(
   }
   const anon = createClient(URL, KEY, { auth: { persistSession: false } });
   const { rachel, dev, mei, arjun } = { rachel: P.racheltan, dev: P.devkumar, mei: P.meiling, arjun: P.arjunrao };
-  const sundown = P.sundownrunners, kopi = P.kopiclub;
+  const sundown = P.sundownrunners, kopi = P.kopiclub, hall = P.hallensemble;
 
   // ── Privacy ──────────────────────────────────────────────────────────
   section = 'Privacy';
@@ -381,6 +381,49 @@ const JPEG = Buffer.from(
     const { data: meiInv } = await mei.rpc('get_my_invites');
     const sup = meiInv?.find((i) => i.event_id === EV.supper);
     check('Invites include the RSVP-by deadline (for the banner)', sup && new Date(sup.rsvp_by).getTime() === new Date(closes).getTime(), JSON.stringify(sup?.rsvp_by));
+  }
+
+  // ── Profiles ─────────────────────────────────────────────────────────
+  section = 'Profiles';
+  {
+    // Hall isn't part of Rachel's private supper: the profile must not count it.
+    const { data: rp } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    const { data: hallSees } = await hall.from('events').select('id')
+      .eq('host_id', ID.rachel).eq('status', 'published').gte('date_time', new Date().toISOString());
+    check("Profile counts only events the viewer can see (no private supper for Hall)",
+      rp && rp.upcoming_count === (hallSees?.length ?? -1) && !hallSees?.some((e) => e.id === EV.supper),
+      JSON.stringify({ count: rp?.upcoming_count, visible: hallSees?.map((e) => e.id) }));
+    const { data: mp } = await mei.rpc('get_profile', { p_user: ID.rachel });
+    check('…while Mei (invited) does see it counted', mp && mp.upcoming_count === rp.upcoming_count + 1,
+      JSON.stringify({ mei: mp?.upcoming_count, hall: rp?.upcoming_count }));
+
+    // Rachel follows Dev, and Dev follows Kopi Club → "Followed by 1 friend" on Kopi's profile.
+    const { data: kp } = await rachel.rpc('get_profile', { p_user: ID.kopi });
+    // (The real account may also be a mutual: Rachel follows it in the seed.)
+    check('"Followed by" = people you follow who follow them', kp?.mutual_count === kp?.mutuals?.length && kp.mutuals.some((m) => m.id === ID.dev) && !kp.mutuals.some((m) => [ID.sundown, ID.hall, ID.arjun].includes(m.id)), JSON.stringify(kp?.mutuals));
+    check('…and is_following is false (Rachel doesn\'t follow Kopi)', kp?.is_following === false);
+    const { data: fl } = await rachel.rpc('get_followers', { p_user: ID.kopi });
+    const firstNotFollowed = fl?.findIndex((f) => !f.i_follow) ?? -1;
+    check('Follower list puts people you follow first', fl?.some((f) => f.id === ID.dev && f.i_follow) &&
+      (firstNotFollowed === -1 || fl.slice(firstNotFollowed).every((f) => !f.i_follow)), JSON.stringify(fl?.map((f) => [f.id, f.i_follow])));
+
+    const { data: own } = await rachel.rpc('get_profile', { p_user: ID.rachel });
+    check('Your own profile says is_me', own?.is_me === true);
+    const { data: none } = await rachel.rpc('get_profile', { p_user: '00000000-0000-4000-8000-000000000000' });
+    check('Unknown account → no profile', none === null, JSON.stringify(none));
+
+    const { error: f1 } = await hall.from('follows').insert({ follower_id: ID.hall, target_id: ID.rachel });
+    const { data: after } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    check('Follow works and the count goes up', !f1 && after?.is_following === true && after.followers_count === rp.followers_count + 1, errMsg(f1));
+    await hall.from('follows').delete().eq('follower_id', ID.hall).eq('target_id', ID.rachel);
+    const { data: back } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    check('Unfollow works', back?.is_following === false && back.followers_count === rp.followers_count);
+    const { error: forge } = await rachel.from('follows').insert({ follower_id: ID.dev, target_id: ID.hall });
+    check("Can't make someone else follow a profile", !!forge, errMsg(forge));
+
+    const anon = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error: anonErr } = await anon.rpc('get_profile', { p_user: ID.rachel });
+    check('Signed-out visitors get no profiles', !!anonErr, errMsg(anonErr));
   }
 
   // ── Storage ──────────────────────────────────────────────────────────

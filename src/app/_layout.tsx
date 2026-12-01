@@ -80,6 +80,8 @@ function RootNavigator() {
           <Stack.Screen name="events/[id]/rsvp" />
           <Stack.Screen name="events/[id]/responses" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="profile/[id]/index" />
+          <Stack.Screen name="profile/[id]/followers" />
           <Stack.Screen name="invite/[code]" />
           <Stack.Screen name="dev-components" />
         </Stack.Protected>

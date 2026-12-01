@@ -37,8 +37,12 @@ export function ActivityRow({ children, time, thumbUrl, thumbShape = 'rounded', 
 }
 
 /** Bold span for use inside an ActivityRow sentence. */
-export function Bold({ children }: { children: ReactNode }) {
-  return <Text variant="bodyStrong">{children}</Text>;
+export function Bold({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
+  return (
+    <Text variant="bodyStrong" onPress={onPress} suppressHighlighting accessibilityRole={onPress ? 'link' : undefined}>
+      {children}
+    </Text>
+  );
 }
 
 const styles = StyleSheet.create({

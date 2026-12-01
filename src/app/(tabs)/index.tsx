@@ -27,6 +27,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { loadMyEvents, parseInviteCode, type MyEvent } from '@/lib/events';
 import { needsReload } from '@/lib/freshness';
+import { profileHref } from '@/lib/profiles';
 import {
   addSeenKeys,
   advanceSeen,
@@ -291,7 +292,7 @@ export default function HomeScreen() {
               </View>
 
               <View style={{ gap: spacing.sm }}>
-                <SectionHeader title="Your events" />
+                <SectionHeader title="Your events" actionLabel="See all" onAction={() => router.navigate('/you')} />
                 {hosting === null && <EventCarouselSkeleton cardWidth={cardWidth} />}
                 {hosting?.length === 0 && (
                   <Card>
@@ -372,9 +373,16 @@ export default function HomeScreen() {
                         time={timeAgo(item.at)}
                         thumbUrl={item.thumb}
                         thumbShape={item.verb === 'followed' ? 'circle' : 'rounded'}
-                        onPress={item.event_id ? () => openEvent(item.event_id!) : undefined}
+                        onPress={
+                          item.event_id
+                            ? () => openEvent(item.event_id!)
+                            : item.target_user_id
+                              ? () => router.push(profileHref(item.target_user_id!))
+                              : undefined
+                        }
                       >
-                        <Bold>{item.actor_name}</Bold> {verbText[item.verb]} <Bold>{item.target}</Bold>
+                        <Bold onPress={() => router.push(profileHref(item.actor_id))}>{item.actor_name}</Bold>{' '}
+                        {verbText[item.verb]} <Bold>{item.target}</Bold>
                       </ActivityRow>
                     </View>
                   );

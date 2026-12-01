@@ -37,6 +37,7 @@ import {
 } from '@/lib/events';
 import { formatEventWhen } from '@/lib/format';
 import { PREVIEW_COUNT } from '@/lib/lists';
+import { profileHref } from '@/lib/profiles';
 import { loadResponses, responsesHref, type EventResponses } from '@/lib/responses';
 import { loadEventSocial, loadParticipants, rsvpHref, setRsvp, socialLine, type EventSocial, type FriendGoing, type RsvpStatus } from '@/lib/rsvp';
 import { sizes, spacing } from '@/theme/tokens';
@@ -85,8 +86,7 @@ export default function EventScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const edit = () => router.push({ pathname: '/events/[id]/edit', params: { id } });
   const openAnswers = () => router.push(rsvpHref(id));
-  // TODO(profiles 3b/3c): open the host's profile page once it exists (docs/backlog.md).
-  const openHostProfile = () => showNotice('Profiles are coming soon.');
+  const openProfile = (userId: string) => router.push(profileHref(userId));
 
   /** Guest RSVP. "I'm going" on an event with questions opens the questionnaire instead. */
   const respond = async (status: RsvpStatus | null) => {
@@ -224,7 +224,7 @@ export default function EventScreen() {
         <Text variant="display" align="center">{page.title}</Text>
         {/* Who's running it, prominently — guests may invite people, but it's the host's event. */}
         <Pressable
-          onPress={openHostProfile}
+          onPress={() => openProfile(page.host.id)}
           accessibilityRole="link"
           accessibilityLabel={`Hosted by ${page.host.name}. Open their profile`}
           hitSlop={spacing.sm}
@@ -293,9 +293,11 @@ export default function EventScreen() {
               <ParticipantGrid
                 people={orderedParticipants.slice(0, PREVIEW_COUNT)}
                 meId={userId}
+                onPressPerson={openProfile}
                 more={{ count: orderedParticipants.length - PREVIEW_COUNT, onPress: () => setAllGoingOpen(true) }}
                 leading={
                   <InvitedBox
+                    onPressPerson={openProfile}
                     people={sentInvites.slice(0, PREVIEW_COUNT).map((p) => ({
                       id: p.id,
                       name: p.name,
@@ -399,7 +401,16 @@ export default function EventScreen() {
           keyExtractor={(p) => p.id}
           contentContainerStyle={{ gap: spacing.sm }}
           renderItem={({ item }) => (
-            <PersonRow name={item.id === userId ? `${item.name} (you)` : item.name} avatarUrl={item.avatarUrl} />
+            <Pressable
+              onPress={() => {
+                setAllGoingOpen(false);
+                openProfile(item.id);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={item.name}
+            >
+              <PersonRow name={item.id === userId ? `${item.name} (you)` : item.name} avatarUrl={item.avatarUrl} />
+            </Pressable>
           )}
         />
       </Dialog>
@@ -416,11 +427,11 @@ export default function EventScreen() {
               {page.going.length} of {page.capacity} spots filled
             </Text>
           )}
-          <GuestGroup title="Going" people={page.going} />
-          <GuestGroup title="Waitlist" people={page.waitlist} />
-          <GuestGroup title="Maybe" people={page.maybe} />
-          <GuestGroup title="Invited, no reply yet" people={page.pending} />
-          <GuestGroup title="Can't go" people={page.notGoing} />
+          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Going" people={page.going} />
+          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Waitlist" people={page.waitlist} />
+          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Maybe" people={page.maybe} />
+          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Invited, no reply yet" people={page.pending} />
+          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Can't go" people={page.notGoing} />
           {!page.going.length && !page.maybe.length && !page.pending.length && !page.notGoing.length && (
             <Text variant="body" tone="muted">No guests yet. Invite people from Edit event, or share the link.</Text>
           )}
@@ -430,7 +441,7 @@ export default function EventScreen() {
   );
 }
 
-function GuestGroup({ title, people }: { title: string; people: Person[] }) {
+function GuestGroup({ title, people, onOpen }: { title: string; people: Person[]; onOpen: (id: string) => void }) {
   const [showAll, setShowAll] = useState(false);
   if (!people.length) return null;
   const shown = showAll ? people : people.slice(0, PREVIEW_COUNT);
@@ -438,7 +449,9 @@ function GuestGroup({ title, people }: { title: string; people: Person[] }) {
     <View style={{ gap: spacing.sm }}>
       <Text variant="eyebrow">{`${title} · ${people.length}`}</Text>
       {shown.map((p) => (
-        <PersonRow key={p.id} name={p.name} avatarUrl={p.avatar_url} subtitle={p.username ? `@${p.username}` : undefined} />
+        <Pressable key={p.id} onPress={() => onOpen(p.id)} accessibilityRole="button" accessibilityLabel={p.name}>
+          <PersonRow name={p.name} avatarUrl={p.avatar_url} subtitle={p.username ? `@${p.username}` : undefined} />
+        </Pressable>
       ))}
       {people.length > shown.length && (
         <View style={{ alignItems: 'flex-start' }}>
