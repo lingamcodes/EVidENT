@@ -426,6 +426,61 @@ const JPEG = Buffer.from(
     check('Signed-out visitors get no profiles', !!anonErr, errMsg(anonErr));
   }
 
+  // ── Block & report ───────────────────────────────────────────────────
+  section = 'Block & report';
+  {
+    // Kallang (capacity 2): Arjun + Mei going, Dev waitlisted first. Sundown (host) blocks Arjun.
+    const { data: before } = await dev.rpc('get_event_social', { p_event_id: EV.kallang });
+    const { error: bErr } = await sundown.from('blocks').insert({ blocker_id: ID.sundown, blocked_id: ID.arjun });
+    check('Host blocks a guest', !bErr, errMsg(bErr));
+    const { data: hostRsvps } = await sundown.from('rsvps').select('user_id').eq('event_id', EV.kallang).eq('user_id', ID.arjun);
+    check("…the guest's RSVP on the host's event is removed", !hostRsvps?.length, JSON.stringify(hostRsvps));
+    const { data: after } = await dev.rpc('get_event_social', { p_event_id: EV.kallang });
+    check('…and the freed spot goes to the waitlist (Dev promoted)',
+      before?.my_waitlist_rank === 1 && after?.my_status === 'yes' && after?.my_waitlist_rank === 0, JSON.stringify({ before, after }));
+    const { data: fol } = await arjun.from('follows').select('id').eq('follower_id', ID.arjun).eq('target_id', ID.sundown);
+    check('…follows between them are removed', !fol?.length);
+    const { data: seen } = await arjun.from('events').select('id').eq('id', EV.fiveK);
+    check("Blocked person can't see the blocker's (public) events", !seen?.length);
+    const { data: prof } = await arjun.rpc('get_profile', { p_user: ID.sundown });
+    check("…or the blocker's profile", prof === null, JSON.stringify(prof));
+    const { data: mine } = await sundown.rpc('get_profile', { p_user: ID.arjun });
+    check('Blocker sees a "blocked" profile (to unblock)', mine?.blocked_by_me === true);
+    const { error: refollow } = await arjun.from('follows').insert({ follower_id: ID.arjun, target_id: ID.sundown });
+    check("Can't follow across a block", !!refollow, errMsg(refollow));
+    const { error: reinvite } = await sundown.from('event_invites').insert({ event_id: EV.fiveK, invitee_id: ID.arjun, invited_by: ID.sundown });
+    check("Can't invite across a block", !!reinvite, errMsg(reinvite));
+    const { error: rsvpErr } = await arjun.rpc('set_rsvp', { p_event_id: EV.fiveK, p_status: 'no' });
+    check("Can't RSVP to the blocker's events", /not found/i.test(errMsg(rsvpErr)), errMsg(rsvpErr));
+    const { data: plist } = await rachel.rpc('get_event_participants', { p_event_id: EV.fiveK });
+    check('Other guests still work normally', Array.isArray(plist) && plist.length > 0);
+    const { data: probe } = await mei.rpc('is_blocked_between', { a: ID.sundown, b: ID.arjun });
+    check("Nobody else can probe who blocked whom", probe === false, JSON.stringify(probe));
+    const { data: theirBlocks } = await mei.from('blocks').select('blocker_id');
+    check("Block lists are private", !theirBlocks?.length);
+    const { error: forgeBlock } = await mei.from('blocks').insert({ blocker_id: ID.rachel, blocked_id: ID.dev });
+    check("Can't block on someone else's behalf", !!forgeBlock, errMsg(forgeBlock));
+
+    await sundown.from('blocks').delete().eq('blocker_id', ID.sundown).eq('blocked_id', ID.arjun);
+    const { data: seenAgain } = await arjun.from('events').select('id').eq('id', EV.fiveK);
+    check('Unblock: events visible again', seenAgain?.length === 1);
+
+    // Reports
+    const { error: r1 } = await rachel.from('reports').insert({ reporter_id: ID.rachel, target_user_id: ID.dev, reason: 'spam', details: 'test' });
+    check('Report a person', !r1, errMsg(r1));
+    const { error: r2 } = await rachel.from('reports').insert({ reporter_id: ID.rachel, target_event_id: EV.hike, reason: 'safety' });
+    check('Report an event', !r2, errMsg(r2));
+    const { data: readBack } = await rachel.from('reports').select('id');
+    check("Reports can't be read back by users (review happens in the dashboard)", !readBack?.length);
+    const { error: badReason } = await rachel.from('reports').insert({ reporter_id: ID.rachel, target_user_id: ID.dev, reason: 'nope' });
+    check('Only known reasons are accepted', !!badReason, errMsg(badReason));
+    const { error: forgeReport } = await rachel.from('reports').insert({ reporter_id: ID.dev, target_user_id: ID.mei, reason: 'spam' });
+    check("Can't report in someone else's name", !!forgeReport, errMsg(forgeReport));
+    for (let i = 0; i < 18; i++) await rachel.from('reports').insert({ reporter_id: ID.rachel, target_user_id: ID.dev, reason: 'other' });
+    const { error: limit } = await rachel.from('reports').insert({ reporter_id: ID.rachel, target_user_id: ID.dev, reason: 'other' });
+    check('At most 20 reports a day per person', /tomorrow/i.test(errMsg(limit)), errMsg(limit));
+  }
+
   // ── Storage ──────────────────────────────────────────────────────────
   section = 'Storage';
   {
@@ -444,6 +499,25 @@ const JPEG = Buffer.from(
     const res = await fetch(pub);
     check('Avatar loads by public link (how the app shows it)', res.status === 200, String(res.status));
     await rachel.storage.from('avatars').remove([own]);
+  }
+
+  // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──
+  section = 'Delete account';
+  {
+    const { error: anonDel } = await anon.rpc('delete_my_account');
+    check('Signed-out callers cannot delete anything', !!anonDel, errMsg(anonDel));
+    const { error: delErr } = await arjun.rpc('delete_my_account');
+    check('Arjun deletes his own account', !delErr, errMsg(delErr));
+    const { data: gone } = await rachel.rpc('get_profile', { p_user: ID.arjun });
+    check('…his profile is gone', gone === null);
+    const { data: draft } = await rachel.from('events').select('id').eq('host_id', ID.arjun);
+    const { data: hisFollows } = await rachel.from('follows').select('id').eq('follower_id', ID.arjun);
+    check('…with his events and follows', !draft?.length && !hisFollows?.length);
+    const { error: relogin } = await createClient(URL, KEY, { auth: { persistSession: false } })
+      .auth.signInWithPassword({ email: 'arjunrao@example.com', password: PW });
+    check("…and he can't sign in any more", !!relogin, errMsg(relogin));
+    const { data: rachelStill } = await rachel.rpc('get_profile', { p_user: ID.rachel });
+    check('Nobody else is affected', rachelStill?.is_me === true);
   }
 
   // ── Report ───────────────────────────────────────────────────────────

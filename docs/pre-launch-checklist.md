@@ -55,6 +55,10 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] Accepted trade-off, re-confirm: private-event cover photos have public URLs (anyone with the exact link)
 
 ## Store & legal requirements
+- [ ] **Privacy Policy & Terms wording** — `web/public/privacy.html` / `terms.html` are marked
+      DRAFT placeholders; replace with real text (PDPA: questionnaire answers can be health data)
+- [ ] **Support email** — set `EXPO_PUBLIC_SUPPORT_EMAIL` (Settings → Contact us / Report a problem)
+- [ ] **Review reports** — decide who checks the `reports` table and how often (block & report is built)
 - [ ] **Report & block** for events, photos and profiles, plus a way to act on reports
       (Apple 1.2 / Google UGC policy — apps with user content are rejected without it)
 - [ ] **Privacy policy** (both stores require a URL) and **PDPA** compliance — questionnaire

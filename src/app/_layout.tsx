@@ -82,6 +82,11 @@ function RootNavigator() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="profile/[id]/index" />
           <Stack.Screen name="profile/[id]/followers" />
+          <Stack.Screen name="settings/index" />
+          <Stack.Screen name="settings/profile" />
+          <Stack.Screen name="settings/blocked" />
+          <Stack.Screen name="settings/delete-account" />
+          <Stack.Screen name="report" />
           <Stack.Screen name="invite/[code]" />
           <Stack.Screen name="dev-components" />
         </Stack.Protected>

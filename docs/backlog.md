@@ -18,13 +18,14 @@ live in `pre-launch-checklist.md` instead.
 - [ ] "**Remind**" pending guests (11a guest list)
 - [ ] Notify invitees when they're invited to a private event
 
-## With profiles (3b org / 3c personal)
-- [ ] "followed" feed items link to the person's / org's profile
-- [ ] Host name on event pages links to their profile (already tappable — `openHostProfile`
-      in src/app/events/[id].tsx shows "coming soon"; point it at the profile route)
-- [ ] "See all" on Home's Your events
-- [ ] Settings screen: change password, sign out, delete account (store requirement),
-      edit profile, individual ↔ org switch (locked after onboarding today)
+## With profiles (3b org / 3c personal) — built 2026-12-01
+- [x] "followed" feed items link to the person's / org's profile
+- [x] Host name on event pages links to their profile
+- [x] "See all" on Home's Your events
+- [x] Settings screen: change password, sign out, delete account, edit profile
+- [ ] Individual ↔ org switch (locked after onboarding today) — decide if needed
+- [ ] Notification preferences in Settings (with notifications)
+- [ ] In-app review screen for reports (today: Supabase dashboard → `reports` table)
 
 ## With Explore (8a)
 - [ ] "**Suggested to invite**" in the host's guest list (11a)

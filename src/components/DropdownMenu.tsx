@@ -16,11 +16,13 @@ type Props = {
   items: MenuItem[];
   /** 'up' opens above the trigger (for buttons pinned to the bottom of the screen). */
   direction?: 'up' | 'down';
+  /** 'right' lines the menu up with the trigger's right edge (for ··· at the top right). */
+  align?: 'left' | 'right';
 };
 
 /** A small list of options that opens from a button over a darkened screen; tapping outside closes it. */
-export function DropdownMenu({ visible, onClose, anchor, items, direction = 'down' }: Props) {
-  const { height: screenHeight } = useWindowDimensions();
+export function DropdownMenu({ visible, onClose, anchor, items, direction = 'down', align = 'left' }: Props) {
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   // The chosen action runs only once the menu has fully closed: iOS won't open
   // another popup (e.g. "Leave this event?") while this one is still closing.
   const pending = useRef<(() => void) | null>(null);
@@ -31,10 +33,10 @@ export function DropdownMenu({ visible, onClose, anchor, items, direction = 'dow
   };
   if (!anchor) return null;
 
-  const position =
-    direction === 'up'
-      ? { bottom: screenHeight - anchor.y + spacing.xs, left: anchor.x, minWidth: anchor.width }
-      : { top: anchor.y + anchor.height + spacing.xs, left: anchor.x, minWidth: anchor.width };
+  const vertical =
+    direction === 'up' ? { bottom: screenHeight - anchor.y + spacing.xs } : { top: anchor.y + anchor.height + spacing.xs };
+  const horizontal = align === 'right' ? { right: screenWidth - (anchor.x + anchor.width) } : { left: anchor.x };
+  const position = { ...vertical, ...horizontal, minWidth: anchor.width };
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={runPending}>

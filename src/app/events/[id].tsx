@@ -38,6 +38,7 @@ import {
 import { formatEventWhen } from '@/lib/format';
 import { PREVIEW_COUNT } from '@/lib/lists';
 import { profileHref } from '@/lib/profiles';
+import { reportHref } from '@/lib/safety';
 import { loadResponses, responsesHref, type EventResponses } from '@/lib/responses';
 import { loadEventSocial, loadParticipants, rsvpHref, setRsvp, socialLine, type EventSocial, type FriendGoing, type RsvpStatus } from '@/lib/rsvp';
 import { sizes, spacing } from '@/theme/tokens';
@@ -188,7 +189,14 @@ export default function EventScreen() {
   return (
     <Screen
       // Back arrow slides away as you scroll down and returns when you scroll up.
-      collapsingHeader={<View style={{ flexDirection: 'row' }}>{backButton}</View>}
+      collapsingHeader={
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {backButton}
+          {!page.isHost && published && (
+            <EventMoreButton onReport={() => router.push(reportHref({ eventId: page.id, name: page.title }))} />
+          )}
+        </View>
+      }
       footer={
         page.isHost ? (
           <>
@@ -568,5 +576,34 @@ function GuestStatus({ social, busy, onRespond }: Omit<GuestProps, 'onOpenAnswer
         </View>
       </View>
     </Card>
+  );
+}
+
+/** ··· on someone else's event: Report event. */
+function EventMoreButton({ onReport }: { onReport: () => void }) {
+  const anchorRef = useRef<ComponentRef<typeof View>>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const openMenu = () =>
+    anchorRef.current?.measureInWindow((x, y, width, height) => {
+      setAnchor({ x, y, width, height });
+      setOpen(true);
+    });
+
+  return (
+    <View ref={anchorRef} collapsable={false}>
+      <IconButton icon={<Text variant="heading">···</Text>} onPress={openMenu} accessibilityLabel="More options" variant="ghost" />
+      <DropdownMenu
+        visible={open}
+        onClose={() => setOpen(false)}
+        anchor={anchor}
+        align="right"
+        items={[
+          { label: 'Report event', onPress: onReport, tone: 'danger' },
+          { label: 'Cancel', onPress: () => {} },
+        ]}
+      />
+    </View>
   );
 }

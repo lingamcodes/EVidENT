@@ -16,6 +16,8 @@ export type Profile = {
   account_type: 'individual' | 'org';
   is_me: boolean;
   is_following: boolean;
+  /** You blocked them: the profile shows only Unblock. (If they blocked you, there's no profile.) */
+  blocked_by_me: boolean;
   followers_count: number;
   /** Only events you can see (public, or private ones you're part of). */
   upcoming_count: number;

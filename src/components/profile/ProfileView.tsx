@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
@@ -15,10 +15,13 @@ import {
   type Profile,
   type ProfileEvent,
 } from '@/lib/profiles';
+import { blockUser, reportHref, unblockUser } from '@/lib/safety';
 import { spacing } from '@/theme/tokens';
 import { Avatar } from '../Avatar';
 import { Button } from '../Button';
 import { CoverGrid } from '../CoverGrid';
+import { Dialog } from '../Dialog';
+import { DropdownMenu, type MenuAnchor } from '../DropdownMenu';
 import { EventTile } from '../EventTile';
 import { FaceRow } from '../FaceRow';
 import { Icon } from '../Icon';
@@ -32,12 +35,10 @@ type Props = {
   userId: string;
   /** Show ‹ back (a pushed profile); the You tab has nowhere to go back to. */
   showBack?: boolean;
-  /** ··· on your own profile (Settings). */
+  /** ··· on your own profile (default: Settings). */
   onOwnMore?: () => void;
-  /** Edit on your own profile. */
+  /** Edit on your own profile (default: Edit profile). */
   onEdit?: () => void;
-  /** ··· on someone else's profile (block / report). */
-  onOtherMore?: (profile: Profile) => void;
 };
 
 type Tab = 'upcoming' | 'past';
@@ -47,7 +48,12 @@ type Tab = 'upcoming' | 'past';
  * Events held + Followers/Friends, Follow or Edit, "Followed by N friends", then
  * Upcoming (event tiles) and Archive (cover grid). Only events you can see appear.
  */
-export function ProfileView({ userId, showBack = false, onOwnMore, onEdit, onOtherMore }: Props) {
+export function ProfileView({
+  userId,
+  showBack = false,
+  onOwnMore = () => router.push('/settings' as Href),
+  onEdit = () => router.push('/settings/profile' as Href),
+}: Props) {
   const { session, showNotice } = useAuth();
   const myId = session?.user.id;
 
@@ -57,6 +63,17 @@ export function ProfileView({ userId, showBack = false, onOwnMore, onEdit, onOth
   const [tab, setTab] = useState<Tab>('upcoming');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // ··· on someone else's profile: Report / Block.
+  const moreRef = useRef<ComponentRef<typeof View>>(null);
+  const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+
+  const reload = useCallback(() => {
+    loadProfile(userId)
+      .then(setProfile)
+      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load this profile.'));
+  }, [userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -88,6 +105,40 @@ export function ProfileView({ userId, showBack = false, onOwnMore, onEdit, onOth
     }
   };
 
+  const openMenu = () =>
+    moreRef.current?.measureInWindow((x, y, width, height) => {
+      setMenuAnchor({ x, y, width, height });
+      setMenuOpen(true);
+    });
+
+  const block = async () => {
+    if (!profile || !myId) return;
+    setConfirmBlock(false);
+    try {
+      await blockUser(myId, profile.id);
+      showNotice(`Blocked ${profile.name}.`);
+      reload();
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not block.');
+    }
+  };
+
+  const unblock = async () => {
+    if (!profile || !myId) return;
+    setBusy(true);
+    try {
+      await unblockUser(myId, profile.id);
+      showNotice(`Unblocked ${profile.name}.`);
+      reload();
+      loadProfileEvents(userId, 'upcoming').then(setUpcoming).catch(() => {});
+      loadProfileEvents(userId, 'past').then(setPast).catch(() => {});
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not unblock.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const header = (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
       {showBack ? (
@@ -100,13 +151,44 @@ export function ProfileView({ userId, showBack = false, onOwnMore, onEdit, onOth
       ) : (
         <View />
       )}
-      {profile && (profile.is_me ? onOwnMore : onOtherMore) && (
-        <IconButton
-          icon={<Text variant="heading">···</Text>}
-          onPress={() => (profile.is_me ? onOwnMore?.() : onOtherMore?.(profile))}
-          accessibilityLabel={profile.is_me ? 'Settings' : 'More options'}
-          variant="ghost"
-        />
+      {profile && (
+        <View ref={moreRef} collapsable={false}>
+          <IconButton
+            icon={<Text variant="heading">···</Text>}
+            onPress={profile.is_me ? onOwnMore : openMenu}
+            accessibilityLabel={profile.is_me ? 'Settings' : 'More options'}
+            variant="ghost"
+          />
+        </View>
+      )}
+      {profile && !profile.is_me && (
+        <>
+          <DropdownMenu
+            visible={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            anchor={menuAnchor}
+            align="right"
+            items={[
+              { label: `Report ${profile.name.split(' ')[0]}`, onPress: () => router.push(reportHref({ userId: profile.id, name: profile.name })) },
+              profile.blocked_by_me
+                ? { label: 'Unblock', onPress: unblock }
+                : { label: 'Block', onPress: () => setConfirmBlock(true), tone: 'danger' },
+              { label: 'Cancel', onPress: () => {} },
+            ]}
+          />
+          <Dialog
+            visible={confirmBlock}
+            onClose={() => setConfirmBlock(false)}
+            title={`Block ${profile.name}?`}
+            message="You won't see each other's profiles, events or activity, and you'll stop following each other. They'll be removed from your events. They aren't told."
+            actions={
+              <>
+                <Button label="Cancel" variant="secondary" size="sm" onPress={() => setConfirmBlock(false)} />
+                <Button label="Block" variant="danger" size="sm" onPress={block} />
+              </>
+            }
+          />
+        </>
       )}
     </View>
   );
@@ -122,6 +204,22 @@ export function ProfileView({ userId, showBack = false, onOwnMore, onEdit, onOth
         ) : (
           <ProfileSkeleton />
         )}
+      </>
+    );
+  }
+
+  if (profile.blocked_by_me) {
+    return (
+      <>
+        {header}
+        <View style={{ alignItems: 'center', gap: spacing.md }}>
+          <Avatar name={profile.name} uri={profile.avatar_url} size="xxl" />
+          <Text variant="title" align="center">{profile.name}</Text>
+          <Text variant="body" tone="muted" align="center">
+            {`You've blocked ${profile.name.split(' ')[0]}. You won't see each other's profiles, events or activity.`}
+          </Text>
+        </View>
+        <Button label="Unblock" variant="secondary" onPress={unblock} disabled={busy} fullWidth />
       </>
     );
   }
@@ -151,7 +249,7 @@ export function ProfileView({ userId, showBack = false, onOwnMore, onEdit, onOth
       </View>
 
       {profile.is_me ? (
-        <Button label="Edit profile" variant="secondary" onPress={onEdit ?? (() => {})} fullWidth />
+        <Button label="Edit profile" variant="secondary" onPress={onEdit} fullWidth />
       ) : (
         <Button
           label={profile.is_following ? 'Following' : 'Follow'}

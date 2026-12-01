@@ -78,7 +78,23 @@ users
 follows
   id, target_id (→users), follower_id (→users),
   status ('pending' | 'accepted' | 'rejected'), created_at, decided_at
-  -- schema only, no gating logic built in MVP
+  -- schema only, no gating logic built in MVP (follow = instant 'accepted')
+  -- profiles: get_profile(user) (counts only events the caller can see,
+  --   "followed by" = people you follow who follow them), get_followers(user)
+
+blocks                     -- either side blocking hides both from each other
+  blocker_id (→users), blocked_id (→users), created_at
+  -- enforced via public.is_blocked_between(a, b) (answers only for the caller's
+  --   own pairs) in can_view_event, follows/invites insert, feed, invites,
+  --   participants, profiles, followers. Blocking removes follows both ways and
+  --   the blocked person's RSVPs/invites on the blocker's events (waitlist promoted)
+
+reports                    -- insert-only for users; reviewed in the dashboard
+  id, reporter_id, target_user_id | target_event_id, reason, details,
+  status ('open' | 'reviewed' | 'actioned'), created_at   -- max 20/day/person
+
+-- delete_my_account(): deletes the caller's auth user → cascades everything;
+--   the app removes their Storage files first (SQL can't delete storage objects)
 
 events
   id, host_id (→users), title, description, date_time, location,
