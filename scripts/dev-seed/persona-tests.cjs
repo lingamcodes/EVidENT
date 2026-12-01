@@ -397,6 +397,20 @@ const JPEG = Buffer.from(
     check('…while Mei (invited) does see it counted', mp && mp.upcoming_count === rp.upcoming_count + 1,
       JSON.stringify({ mei: mp?.upcoming_count, hall: rp?.upcoming_count }));
 
+    // Events attended: your own count = all past events you were going to; others see public ones only.
+    const { data: meiRsvps } = await mei.from('rsvps')
+      .select('status, waitlist_position, events(status, visibility, date_time, ends_at)')
+      .eq('user_id', ID.mei).eq('status', 'yes').is('waitlist_position', null);
+    const pastGoing = (meiRsvps ?? []).filter((r) => r.events?.status === 'published'
+      && new Date(r.events.ends_at ?? r.events.date_time) < new Date());
+    const { data: meiOwn } = await mei.rpc('get_profile', { p_user: ID.mei });
+    const { data: meiByHall } = await hall.rpc('get_profile', { p_user: ID.mei });
+    check('Events attended (own) counts every past event you went to', meiOwn?.attended_count === pastGoing.length,
+      JSON.stringify({ count: meiOwn?.attended_count, expected: pastGoing.length }));
+    check('…others see only the public ones',
+      meiByHall?.attended_count === pastGoing.filter((r) => r.events.visibility === 'public').length,
+      JSON.stringify({ hall: meiByHall?.attended_count }));
+
     // Rachel follows Dev, and Dev follows Kopi Club → "Followed by 1 friend" on Kopi's profile.
     const { data: kp } = await rachel.rpc('get_profile', { p_user: ID.kopi });
     // (The real account may also be a mutual: Rachel follows it in the seed.)
@@ -506,8 +520,12 @@ const JPEG = Buffer.from(
   {
     const { error: anonDel } = await anon.rpc('delete_my_account');
     check('Signed-out callers cannot delete anything', !!anonDel, errMsg(anonDel));
+    // Someone reported Arjun: that mustn't stop him deleting his account.
+    await mei.from('reports').insert({ reporter_id: ID.mei, target_user_id: ID.arjun, reason: 'spam' });
+    const { error: noTarget } = await mei.from('reports').insert({ reporter_id: ID.mei, reason: 'spam' });
+    check('A report needs a person or event', !!noTarget, errMsg(noTarget));
     const { error: delErr } = await arjun.rpc('delete_my_account');
-    check('Arjun deletes his own account', !delErr, errMsg(delErr));
+    check('Arjun deletes his own account (even though he was reported)', !delErr, errMsg(delErr));
     const { data: gone } = await rachel.rpc('get_profile', { p_user: ID.arjun });
     check('…his profile is gone', gone === null);
     const { data: draft } = await rachel.from('events').select('id').eq('host_id', ID.arjun);

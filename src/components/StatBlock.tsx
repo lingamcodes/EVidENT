@@ -3,7 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { spacing } from '@/theme/tokens';
 import { Text } from './Text';
 
-/** A big number over a small caps label ("48 · Events held"). */
+/** A big number over a small caps label ("12 · Events attended"). */
 export function StatBlock({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   return (
     <Pressable

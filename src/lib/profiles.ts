@@ -22,6 +22,8 @@ export type Profile = {
   /** Only events you can see (public, or private ones you're part of). */
   upcoming_count: number;
   past_count: number;
+  /** Past events they were going to: all of yours; only public ones for anyone else. */
+  attended_count: number;
   /** People you follow who follow this profile ("Followed by N friends"). */
   mutual_count: number;
   mutuals: { id: string; name: string; avatar_url: string | null }[];

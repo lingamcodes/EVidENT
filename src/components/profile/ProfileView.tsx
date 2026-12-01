@@ -35,8 +35,8 @@ type Props = {
   userId: string;
   /** Show ‹ back (a pushed profile); the You tab has nowhere to go back to. */
   showBack?: boolean;
-  /** ··· on your own profile (default: Settings). */
-  onOwnMore?: () => void;
+  /** Settings button on your own profile (default: /settings). */
+  onSettings?: () => void;
   /** Edit on your own profile (default: Edit profile). */
   onEdit?: () => void;
 };
@@ -45,13 +45,13 @@ type Tab = 'upcoming' | 'past';
 
 /**
  * A profile (designs 3b org / 3c personal — one layout for both): photo, name, bio,
- * Events held + Followers/Friends, Follow or Edit, "Followed by N friends", then
+ * Events attended + Followers/Friends, Follow or Edit + Settings, "Followed by N friends", then
  * Upcoming (event tiles) and Archive (cover grid). Only events you can see appear.
  */
 export function ProfileView({
   userId,
   showBack = false,
-  onOwnMore = () => router.push('/settings' as Href),
+  onSettings = () => router.push('/settings' as Href),
   onEdit = () => router.push('/settings/profile' as Href),
 }: Props) {
   const { session, showNotice } = useAuth();
@@ -139,7 +139,9 @@ export function ProfileView({
     }
   };
 
-  const header = (
+  // Your own profile on the You tab has no top bar (Settings sits beside Edit
+  // profile), so the photo starts at the top.
+  const header = (showBack || (profile && !profile.is_me)) && (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
       {showBack ? (
         <IconButton
@@ -151,12 +153,12 @@ export function ProfileView({
       ) : (
         <View />
       )}
-      {profile && (
+      {profile && !profile.is_me && (
         <View ref={moreRef} collapsable={false}>
           <IconButton
             icon={<Text variant="heading">···</Text>}
-            onPress={profile.is_me ? onOwnMore : openMenu}
-            accessibilityLabel={profile.is_me ? 'Settings' : 'More options'}
+            onPress={openMenu}
+            accessibilityLabel="More options"
             variant="ghost"
           />
         </View>
@@ -224,8 +226,6 @@ export function ProfileView({
     );
   }
 
-  const held = profile.upcoming_count + profile.past_count;
-
   return (
     <>
       {header}
@@ -240,7 +240,7 @@ export function ProfileView({
       </View>
 
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <StatBlock value={held} label="Events held" />
+        <StatBlock value={profile.attended_count} label="Events attended" />
         <StatBlock
           value={profile.followers_count}
           label={followersLabel(profile)}
@@ -249,7 +249,14 @@ export function ProfileView({
       </View>
 
       {profile.is_me ? (
-        <Button label="Edit profile" variant="secondary" onPress={onEdit} fullWidth />
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <Button label="Edit profile" variant="secondary" onPress={onEdit} fullWidth />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button label="Settings" variant="secondary" onPress={onSettings} fullWidth />
+          </View>
+        </View>
       ) : (
         <Button
           label={profile.is_following ? 'Following' : 'Follow'}
