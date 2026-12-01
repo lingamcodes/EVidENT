@@ -1,0 +1,78 @@
+-- get_profile: + photos for the profile slideshow (main first, then newest first).
+
+create or replace function public.get_profile(p_user uuid)
+returns json
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select json_build_object(
+    'id', u.id,
+    'name', u.name,
+    'username', u.username,
+    'avatar_url', u.avatar_url,
+    'bio', u.bio,
+    'city', u.city,
+    'account_type', u.account_type,
+    'is_private', u.is_private,
+    'photos', coalesce((
+      select json_agg(json_build_object('id', p.id, 'url', p.url)
+                      order by (p.url = u.avatar_url) desc, p.created_at desc)
+      from public.profile_photos p where p.user_id = u.id
+    ), '[]'::json),
+    'is_me', u.id = (select auth.uid()),
+    'relation', private.relation((select auth.uid()), u.id),
+    'blocked_by_me', exists (
+      select 1 from public.blocks b where b.blocker_id = (select auth.uid()) and b.blocked_id = u.id
+    ),
+    -- Friends (people) / followers (orgs). The real number, even on private profiles.
+    'followers_count', (select count(*) from public.follows f where f.target_id = u.id and f.status = 'accepted'),
+    'upcoming_count', (
+      select count(*) from private.profile_events(u.id) pe
+      join public.events e on e.id = pe.event_id
+      where coalesce(e.ends_at, e.date_time) >= now()
+    ),
+    'past_count', (
+      select count(*) from private.profile_events(u.id) pe
+      join public.events e on e.id = pe.event_id
+      where coalesce(e.ends_at, e.date_time) < now()
+    ),
+    'attended_count', (
+      select count(*) from public.rsvps r
+      join public.events e on e.id = r.event_id
+      where r.user_id = u.id and r.status = 'yes' and r.waitlist_position is null
+        and e.status = 'published'
+        and coalesce(e.ends_at, e.date_time) < now()
+        and (u.id = (select auth.uid()) or (e.visibility = 'public' and public.can_view_event(e.id)))
+    ),
+    -- Mutual friends: their friends/followers whom you follow (accepted).
+    'mutual_count', (
+      select count(*) from public.follows f
+      join public.follows mine on mine.follower_id = (select auth.uid()) and mine.target_id = f.follower_id
+        and mine.status = 'accepted'
+      where f.target_id = u.id and f.status = 'accepted'
+    ),
+    'mutuals', coalesce((
+      select json_agg(json_build_object('id', x.id, 'name', x.name, 'avatar_url', x.avatar_url))
+      from (
+        select fu.id, fu.name, fu.avatar_url
+        from public.follows f
+        join public.follows mine on mine.follower_id = (select auth.uid()) and mine.target_id = f.follower_id
+          and mine.status = 'accepted'
+        join public.users fu on fu.id = f.follower_id
+        where f.target_id = u.id and f.status = 'accepted'
+        order by f.created_at desc
+        limit 5
+      ) x
+    ), '[]'::json)
+  )
+  from public.users u
+  where u.id = p_user
+    and u.onboarded_at is not null
+    and (select auth.uid()) is not null
+    -- They blocked you: their profile doesn't exist for you.
+    and not exists (
+      select 1 from public.blocks b where b.blocker_id = u.id and b.blocked_id = (select auth.uid())
+    );
+$$;

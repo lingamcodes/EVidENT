@@ -10,13 +10,15 @@ type Props = {
   when: string;
   where?: string | null;
   coverUrl?: string | null;
+  /** The event's album: swipe through it after the cover. */
+  album?: string[];
   /** Small label on the cover, e.g. "Hosting" / "Going". */
   tag?: string;
   onPress: () => void;
 };
 
 /** Large event card on a profile (design 3b): square cover with the title, then When / Where. */
-export function EventTile({ title, when, where, coverUrl, tag, onPress }: Props) {
+export function EventTile({ title, when, where, coverUrl, album, tag, onPress }: Props) {
   return (
     <Pressable
       onPress={onPress}
@@ -24,13 +26,13 @@ export function EventTile({ title, when, where, coverUrl, tag, onPress }: Props)
       accessibilityLabel={[title, when, where].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <CoverImage uri={coverUrl ?? null} rounded={false}>
+      <CoverImage uri={coverUrl ?? null} album={album} rounded={false}>
         {!!tag && (
-          <View style={styles.tag}>
+          <View style={styles.tag} pointerEvents="none">
             <Tag label={tag} variant="overlay" />
           </View>
         )}
-        <View style={styles.overlay}>
+        <View style={styles.overlay} pointerEvents="none">
           <Text variant="heading" tone="onOverlay" numberOfLines={2}>{title}</Text>
         </View>
       </CoverImage>

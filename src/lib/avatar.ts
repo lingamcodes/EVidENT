@@ -1,12 +1,15 @@
 import { pickAndUploadImage } from './images';
 
-/** Square 512px JPEG at 70% (~50–100 KB), stored at avatars/<userId>/avatar.jpg. */
+/**
+ * Square 1080px JPEG at 75%, stored at avatars/<userId>/photo-<ts>.jpg. Each one is
+ * a new file: once saved as avatar_url it also joins the profile photo slideshow.
+ */
 export function pickAndUploadAvatar(userId: string) {
   return pickAndUploadImage({
     bucket: 'avatars',
-    path: `${userId}/avatar.jpg`,
+    path: `${userId}/photo-${Date.now()}.jpg`,
     aspect: [1, 1],
-    width: 512,
-    quality: 0.7,
+    width: 1080,
+    quality: 0.75,
   });
 }

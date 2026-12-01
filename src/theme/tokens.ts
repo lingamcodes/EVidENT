@@ -171,6 +171,9 @@ export const sizes = {
   tabsRowHeight: 40,
   /** Home: thin "back to Your events" strip shown at the top of slide 2. */
   peekStrip: 36,
+  /** Profile photo slideshow: height = width × this (Telegram-style header), and its progress bars. */
+  profilePhotoAspect: 1,
+  photoSegment: 3,
   /** Skeleton text lines: body / title. */
   skeletonLine: 12,
   skeletonTitle: 20,

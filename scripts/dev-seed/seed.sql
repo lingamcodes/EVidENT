@@ -74,6 +74,15 @@ begin
       where id = f.id;
   end loop;
 
+  -- ── Profile photos: Rachel has a slideshow (3 photos), Dev has one ─────
+  insert into public.profile_photos (user_id, url, created_at) values
+    (rachel, 'https://picsum.photos/seed/evident-rachel-1/1080/1080', now() - interval '20 days'),
+    (rachel, 'https://picsum.photos/seed/evident-rachel-2/1080/1080', now() - interval '10 days'),
+    (rachel, 'https://picsum.photos/seed/evident-rachel-3/1080/1080', now() - interval '1 day'),
+    (dev, 'https://picsum.photos/seed/evident-dev-1/1080/1080', now() - interval '5 days');
+  update public.users set avatar_url = 'https://picsum.photos/seed/evident-rachel-3/1080/1080' where id = rachel;
+  update public.users set avatar_url = 'https://picsum.photos/seed/evident-dev-1/1080/1080' where id = dev;
+
   -- ── Events ─────────────────────────────────────────────────────────────
   insert into public.events (id, host_id, title, description, date_time, ends_at, location, map_link,
                              cover_image, capacity, visibility, status, created_at) values
@@ -134,7 +143,17 @@ begin
     (e_concert, mei, 'yes', null, now() - interval '1 day', now() - interval '1 day'),
     (e_supper, dev, 'yes', null, now() - interval '4 hours', now() - interval '4 hours'),
     (e_supper, mei, 'yes', null, now() - interval '3 hours', now() - interval '3 hours'),
-    (e_hike, rachel, 'yes', null, now() - interval '5 hours', now() - interval '5 hours');
+    (e_hike, rachel, 'yes', null, now() - interval '5 hours', now() - interval '5 hours'),
+    -- Last week's track night (past): Rachel and Dev went
+    (e_past, rachel, 'yes', null, now() - interval '9 days', now() - interval '9 days'),
+    (e_past, dev,    'yes', null, now() - interval '8 days', now() - interval '8 days');
+
+  -- Track night album (Archive cards swipe through these after the cover)
+  insert into public.media (event_id, uploader_id, type, url, created_at) values
+    (e_past, mei,    'photo', 'https://picsum.photos/seed/evident-track-1/1080/1080', now() - interval '7 days'),
+    (e_past, rachel, 'photo', 'https://picsum.photos/seed/evident-track-2/1080/1080', now() - interval '7 days' + interval '1 minute'),
+    (e_past, rachel, 'photo', 'https://picsum.photos/seed/evident-track-3/1080/1080', now() - interval '7 days' + interval '2 minutes'),
+    (e_past, dev,    'photo', 'https://picsum.photos/seed/evident-track-4/1080/1080', now() - interval '7 days' + interval '3 minutes');
   insert into public.event_invites (event_id, invitee_id, invited_by) values
     (e_kopi, dev, kopi), (e_supper, dev, rachel), (e_supper, mei, rachel);
 
@@ -222,7 +241,9 @@ begin
       (e_hawker, dev, 'yes', now() - interval '90 minutes', now() - interval '90 minutes'),
       (e_hawker, mei, 'yes', now() - interval '80 minutes', now() - interval '80 minutes'),
       (e_hawker, arjun, 'yes', now() - interval '70 minutes', now() - interval '70 minutes'),
-      (e_quiz, mei, 'yes', now() - interval '2 days', now() - interval '2 days');
+      (e_quiz, mei, 'yes', now() - interval '2 days', now() - interval '2 days'),
+      -- You went to last week's track night too (shows in your Archive with its album)
+      (e_past, me, 'yes', now() - interval '8 days', now() - interval '8 days');
 
     insert into public.event_invites (event_id, invitee_id, invited_by, created_at) values
       (e_pottery, me, mei, now() - interval '25 minutes'),

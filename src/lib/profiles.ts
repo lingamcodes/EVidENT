@@ -17,6 +17,8 @@ export type Profile = {
   is_me: boolean;
   /** Private: others see only the friends and events they share with this person. */
   is_private: boolean;
+  /** Profile slideshow: main photo (avatar_url) first, then newest first. */
+  photos: { id: string; url: string }[];
   relation: Relation;
   /** You blocked them: the profile shows only Unblock. (If they blocked you, there's no profile.) */
   blocked_by_me: boolean;
@@ -75,6 +77,8 @@ export type ProfileEvent = {
   cover_image: string | null;
   /** They host it (otherwise they're going). */
   hosting: boolean;
+  /** Event photos (from the album), oldest first; up to 30. */
+  album: string[];
 };
 
 /**
