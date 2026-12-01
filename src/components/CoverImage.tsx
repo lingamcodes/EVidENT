@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { colors, radii, sizes } from '@/theme/tokens';
@@ -13,29 +13,17 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-const { fallback, min, max } = sizes.coverAspect;
-const clamp = (ratio: number) => Math.min(max, Math.max(min, ratio));
+const [ratioW, ratioH] = sizes.coverRatio;
 
 /**
- * Event cover whose box follows the photo's own shape (as cropped in the picker),
- * so it is never stretched. Very tall/wide photos are clamped and trimmed at the edges.
+ * Event cover in the standard square box. Covers are cropped square on upload;
+ * older photos in other shapes fill the box (trimmed at the edges, never stretched).
  */
 export function CoverImage({ uri, rounded = true, children, accessibilityLabel }: Props) {
-  const [ratio, setRatio] = useState(fallback);
-
   return (
-    <View style={[styles.box, { aspectRatio: ratio }, rounded && styles.rounded]}>
+    <View style={[styles.box, rounded && styles.rounded]}>
       {uri ? (
-        <Image
-          source={{ uri }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          accessibilityLabel={accessibilityLabel}
-          onLoad={(e) => {
-            const { width, height } = e.source;
-            if (width && height) setRatio(clamp(width / height));
-          }}
-        />
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={accessibilityLabel} />
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.placeholder]} />
       )}
@@ -45,7 +33,7 @@ export function CoverImage({ uri, rounded = true, children, accessibilityLabel }
 }
 
 const styles = StyleSheet.create({
-  box: { width: '100%', overflow: 'hidden' },
+  box: { width: '100%', aspectRatio: ratioW / ratioH, overflow: 'hidden' },
   rounded: { borderRadius: radii.lg },
   placeholder: { backgroundColor: colors.neutralMuted },
 });

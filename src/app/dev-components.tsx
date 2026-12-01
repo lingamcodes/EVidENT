@@ -33,6 +33,13 @@ import {
   Text,
   type Question,
   type QuestionType,
+  ActivityListSkeleton,
+  EventCarouselSkeleton,
+  EventPageSkeleton,
+  FormSkeleton,
+  InviteCardSkeleton,
+  PersonListSkeleton,
+  ResponsesSkeleton,
 } from '@/components';
 import { sizes, spacing } from '@/theme/tokens';
 
@@ -57,6 +64,17 @@ export default function ComponentGallery() {
   return (
     <Screen>
       <IconButton icon={<Text variant="heading">‹</Text>} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
+      <Section title="Loading placeholders">
+        <Text variant="small" tone="muted">Shown only when loading takes over 0.2 s.</Text>
+        <EventCarouselSkeleton />
+        <ActivityListSkeleton rows={3} />
+        <InviteCardSkeleton />
+        <PersonListSkeleton rows={2} />
+        <EventPageSkeleton />
+        <ResponsesSkeleton />
+        <FormSkeleton fields={2} />
+      </Section>
+
       <Section title="Typography">
         <Text variant="display">Display</Text>
         <Text variant="title">Title — Hey Mei</Text>

@@ -1,35 +1,34 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Linking, Share, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import {
   deleteEvent,
+  googleMapsSearchUrl,
   inviteLink,
-  loadFollowing,
   pickAndUploadCover,
   rsvpByConflict,
   saveEvent,
   validateForPublish,
   type EventForm as Form,
   type FormErrors,
-  type Person,
 } from '@/lib/events';
 import { formatDate } from '@/lib/format';
 import { sizes, spacing } from '@/theme/tokens';
 import { AddTile } from '../AddTile';
 import { Button } from '../Button';
-import { ChoiceMarker } from '../ChoiceMarker';
 import { ChoiceRow } from '../ChoiceRow';
 import { CoverImage } from '../CoverImage';
 import { DateTimeField } from '../DateTimeField';
 import { Dialog } from '../Dialog';
 import { Divider } from '../Divider';
+import { Icon } from '../Icon';
 import { IconButton } from '../IconButton';
 import { Input } from '../Input';
+import { InviteFriendsDialog } from '../InviteFriendsDialog';
 import { OptionCard } from '../OptionCard';
 import { PersonChip } from '../PersonChip';
-import { PersonRow } from '../PersonRow';
 import { QuestionnaireSection } from '../questionnaire/QuestionnaireSection';
 import { Screen } from '../Screen';
 import { Text } from '../Text';
@@ -128,6 +127,39 @@ export function EventForm({ initial }: Props) {
   };
   const canShare = !!form.inviteCode && initial.status === 'published';
 
+  // Pickers can't go out of order: on the same day, the end time starts after the
+  // start time and the RSVP-by time stops at the start time.
+  const sameDay = (a: Date | null, b: Date | null) => !!a && !!b && a.toDateString() === b.toDateString();
+  const endTimeMin =
+    form.startTime && (!form.multiDay || !form.endDate || sameDay(form.endDate, form.startDate))
+      ? new Date(form.startTime.getTime() + 60_000)
+      : undefined;
+  const rsvpTimeMax = form.startTime && sameDay(form.rsvpByDate, form.startDate) ? form.startTime : undefined;
+
+  // Hosts can pick friends to invite while creating the event (public or private).
+  const inviteFriends = (
+    <>
+      {form.invitees.length > 0 && (
+        <View style={styles.wrap}>
+          {form.invitees.map((p) => (
+            <PersonChip
+              key={p.id}
+              name={p.name}
+              avatarUrl={p.avatar_url}
+              onRemove={() => set('invitees', form.invitees.filter((x) => x.id !== p.id))}
+            />
+          ))}
+        </View>
+      )}
+      <Button
+        label={form.invitees.length ? `Invite friends · ${form.invitees.length}` : 'Invite friends'}
+        variant="secondary"
+        onPress={() => setInviteOpen(true)}
+        fullWidth
+      />
+    </>
+  );
+
   return (
     <Screen
       footer={
@@ -199,7 +231,13 @@ export function EventForm({ initial }: Props) {
           </View>
           <Text variant="label" tone="subtle">—</Text>
           <View style={styles.flex}>
-            <DateTimeField mode="time" value={form.endTime} onChange={(d) => set('endTime', d)} placeholder="Ends" />
+            <DateTimeField
+              mode="time"
+              value={form.endTime}
+              onChange={(d) => set('endTime', d)}
+              placeholder="Ends"
+              minimumDate={endTimeMin}
+            />
           </View>
         </View>
         {(errors.start || errors.end) && <Text variant="small" tone="danger">{errors.start ?? errors.end}</Text>}
@@ -227,7 +265,14 @@ export function EventForm({ initial }: Props) {
                 />
               </View>
               <View style={styles.flex}>
-                <DateTimeField mode="time" value={form.rsvpByTime} onChange={(d) => set('rsvpByTime', d)} placeholder="Time" size="sm" />
+                <DateTimeField
+                  mode="time"
+                  value={form.rsvpByTime}
+                  onChange={(d) => set('rsvpByTime', d)}
+                  placeholder="Time"
+                  size="sm"
+                  maximumDate={rsvpTimeMax}
+                />
               </View>
             </View>
             <Text variant="small" tone={errors.rsvpBy ? 'danger' : 'subtle'}>
@@ -245,14 +290,25 @@ export function EventForm({ initial }: Props) {
       <View style={styles.stack}>
         <Text variant="eyebrow">Where</Text>
         <Input value={form.location} onChangeText={(v) => set('location', v)} placeholder="Address or place" error={errors.location} />
-        <Input
-          size="sm"
-          value={form.mapLink}
-          onChangeText={(v) => set('mapLink', v)}
-          placeholder="Map or venue link (opens from Directions)"
-          autoCapitalize="none"
-          keyboardType="url"
-        />
+        <View style={styles.row}>
+          <View style={styles.flex}>
+            <Input
+              size="sm"
+              value={form.mapLink}
+              onChangeText={(v) => set('mapLink', v)}
+              placeholder="Map or venue link (opens from Directions)"
+              autoCapitalize="none"
+              keyboardType="url"
+            />
+          </View>
+          {/* Find the place in Google Maps, then Share → Copy link and paste it here. */}
+          <IconButton
+            icon={<Icon name={{ ios: 'map', android: 'map' }} tone="accent" />}
+            onPress={() => Linking.openURL(googleMapsSearchUrl(form.location))}
+            accessibilityLabel="Find it in Google Maps"
+            variant="outline"
+          />
+        </View>
       </View>
 
       <Divider />
@@ -295,27 +351,11 @@ export function EventForm({ initial }: Props) {
               <Text variant="bodyStrong">Unlimited</Text>
             </ChoiceRow>
             {errors.capacity && <Text variant="small" tone="danger">{errors.capacity}</Text>}
+            {inviteFriends}
           </View>
         ) : (
           <View style={styles.stack}>
-            {form.invitees.length > 0 && (
-              <View style={styles.wrap}>
-                {form.invitees.map((p) => (
-                  <PersonChip
-                    key={p.id}
-                    name={p.name}
-                    avatarUrl={p.avatar_url}
-                    onRemove={() => set('invitees', form.invitees.filter((x) => x.id !== p.id))}
-                  />
-                ))}
-              </View>
-            )}
-            <Button
-              label={form.invitees.length ? `Invite friends · ${form.invitees.length}` : 'Invite friends'}
-              variant="secondary"
-              onPress={() => setInviteOpen(true)}
-              fullWidth
-            />
+            {inviteFriends}
             <Button label="Share invite link" variant="outline" onPress={shareInvite} disabled={!canShare} fullWidth />
             {!canShare && (
               <Text variant="small" tone="subtle">Publish first — then anyone with the link can see the event and join.</Text>
@@ -340,6 +380,7 @@ export function EventForm({ initial }: Props) {
               </View>
             )}
             {errors.capacity && <Text variant="small" tone="danger">{errors.capacity}</Text>}
+            {inviteFriends}
           </View>
         )}
       </View>
@@ -361,7 +402,7 @@ export function EventForm({ initial }: Props) {
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
 
-      <InviteDialog
+      <InviteFriendsDialog
         visible={inviteOpen}
         userId={userId}
         selected={form.invitees}
@@ -388,66 +429,6 @@ export function EventForm({ initial }: Props) {
   );
 }
 
-/** "Invite friends": search the people you follow and tick who to invite. */
-function InviteDialog({
-  visible,
-  userId,
-  selected,
-  onDone,
-  onClose,
-}: {
-  visible: boolean;
-  userId?: string;
-  selected: Person[];
-  onDone: (people: Person[]) => void;
-  onClose: () => void;
-}) {
-  const [following, setFollowing] = useState<Person[] | null>(null);
-  const [picked, setPicked] = useState<Person[]>(selected);
-  const [query, setQuery] = useState('');
-
-  useEffect(() => {
-    if (!visible) return;
-    setPicked(selected);
-    setQuery('');
-    if (userId && following === null) loadFollowing(userId).then(setFollowing).catch(() => setFollowing([]));
-  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const q = query.trim().toLowerCase();
-  const shown = (following ?? []).filter(
-    (p) => !q || p.name.toLowerCase().includes(q) || p.username?.toLowerCase().includes(q),
-  );
-  const isPicked = (id: string) => picked.some((p) => p.id === id);
-  const toggle = (p: Person) => setPicked(isPicked(p.id) ? picked.filter((x) => x.id !== p.id) : [...picked, p]);
-
-  return (
-    <Dialog
-      visible={visible}
-      onClose={onClose}
-      title="Invite friends"
-      actions={<Button label={picked.length ? `Done · ${picked.length}` : 'Done'} onPress={() => onDone(picked)} fullWidth />}
-    >
-      <Input size="sm" value={query} onChangeText={setQuery} placeholder="Search people you follow" autoCapitalize="none" />
-      <ScrollView style={styles.dialogList} contentContainerStyle={styles.stack}>
-        {following === null && <Text variant="small" tone="muted">Loading…</Text>}
-        {following?.length === 0 && (
-          <Text variant="small" tone="muted">You don't follow anyone yet. Share the invite link instead.</Text>
-        )}
-        {shown.map((p) => (
-          <Pressable key={p.id} onPress={() => toggle(p)} accessibilityRole="checkbox" accessibilityState={{ checked: isPicked(p.id) }}>
-            <PersonRow
-              name={p.name}
-              avatarUrl={p.avatar_url}
-              subtitle={p.username ? `@${p.username}` : undefined}
-              action={<ChoiceMarker shape="checkbox" checked={isPicked(p.id)} />}
-            />
-          </Pressable>
-        ))}
-      </ScrollView>
-    </Dialog>
-  );
-}
-
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerSpacer: { width: sizes.iconButton },
@@ -457,5 +438,4 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs + 2 },
   flex: { flex: 1 },
   paxInput: { width: sizes.paxInput },
-  dialogList: { maxHeight: sizes.dialogListMax },
 });

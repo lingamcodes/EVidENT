@@ -1,12 +1,12 @@
 import type { Session } from '@supabase/supabase-js';
 import { makeRedirectUri } from 'expo-auth-session';
-import * as QueryParams from 'expo-auth-session/build/QueryParams';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { Database } from './database.types';
 import { supabase } from './supabase';
+import { getQueryParams } from './urlParams';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -37,7 +37,7 @@ const redirectTo = () => makeRedirectUri();
 
 /** Turns the tokens in a Supabase redirect URL into a signed-in session. */
 async function createSessionFromUrl(url: string) {
-  const { params, errorCode } = QueryParams.getQueryParams(url);
+  const { params, errorCode } = getQueryParams(url);
   if (errorCode) throw new Error(params.error_description ?? errorCode);
 
   const { access_token, refresh_token } = params;
@@ -52,7 +52,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
-  const [profileLoaded, setProfileLoaded] = useState(false);
+  // Which account the profile was loaded for (undefined = none yet). Comparing it with
+  // the session's user means a new sign-in counts as loading from its first render —
+  // otherwise the router briefly sees "signed in, not onboarded" and redirects there.
+  const [profileFor, setProfileFor] = useState<string | null | undefined>(undefined);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
@@ -76,20 +79,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  const profileForRef = useRef(profileFor);
+  profileForRef.current = profileFor;
+
   const refreshProfile = useCallback(async () => {
     if (!userId) {
       setProfile(null);
-      setProfileLoaded(true);
+      setProfileFor(null);
       return;
     }
-    // Own full row via RPC: other users' email/has_password aren't readable directly.
-    const { data } = await supabase.rpc('get_my_profile').maybeSingle();
-    setProfile(data);
-    setProfileLoaded(true);
+    for (let attempt = 1; ; attempt++) {
+      // Own full row via RPC: other users' email/has_password aren't readable directly.
+      const { data, error } = await supabase.rpc('get_my_profile').maybeSingle();
+      // Ignore a late answer for an account that has since signed out / switched.
+      if (sessionRef.current?.user.id !== userId) return;
+      if (!error) {
+        setProfile(data);
+        setProfileFor(userId);
+        return;
+      }
+      // A failed request (offline, timeout) is not "no profile": never send an existing
+      // account to onboarding. Keep the profile we have; on first load keep retrying
+      // (the splash stays up) until the connection is back.
+      if (profileForRef.current === userId) return;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(attempt * 2000, 10_000)));
+    }
   }, [userId]);
 
   useEffect(() => {
-    setProfileLoaded(false);
     refreshProfile();
   }, [refreshProfile]);
 
@@ -101,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (invite && !sessionRef.current) setPendingInvite(invite[1].toUpperCase());
 
     // Mark recovery before signing in, so the app never flashes Home/onboarding first.
-    const isRecovery = QueryParams.getQueryParams(url).params.type === 'recovery';
+    const isRecovery = getQueryParams(url).params.type === 'recovery';
     if (isRecovery) setPasswordRecovery(true);
     createSessionFromUrl(url).catch((e) => {
       if (isRecovery) setPasswordRecovery(false);
@@ -115,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthState = {
     session,
     profile,
-    loading: !sessionLoaded || (!!session && !profileLoaded),
+    loading: !sessionLoaded || (!!session && profileFor !== session.user.id),
     passwordRecovery,
     refreshProfile,
     finishPasswordRecovery: () => setPasswordRecovery(false),

@@ -65,7 +65,8 @@ copy or onboarding with it.
 ```
 users
   id, email, name, avatar_url, account_type ('individual' | 'org'), created_at,
-  username (unique, lowercase), bio (≤120), city, has_password, onboarded_at
+  username (unique, lowercase), bio (≤120), city, has_password, onboarded_at,
+  last_seen_friends_at, last_seen_invites_at   -- Home badge watermarks (private)
   -- avatars in Storage bucket 'avatars' at <user_id>/avatar.jpg (512px JPEG)
   -- column grants: others can read only id, name, username, avatar_url, bio, city,
   --   account_type, created_at, onboarded_at. Own full row (email, has_password)
@@ -92,12 +93,27 @@ events
 
 event_invites              -- who can see/join a private event
   id, event_id (→events), invitee_id (→users), invited_by (→users), created_at
+  -- who may insert (can_invite_to_event): host; confirmed-going guests of PUBLIC
+  --   events; on PRIVATE events with allow_guest_invites, invited/RSVPed guests
   -- invite links: join_event_by_code(code); public preview: get_invite_preview(code)
   --   (title, host, when, where, cover — never guests or media)
 
 rsvps
   id, event_id (→events), user_id (→users),
-  status ('yes' | 'no' | 'maybe'), waitlist_position, created_at
+  status ('yes' | 'no' | 'maybe'), waitlist_position, created_at, updated_at
+  -- written ONLY via RPC set_rsvp(event, status|null): visibility, RSVP-by,
+  --   start time, capacity → waitlist (waitlist_position), auto-promotion.
+  --   Guests can't insert/update/delete directly; hosts may update/delete.
+  -- events WITH a questionnaire: "Accept"/"I'm going" only opens the questions;
+  --   you become going via rsvp_with_answers(event, answers), which requires
+  --   every question answered and RSVPs + saves answers in one transaction.
+  --   set_rsvp refuses 'yes' for such events. Shared rules: private.apply_rsvp.
+  -- editing answers later: save_rsvp_answers(event, answers)
+  -- other people's RSVPs are never readable directly; counts/feeds come from
+  --   get_event_social, get_my_going, get_my_invites, get_home_feed
+  --   (feed "is going to" = PUBLIC events only until a privacy setting exists)
+  -- full participant list: get_event_participants(event) — only for confirmed
+  --   going guests (not waitlisted) and the host; everyone else gets []
 
 media
   id, event_id (→events), uploader_id (→users),
@@ -109,9 +125,17 @@ announcements
 notifications
   id, user_id (→users), type, related_event_id, read (boolean), created_at
 
+seen_items                 -- Home badges: items viewed since the watermark (own rows only)
+  user_id (→users), kind ('friends' | 'invites'), item_key, seen_at
+  -- unseen = newer than users.last_seen_<kind>_at AND not here; when all are
+  --   seen the app moves the watermark to the newest item and clears the rows
+
 event_questions            -- RSVP questionnaire (host-defined)
   id, event_id (→events), position, text,
-  type ('short' | 'mc' | 'check'), image_url, created_at
+  type ('short' | 'mc' | 'check'), image_url, important, created_at
+  -- important: host wants answers flagged ("Needs attention") on the host-only
+  --   Responses screen (/events/[id]/responses: summary, by guest, text/CSV export;
+  --   logic in src/lib/responses.ts — "nil/none/N/A" answers don't flag)
 
 event_question_options
   id, question_id (→event_questions), position, label
@@ -144,6 +168,15 @@ One-time CLI setup: `npx supabase login`, then
   (`.env.local`, see `.env.example`); the service_role key never ships.
 - After each migration is applied to dev, regenerate types with `npm run db:types`.
 - Supabase client: `src/lib/supabase.ts`.
+- Test data (dev only): `npm run db:seed-dev` creates 7 fake accounts
+  (`<username>@example.com` / `TestPass123!`) with events, RSVPs, follows and
+  invites to the real account; `npm run db:unseed-dev` removes them all.
+  Scripts in `scripts/dev-seed/`. Never run against prod.
+- Regression test (dev only): `npm run test:dev` signs in as each fake account
+  and exercises privacy, private events/invites, questionnaire RSVPs,
+  capacity/waitlist, deadlines, editing, feed, badges, guest invites, host
+  responses and storage through the real API (~100 checks). Resets the fake data before and after; refuses to run unless
+  `.env.local` points at the linked dev project. Run it after any migration.
 
 ## Styling conventions
 

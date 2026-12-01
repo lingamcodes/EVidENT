@@ -23,6 +23,9 @@ Merging to `main` applies migrations automatically; auth settings are manual.
       the built-in sender is rate-limited and often lands in spam
 - [ ] **Test sign-in on a development build** (not Expo Go) so `evident://`
       links are verified end to end
+- [ ] **Crash & performance reporting** with EAS Observe (`expo-observe`) — set up together
+      with the first development build (it doesn't run in Expo Go); needs `eas init`,
+      `ObserveRoot.wrap` in the root layout, and source map upload
 - [ ] Prod `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` set as
       EAS environment variables (never the service_role key)
 
@@ -34,6 +37,12 @@ Merging to `main` applies migrations automatically; auth settings are manual.
       `associatedDomains` / intent filters in `app.json`
 - [ ] Real App Store / Google Play links on the invite page ("Get the app")
 - [ ] Optional: custom domain (e.g. evident.sg) on Vercel
+
+## Nice-to-have once on a development build
+- [ ] **Share a Google Maps link straight into Evident** (Maps → Share → Evident) and have it
+      auto-fill the venue link on the event form. Needs a share extension (iOS) / share
+      intent filter (Android), e.g. `expo-share-intent` — not possible in Expo Go. Today:
+      the map button beside the venue link opens Maps, then copy + paste the link back.
 
 ## Security settings
 - [ ] Supabase → Authentication → enable **leaked password protection** (flagged by Security Advisor; may need a paid plan)

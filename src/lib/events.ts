@@ -1,8 +1,10 @@
 import * as Linking from 'expo-linking';
 
 import type { Question, QuestionType } from '@/components/questionnaire/types';
+import { sizes } from '@/theme/tokens';
 import { combineDateAndTime } from './format';
 import { pickAndUploadImage } from './images';
+import { markDataChanged } from './freshness';
 import { supabase } from './supabase';
 
 export type Person = { id: string; name: string; username: string | null; avatar_url: string | null };
@@ -156,6 +158,7 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
     id: q.id,
     text: q.text.trim(),
     type: q.type,
+    important: q.important,
     options: q.type === 'short' ? [] : q.options.filter((o) => o.label.trim()).map((o) => ({ id: o.id, label: o.label.trim() })),
   }));
   return { event, questions };
@@ -168,7 +171,7 @@ export async function loadEventForm(id: string): Promise<EventForm> {
     supabase.from('events').select('*').eq('id', id).single(),
     supabase
       .from('event_questions')
-      .select('id, text, type, image_url, position, event_question_options(id, label, position)')
+      .select('id, text, type, image_url, important, position, event_question_options(id, label, position)')
       .eq('event_id', id)
       .order('position'),
     supabase.from('event_invites').select('users!event_invites_invitee_id_fkey(id, name, username, avatar_url)').eq('event_id', id),
@@ -186,6 +189,7 @@ export async function loadEventForm(id: string): Promise<EventForm> {
     text: q.text,
     type: q.type as QuestionType,
     hasPhoto: !!q.image_url,
+    important: q.important,
     options: [...(q.event_question_options ?? [])]
       .sort((a, b) => a.position - b.position)
       .map((o) => ({ id: o.id, label: o.label })),
@@ -226,6 +230,9 @@ export type MyEvent = {
   cover_image: string | null;
   status: string;
   visibility: string;
+  goingCount: number;
+  /** Invited (or joined by link) but no reply yet. */
+  pendingCount: number;
 };
 
 export async function loadMyEvents(userId: string): Promise<MyEvent[]> {
@@ -235,17 +242,61 @@ export async function loadMyEvents(userId: string): Promise<MyEvent[]> {
     .eq('host_id', userId)
     .order('created_at', { ascending: false });
   if (error) throw error;
-  return data;
+  if (!data.length) return [];
+
+  // As host you can read your events' RSVPs and invites directly.
+  const ids = data.map((e) => e.id);
+  const [{ data: rsvps }, { data: invites }] = await Promise.all([
+    supabase.from('rsvps').select('event_id, user_id, status, waitlist_position').in('event_id', ids),
+    supabase.from('event_invites').select('event_id, invitee_id').in('event_id', ids),
+  ]);
+  const replied = new Set((rsvps ?? []).map((r) => `${r.event_id}:${r.user_id}`));
+
+  return data.map((e) => ({
+    ...e,
+    goingCount: (rsvps ?? []).filter((r) => r.event_id === e.id && r.status === 'yes' && r.waitlist_position === null).length,
+    pendingCount: (invites ?? []).filter((i) => i.event_id === e.id && !replied.has(`${e.id}:${i.invitee_id}`)).length,
+  }));
 }
 
-/** People the user follows — who they can invite to private events. */
-export async function loadFollowing(userId: string): Promise<Person[]> {
+/** Friends you can invite: people you follow, not organisations. */
+export async function loadFriends(userId: string): Promise<Person[]> {
   const { data, error } = await supabase
     .from('follows')
-    .select('users!follows_target_id_fkey(id, name, username, avatar_url)')
-    .eq('follower_id', userId);
+    .select('users!follows_target_id_fkey!inner(id, name, username, avatar_url, account_type)')
+    .eq('follower_id', userId)
+    .eq('users.account_type', 'individual');
   if (error) throw error;
-  return (data ?? []).map((r) => r.users).filter((u): u is Person => !!u);
+  return (data ?? [])
+    .map((r) => r.users)
+    .filter((u): u is NonNullable<typeof u> => !!u)
+    .map(({ id, name, username, avatar_url }) => ({ id, name, username, avatar_url }));
+}
+
+/** People you've invited to an event (as a guest you can only see your own invites). */
+export async function loadMySentInvites(eventId: string, userId: string): Promise<Person[]> {
+  const { data, error } = await supabase
+    .from('event_invites')
+    .select('invitee:users!event_invites_invitee_id_fkey(id, name, username, avatar_url)')
+    .eq('event_id', eventId)
+    .eq('invited_by', userId)
+    .order('created_at');
+  if (error) throw error;
+  return (data ?? []).map((r) => r.invitee).filter((u): u is Person => !!u);
+}
+
+/** Invite people as a guest (public events when you're going, or private ones that allow it). */
+export async function inviteToEvent(eventId: string, userId: string, inviteeIds: string[]) {
+  if (!inviteeIds.length) return;
+  const { error } = await supabase
+    .from('event_invites')
+    // Someone else may have invited them already: skip those instead of failing.
+    .upsert(
+      inviteeIds.map((invitee_id) => ({ event_id: eventId, invitee_id, invited_by: userId })),
+      { onConflict: 'event_id,invitee_id', ignoreDuplicates: true },
+    );
+  if (error) throw error;
+  markDataChanged();
 }
 
 export type EventPage = {
@@ -260,10 +311,14 @@ export type EventPage = {
   coverUrl: string | null;
   notes: string | null;
   capacity: number | null;
+  /** Private events: guests may invite people too. */
+  allowGuestInvites: boolean;
   inviteCode: string;
   host: Person;
   isHost: boolean;
   going: Person[];
+  /** Said yes after the event filled up, in waitlist order. */
+  waitlist: Person[];
   maybe: Person[];
   notGoing: Person[];
   /** Invited (or joined by link) but no RSVP yet. */
@@ -281,13 +336,21 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
       .select('*, host:users!events_host_id_fkey(id, name, username, avatar_url)')
       .eq('id', id)
       .single(),
-    supabase.from('rsvps').select('status, user:users!rsvps_user_id_fkey(id, name, username, avatar_url)').eq('event_id', id),
+    supabase
+      .from('rsvps')
+      .select('status, waitlist_position, user:users!rsvps_user_id_fkey(id, name, username, avatar_url)')
+      .eq('event_id', id),
     supabase.from('event_invites').select('invitee:users!event_invites_invitee_id_fkey(id, name, username, avatar_url)').eq('event_id', id),
   ]);
   if (error) throw error;
 
   const rsvps = (rsvpRows ?? []).filter((r): r is typeof r & { user: Person } => !!r.user);
-  const byStatus = (status: string) => rsvps.filter((r) => r.status === status).map((r) => r.user);
+  const byStatus = (status: string) =>
+    rsvps.filter((r) => r.status === status && r.waitlist_position === null).map((r) => r.user);
+  const waitlist = rsvps
+    .filter((r) => r.waitlist_position !== null)
+    .sort((a, b) => (a.waitlist_position ?? 0) - (b.waitlist_position ?? 0))
+    .map((r) => r.user);
   const replied = new Set(rsvps.map((r) => r.user.id));
   const pending = (inviteRows ?? [])
     .map((r) => r.invitee)
@@ -305,10 +368,12 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     coverUrl: event.cover_image,
     notes: event.description,
     capacity: event.capacity,
+    allowGuestInvites: event.allow_guest_invites,
     inviteCode: event.invite_code,
     host: event.host as Person,
     isHost: event.host_id === viewerId,
     going: byStatus('yes'),
+    waitlist,
     maybe: byStatus('maybe'),
     notGoing: byStatus('no'),
     pending,
@@ -316,6 +381,14 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
 }
 
 /** Opens the host's map link, or searches the address in the phone's maps. */
+/** Google Maps (app if installed, else the website), searching for what's typed so far. */
+export function googleMapsSearchUrl(query: string) {
+  const q = query.trim();
+  return q
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
+    : 'https://www.google.com/maps';
+}
+
 export function directionsUrl(page: Pick<EventPage, 'mapLink' | 'location'>) {
   if (page.mapLink) return /^https?:\/\//.test(page.mapLink) ? page.mapLink : `https://${page.mapLink}`;
   if (page.location) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.location)}`;
@@ -324,13 +397,14 @@ export function directionsUrl(page: Pick<EventPage, 'mapLink' | 'location'>) {
 
 /* ── Writes ──────────────────────────────────────────────────────────── */
 
-/** Saves event + questionnaire in one transaction, then syncs private invites. Returns the event id. */
+/** Saves event + questionnaire in one transaction, then syncs the host's invites. Returns the event id. */
 export async function saveEvent(form: EventForm, status: 'draft' | 'published', userId: string) {
   const { event, questions } = toPayload(form, status);
   const { data: id, error } = await supabase.rpc('save_event', { p_event: event, p_questions: questions });
   if (error) throw error;
 
-  if (form.visibility === 'private') await syncInvites(id, form.invitees, userId);
+  await syncInvites(id, form.invitees, userId);
+  markDataChanged();
   return id;
 }
 
@@ -368,13 +442,15 @@ async function syncInvites(eventId: string, invitees: Person[], userId: string) 
 export async function deleteEvent(id: string) {
   const { error } = await supabase.from('events').delete().eq('id', id);
   if (error) throw error;
+  markDataChanged();
 }
 
-/** Cover in whatever crop the host picks, up to 1600px wide JPEG at 75% (~200–400 KB). */
+/** Cover cropped to a square, 1600 × 1600 JPEG at 75% (~250–450 KB). */
 export function pickAndUploadCover(userId: string) {
   return pickAndUploadImage({
     bucket: 'event-covers',
     path: `${userId}/${Date.now()}.jpg`,
+    aspect: sizes.coverRatio,
     width: 1600,
     quality: 0.75,
   });
@@ -414,5 +490,6 @@ export async function getInvitePreview(code: string): Promise<InvitePreview | nu
 export async function joinByCode(code: string): Promise<string> {
   const { data, error } = await supabase.rpc('join_event_by_code', { code });
   if (error) throw error;
+  markDataChanged();
   return data;
 }

@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -134,6 +134,7 @@ export type Database = {
           event_id: string
           id: string
           image_url: string | null
+          important: boolean
           position: number
           text: string
           type: Database["public"]["Enums"]["question_type"]
@@ -143,6 +144,7 @@ export type Database = {
           event_id: string
           id?: string
           image_url?: string | null
+          important?: boolean
           position?: number
           text: string
           type?: Database["public"]["Enums"]["question_type"]
@@ -152,6 +154,7 @@ export type Database = {
           event_id?: string
           id?: string
           image_url?: string | null
+          important?: boolean
           position?: number
           text?: string
           type?: Database["public"]["Enums"]["question_type"]
@@ -427,6 +430,7 @@ export type Database = {
           event_id: string
           id: string
           status: Database["public"]["Enums"]["rsvp_status"]
+          updated_at: string
           user_id: string
           waitlist_position: number | null
         }
@@ -435,6 +439,7 @@ export type Database = {
           event_id: string
           id?: string
           status?: Database["public"]["Enums"]["rsvp_status"]
+          updated_at?: string
           user_id: string
           waitlist_position?: number | null
         }
@@ -443,6 +448,7 @@ export type Database = {
           event_id?: string
           id?: string
           status?: Database["public"]["Enums"]["rsvp_status"]
+          updated_at?: string
           user_id?: string
           waitlist_position?: number | null
         }
@@ -463,6 +469,35 @@ export type Database = {
           },
         ]
       }
+      seen_items: {
+        Row: {
+          item_key: string
+          kind: string
+          seen_at: string
+          user_id: string
+        }
+        Insert: {
+          item_key: string
+          kind: string
+          seen_at?: string
+          user_id?: string
+        }
+        Update: {
+          item_key?: string
+          kind?: string
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seen_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"]
@@ -473,6 +508,8 @@ export type Database = {
           email: string | null
           has_password: boolean
           id: string
+          last_seen_friends_at: string | null
+          last_seen_invites_at: string | null
           name: string
           onboarded_at: string | null
           username: string | null
@@ -486,6 +523,8 @@ export type Database = {
           email?: string | null
           has_password?: boolean
           id: string
+          last_seen_friends_at?: string | null
+          last_seen_invites_at?: string | null
           name?: string
           onboarded_at?: string | null
           username?: string | null
@@ -499,6 +538,8 @@ export type Database = {
           email?: string | null
           has_password?: boolean
           id?: string
+          last_seen_friends_at?: string | null
+          last_seen_invites_at?: string | null
           name?: string
           onboarded_at?: string | null
           username?: string | null
@@ -517,7 +558,12 @@ export type Database = {
       can_view_event: { Args: { target_event_id: string }; Returns: boolean }
       check_account: { Args: { lookup_email: string }; Returns: Json }
       generate_invite_code: { Args: never; Returns: string }
+      get_event_participants: { Args: { p_event_id: string }; Returns: Json }
+      get_event_social: { Args: { p_event_id: string }; Returns: Json }
+      get_home_feed: { Args: { p_limit?: number }; Returns: Json }
       get_invite_preview: { Args: { code: string }; Returns: Json }
+      get_my_going: { Args: never; Returns: Json }
+      get_my_invites: { Args: never; Returns: Json }
       get_my_profile: {
         Args: never
         Returns: {
@@ -529,6 +575,8 @@ export type Database = {
           email: string | null
           has_password: boolean
           id: string
+          last_seen_friends_at: string | null
+          last_seen_invites_at: string | null
           name: string
           onboarded_at: string | null
           username: string | null
@@ -542,9 +590,24 @@ export type Database = {
       }
       is_event_host: { Args: { target_event_id: string }; Returns: boolean }
       join_event_by_code: { Args: { code: string }; Returns: string }
+      rsvp_with_answers: {
+        Args: { p_answers: Json; p_event_id: string }
+        Returns: Json
+      }
       save_event: {
         Args: { p_event: Json; p_questions?: Json }
         Returns: string
+      }
+      save_rsvp_answers: {
+        Args: { p_answers: Json; p_event_id: string }
+        Returns: undefined
+      }
+      set_rsvp: {
+        Args: {
+          p_event_id: string
+          p_status: Database["public"]["Enums"]["rsvp_status"]
+        }
+        Returns: Json
       }
     }
     Enums: {

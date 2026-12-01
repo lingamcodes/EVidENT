@@ -52,6 +52,8 @@ export const palette = {
   red100: '#ffe7e3',
   red400: '#cd6055',
   red700: '#902822',
+  // Not in the design — bright red for unseen-count badges (notification convention).
+  alertRed: '#e0443a',
 } as const;
 
 /* ── Semantic colours: name = job, not hue ── */
@@ -59,6 +61,8 @@ export const colors = {
   background: palette.sand,
   surface: palette.sandDeep,
   surfaceSunken: palette.neutral200,
+  /** Loading placeholders (skeleton shapes). */
+  skeleton: palette.neutral200,
   surfaceRaised: palette.neutral100,
 
   text: palette.ink,
@@ -93,6 +97,7 @@ export const colors = {
   danger: palette.red700,
   dangerBorder: palette.red400,
   dangerSoft: palette.red100,
+  alertBadge: palette.alertRed,
 
   markerBorder: palette.neutral500,
   dashedBorder: palette.clay400,
@@ -138,20 +143,52 @@ export const sizes = {
   questionPhoto: 96,
   icon: 19,
   iconSmall: 16,
+  iconLarge: 28,
   thumb: 56,
   textAreaMinHeight: 90,
   toggle: { width: 38, height: 22, inset: 2 },
   coverImage: 250,
-  /** Cover photos keep their own shape (width ÷ height), clamped to this range. */
-  coverAspect: { fallback: 3 / 2, min: 4 / 5, max: 2 },
+  /**
+   * Every event cover is square — cropped to 1:1 on upload (iOS and Android) and
+   * shown in a square box everywhere (cards, invites, event page, form, web page).
+   */
+  coverRatio: [1, 1] as [number, number],
   dialogListMax: 238,
   guestListMax: 430,
   paxInput: 84,
   tabBarCreate: 42,
   progressBar: 4,
   badgeDot: 8,
-  avatar: { xs: 30, sm: 32, md: 48, lg: 60, xl: 96, xxl: 132 },
-  eventCard: { width: 252, imageHeight: 172 },
+  avatar: { inline: 16, xs: 30, sm: 32, smd: 40, md: 48, lg: 60, xl: 96, xxl: 132 },
+  eventCard: { width: 220, imageHeight: 172 },
+  /** ScrollPanel 'half' height: this share of the screen height. */
+  scrollPanelScreenShare: 0.5,
+  /**
+   * Heights used by ScrollPanel 'fill' to fill the screen below a Tabs row:
+   * the bottom tab bar (without the home-indicator inset) and the Tabs row itself.
+   */
+  tabBarContentHeight: 56,
+  tabsRowHeight: 40,
+  /** Home: thin "back to Your events" strip shown at the top of slide 2. */
+  peekStrip: 36,
+  /** Skeleton text lines: body / title. */
+  skeletonLine: 12,
+  skeletonTitle: 20,
+  /** Skeleton stand-in for an input field. */
+  skeletonField: 48,
+  /** Responses summary: height of an option's count bar. */
+  tallyBar: 6,
+  /** Event page: one face + first name in the participants grid. */
+  participantTile: 64,
+  /** Red unseen-count bubble on tabs. */
+  countBadge: 18,
+  /** Home slide 1 shrinks carousel cards to fit one screen, but never below this. */
+  eventCardMinWidth: 150,
+  /** Pull this far past the top of a list (iOS) to jump back to the previous slide. */
+  pullBackDistance: 60,
+  /** Always-visible scroll bar beside a ScrollPanel: track width, shortest handle. */
+  scrollTrack: 4,
+  scrollThumbMin: 24,
 } as const;
 
 export const borders = {
@@ -164,6 +201,19 @@ export const opacity = {
   disabled: 0.45,
   /** Drafts on Home: greyed out so they read as not-yet-live. */
   dimmed: 0.5,
+  /** Floating buttons while pressed. */
+  pressed: 0.8,
+  /** Skeleton pulse: faintest point of the fade. */
+  skeletonLow: 0.45,
+} as const;
+
+/* ── Motion (ms) ── */
+export const motion = {
+  /** Loading placeholders only appear if loading takes longer than this (no flash). */
+  skeletonDelay: 200,
+  skeletonFadeIn: 150,
+  /** One half of the skeleton pulse (fade out, then back in). */
+  skeletonPulse: 800,
 } as const;
 
 /* ── Shadows (RN boxShadow strings) ── */
@@ -200,7 +250,9 @@ export const typography = {
   buttonSmall: { fontFamily: fonts.bodyBold, fontSize: 11.5 },
   buttonTiny: { fontFamily: fonts.bodyBold, fontSize: 10.5 },
   tab: { fontFamily: fonts.bodyBold, fontSize: 12.5 },
-  label: { fontFamily: fonts.bodySemiBold, fontSize: 12.5 },
+  tabLarge: { fontFamily: fonts.bodyBold, fontSize: 16 },
+  badgeCount: { fontFamily: fonts.bodyBold, fontSize: 11 },
+  label: { fontFamily: fonts.bodyBold, fontSize: 14 },
   small: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
   caption: { fontFamily: fonts.body, fontSize: 11, lineHeight: 15 },
   meta: { fontFamily: fonts.body, fontSize: 10.5, lineHeight: 14 },
