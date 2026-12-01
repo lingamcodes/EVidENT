@@ -55,7 +55,7 @@ export function InviteFriendsDialog({ visible, userId, selected, onDone, onClose
       <Input size="sm" value={query} onChangeText={setQuery} placeholder="Search people you follow" autoCapitalize="none" />
       <ScrollView style={styles.list} contentContainerStyle={styles.stack}>
         {following === null && <PersonListSkeleton rows={4} />}
-        {following?.length === 0 && <Text variant="small" tone="muted">You don't follow anyone yet.</Text>}
+        {following?.length === 0 && <Text variant="small" tone="muted">No friends yet. Add friends from their profiles.</Text>}
         {shown.map((p) => {
           const lockedAs = locked[p.id];
           return (

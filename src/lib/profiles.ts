@@ -15,16 +15,19 @@ export type Profile = {
   city: string | null;
   account_type: 'individual' | 'org';
   is_me: boolean;
-  is_following: boolean;
+  /** Private: others see only the friends and events they share with this person. */
+  is_private: boolean;
+  relation: Relation;
   /** You blocked them: the profile shows only Unblock. (If they blocked you, there's no profile.) */
   blocked_by_me: boolean;
+  /** Friends (people) or followers (orgs) — the real number, even on private profiles. */
   followers_count: number;
-  /** Only events you can see (public, or private ones you're part of). */
+  /** Events they host or go to that you're shown (see get_profile_events). */
   upcoming_count: number;
   past_count: number;
   /** Past events they were going to: all of yours; only public ones for anyone else. */
   attended_count: number;
-  /** People you follow who follow this profile ("Followed by N friends"). */
+  /** Their friends/followers you're friends with (or follow). */
   mutual_count: number;
   mutuals: { id: string; name: string; avatar_url: string | null }[];
 };
@@ -36,8 +39,32 @@ export async function loadProfile(userId: string): Promise<Profile | null> {
   return (data as unknown as Profile | null) ?? null;
 }
 
-/** "Followers" for orgs, "Friends" for people — same number. */
+/**
+ * How you relate to someone. People become friends by request + accept; orgs are
+ * followed instantly. 'requested' = you asked (still pending, or quietly declined);
+ * 'incoming' = they asked you.
+ */
+export type Relation = 'me' | 'friends' | 'following' | 'requested' | 'incoming' | 'none';
+
+/** "Followers" for orgs, "Friends" for people. */
 export const followersLabel = (p: Pick<Profile, 'account_type'>) => (p.account_type === 'org' ? 'Followers' : 'Friends');
+
+/** The button for a person/org you see, by relation. */
+export function relationButton(relation: Relation, accountType: 'individual' | 'org') {
+  if (accountType === 'org') {
+    return relation === 'following' ? { label: 'Following', variant: 'secondary' as const } : { label: 'Follow', variant: 'primary' as const };
+  }
+  switch (relation) {
+    case 'friends':
+      return { label: 'Friends', variant: 'secondary' as const };
+    case 'requested':
+      return { label: 'Requested', variant: 'secondary' as const };
+    case 'incoming':
+      return { label: 'Accept request', variant: 'primary' as const };
+    default:
+      return { label: 'Add friend', variant: 'primary' as const };
+  }
+}
 
 export type ProfileEvent = {
   id: string;
@@ -46,38 +73,42 @@ export type ProfileEvent = {
   ends_at: string | null;
   location: string | null;
   cover_image: string | null;
+  /** They host it (otherwise they're going). */
+  hosting: boolean;
 };
 
-/** A host's published events you can see (RLS decides): upcoming soonest first, past newest first. */
+/**
+ * Events someone hosts or goes to: upcoming soonest first, past newest first.
+ * Public profiles show what you can see; private ones only events you share.
+ */
 export async function loadProfileEvents(userId: string, when: 'upcoming' | 'past', limit = 60): Promise<ProfileEvent[]> {
-  const now = new Date().toISOString();
-  let q = supabase
-    .from('events')
-    .select('id, title, date_time, ends_at, location, cover_image')
-    .eq('host_id', userId)
-    .eq('status', 'published')
-    .limit(limit);
-  // Ongoing events (started, not ended) count as upcoming, like the counts do.
-  q =
-    when === 'upcoming'
-      ? q.or(`ends_at.gte.${now},and(ends_at.is.null,date_time.gte.${now})`).order('date_time', { ascending: true })
-      : q.or(`ends_at.lt.${now},and(ends_at.is.null,date_time.lt.${now})`).order('date_time', { ascending: false });
-  const { data, error } = await q;
+  const { data, error } = await supabase.rpc('get_profile_events', { p_user: userId, p_when: when, p_limit: limit });
   if (error) throw error;
-  return data ?? [];
+  return (data as unknown as ProfileEvent[]) ?? [];
 }
 
-export async function follow(myId: string, targetId: string) {
-  const { error } = await supabase.from('follows').insert({ follower_id: myId, target_id: targetId });
-  // Already following (double tap) is fine.
-  if (error && error.code !== '23505') throw error;
-  markDataChanged();
-}
-
-export async function unfollow(myId: string, targetId: string) {
-  const { error } = await supabase.from('follows').delete().eq('follower_id', myId).eq('target_id', targetId);
+/** Follow an org, or ask a person to be friends (accepts their request if they asked you). */
+export async function follow(targetId: string): Promise<Relation> {
+  const { data, error } = await supabase.rpc('follow_user', { p_target: targetId });
   if (error) throw error;
   markDataChanged();
+  return data as Relation;
+}
+
+/** Unfollow an org, cancel a request, or remove a friend (from both sides). */
+export async function unfollow(targetId: string): Promise<Relation> {
+  const { data, error } = await supabase.rpc('unfollow_user', { p_target: targetId });
+  if (error) throw error;
+  markDataChanged();
+  return data as Relation;
+}
+
+/** Accept or decline someone's friend request (declining doesn't tell them). */
+export async function respondToRequest(requesterId: string, accept: boolean): Promise<Relation> {
+  const { data, error } = await supabase.rpc('respond_to_request', { p_requester: requesterId, p_accept: accept });
+  if (error) throw error;
+  markDataChanged();
+  return data as Relation;
 }
 
 export type Follower = {
@@ -86,8 +117,7 @@ export type Follower = {
   username: string | null;
   avatar_url: string | null;
   account_type: 'individual' | 'org';
-  /** You follow them back. */
-  i_follow: boolean;
+  relation: Relation;
 };
 
 export async function loadFollowers(userId: string, limit = 50, offset = 0): Promise<Follower[]> {

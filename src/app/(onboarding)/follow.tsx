@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { Button, IconButton, PersonRow, Screen, StepProgress, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
+import { follow, unfollow } from '@/lib/profiles';
 import { supabase } from '@/lib/supabase';
 import { spacing } from '@/theme/tokens';
 
@@ -43,11 +44,13 @@ export default function FollowStep() {
     setPending(orgId);
     setError(undefined);
     const isFollowing = following.has(orgId);
-    const { error: writeError } = isFollowing
-      ? await supabase.from('follows').delete().eq('follower_id', userId).eq('target_id', orgId)
-      : await supabase.from('follows').insert({ follower_id: userId, target_id: orgId });
-    setPending(null);
-    if (writeError) return setError(writeError.message);
+    try {
+      await (isFollowing ? unfollow(orgId) : follow(orgId));
+    } catch (e) {
+      return setError(e instanceof Error ? e.message : 'Could not update.');
+    } finally {
+      setPending(null);
+    }
 
     const next = new Set(following);
     if (isFollowing) next.delete(orgId);

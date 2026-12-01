@@ -609,6 +609,7 @@ export type Database = {
           email: string | null
           has_password: boolean
           id: string
+          is_private: boolean
           last_seen_friends_at: string | null
           last_seen_invites_at: string | null
           name: string
@@ -625,6 +626,7 @@ export type Database = {
           email?: string | null
           has_password?: boolean
           id: string
+          is_private?: boolean
           last_seen_friends_at?: string | null
           last_seen_invites_at?: string | null
           name?: string
@@ -640,6 +642,7 @@ export type Database = {
           email?: string | null
           has_password?: boolean
           id?: string
+          is_private?: boolean
           last_seen_friends_at?: string | null
           last_seen_invites_at?: string | null
           name?: string
@@ -663,6 +666,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      follow_user: { Args: { p_target: string }; Returns: string }
       generate_invite_code: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -688,6 +692,7 @@ export type Database = {
           email: string | null
           has_password: boolean
           id: string
+          is_private: boolean
           last_seen_friends_at: string | null
           last_seen_invites_at: string | null
           name: string
@@ -702,9 +707,17 @@ export type Database = {
         }
       }
       get_profile: { Args: { p_user: string }; Returns: Json }
+      get_profile_events: {
+        Args: { p_limit?: number; p_user: string; p_when: string }
+        Returns: Json
+      }
       is_blocked_between: { Args: { a: string; b: string }; Returns: boolean }
       is_event_host: { Args: { target_event_id: string }; Returns: boolean }
       join_event_by_code: { Args: { code: string }; Returns: string }
+      respond_to_request: {
+        Args: { p_accept: boolean; p_requester: string }
+        Returns: string
+      }
       rsvp_with_answers: {
         Args: { p_answers: Json; p_event_id: string }
         Returns: Json
@@ -724,6 +737,7 @@ export type Database = {
         }
         Returns: Json
       }
+      unfollow_user: { Args: { p_target: string }; Returns: string }
     }
     Enums: {
       account_type: "individual" | "org"

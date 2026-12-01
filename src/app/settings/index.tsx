@@ -1,18 +1,24 @@
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { router, type Href } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Icon, IconButton, ListRow, Screen, SectionHeader, Text } from '@/components';
+import { Icon, IconButton, ListRow, Screen, SectionHeader, Text, Toggle } from '@/components';
 import { signOut, useAuth } from '@/lib/auth';
+import { markDataChanged } from '@/lib/freshness';
 import { emailSupport, siteUrl } from '@/lib/links';
+import { supabase } from '@/lib/supabase';
 import { spacing } from '@/theme/tokens';
 
 const PROVIDER_NAMES: Record<string, string> = { email: 'Email', google: 'Google', apple: 'Apple' };
 
 /** Settings (from ··· on your profile), grouped the way Instagram / Luma do it. */
 export default function SettingsScreen() {
-  const { session, profile, showNotice } = useAuth();
+  const { session, profile, refreshProfile, showNotice } = useAuth();
+  // Shown straight away; put back if saving fails.
+  const [isPrivate, setIsPrivate] = useState<boolean | null>(null);
+  const privateShown = isPrivate ?? profile?.is_private ?? false;
   const providers = ((session?.user.app_metadata?.providers as string[] | undefined) ?? [session?.user.app_metadata?.provider])
     .filter(Boolean)
     .map((p) => PROVIDER_NAMES[p as string] ?? p)
@@ -23,6 +29,19 @@ export default function SettingsScreen() {
     if (url) WebBrowser.openBrowserAsync(url);
     else showNotice('The website address isn\'t set up yet.');
   };
+  const setPrivate = async (next: boolean) => {
+    if (!session) return;
+    setIsPrivate(next);
+    const { error } = await supabase.from('users').update({ is_private: next }).eq('id', session.user.id);
+    if (error) {
+      setIsPrivate(!next);
+      return showNotice(error.message);
+    }
+    markDataChanged();
+    showNotice(next ? 'Your profile is now private.' : 'Your profile is now public.');
+    refreshProfile();
+  };
+
   const contact = (subject: string) => {
     if (!emailSupport(subject)) showNotice('Support email coming soon.');
   };
@@ -55,7 +74,19 @@ export default function SettingsScreen() {
 
       <View style={{ gap: spacing.xs }}>
         <SectionHeader title="Privacy & safety" />
-        <ListRow label="Blocked accounts" onPress={() => router.push('/settings/blocked' as Href)} />
+        <View>
+          <ListRow
+            label="Private profile"
+            onPress={() => setPrivate(!privateShown)}
+            trailing={<Toggle value={privateShown} onChange={setPrivate} accessibilityLabel="Private profile" />}
+          />
+          <Text variant="small" tone="muted">
+            {privateShown
+              ? "Others see only the friends and events you share, and only your friends see what you're going to."
+              : 'Anyone can see your friends and the events you host or go to.'}
+          </Text>
+          <ListRow label="Blocked accounts" onPress={() => router.push('/settings/blocked' as Href)} divided />
+        </View>
       </View>
 
       <View style={{ gap: spacing.xs }}>

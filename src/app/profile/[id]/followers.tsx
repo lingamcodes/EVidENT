@@ -4,10 +4,23 @@ import { FlatList, Pressable, View } from 'react-native';
 
 import { Button, Icon, IconButton, PersonListSkeleton, PersonRow, Screen, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
-import { follow, followersLabel, loadFollowers, loadProfile, profileHref, unfollow, type Follower } from '@/lib/profiles';
+import {
+  follow,
+  followersLabel,
+  loadFollowers,
+  loadProfile,
+  profileHref,
+  relationButton,
+  respondToRequest,
+  type Follower,
+} from '@/lib/profiles';
 import { spacing } from '@/theme/tokens';
 
-/** Everyone following a profile — people you follow first. */
+/**
+ * Someone's friends (people) or followers (orgs) — yours first. On a private
+ * profile that isn't yours, only mutual friends. Removing a friend happens on
+ * their profile (it asks first), so here the button only adds / follows / accepts.
+ */
 export default function FollowersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session, showNotice } = useAuth();
@@ -19,22 +32,29 @@ export default function FollowersScreen() {
   useFocusEffect(
     useCallback(() => {
       loadProfile(id)
-        .then((p) => p && setTitle(`${p.name.split(' ')[0]}'s ${followersLabel(p).toLowerCase()}`))
+        .then((p) => {
+          if (!p) return;
+          if (p.is_me) setTitle(`Your ${followersLabel(p).toLowerCase()}`);
+          else if (p.is_private) setTitle(`Mutual friends with ${p.name.split(' ')[0]}`);
+          else setTitle(`${p.name.split(' ')[0]}'s ${followersLabel(p).toLowerCase()}`);
+        })
         .catch(() => {});
       loadFollowers(id, 200).then(setPeople).catch(() => setPeople([]));
     }, [id]),
   );
 
-  const toggle = async (person: Follower) => {
-    if (!myId) return;
+  const press = async (person: Follower) => {
+    // Friends / Following / Requested: changes happen on their profile (it confirms).
+    if (person.relation !== 'none' && person.relation !== 'incoming') {
+      router.push(profileHref(person.id));
+      return;
+    }
     setBusy(person.id);
-    const flip = (i_follow: boolean) => setPeople((list) => list?.map((p) => (p.id === person.id ? { ...p, i_follow } : p)) ?? null);
-    flip(!person.i_follow);
     try {
-      if (person.i_follow) await unfollow(myId, person.id);
-      else await follow(myId, person.id);
+      const relation =
+        person.relation === 'incoming' ? await respondToRequest(person.id, true) : await follow(person.id);
+      setPeople((list) => list?.map((p) => (p.id === person.id ? { ...p, relation } : p)) ?? null);
     } catch (e) {
-      flip(person.i_follow);
       showNotice(e instanceof Error ? e.message : 'Could not update.');
     } finally {
       setBusy(null);
@@ -70,10 +90,9 @@ export default function FollowersScreen() {
                 action={
                   item.id === myId ? undefined : (
                     <Button
-                      label={item.i_follow ? 'Following' : 'Follow'}
-                      variant={item.i_follow ? 'secondary' : 'primary'}
+                      {...relationButton(item.relation, item.account_type)}
                       size="sm"
-                      onPress={() => toggle(item)}
+                      onPress={() => press(item)}
                       disabled={busy === item.id}
                     />
                   )

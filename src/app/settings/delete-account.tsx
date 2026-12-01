@@ -47,7 +47,7 @@ export default function DeleteAccountScreen() {
           <Text variant="body" tone="strong">• Your profile and photos</Text>
           <Text variant="body" tone="strong">• Events you host (your guests lose them too)</Text>
           <Text variant="body" tone="strong">• Your RSVPs and questionnaire answers</Text>
-          <Text variant="body" tone="strong">• Who you follow, your followers, and invites you sent</Text>
+          <Text variant="body" tone="strong">• Your friends, who you follow, and invites you sent</Text>
         </View>
       </Card>
 

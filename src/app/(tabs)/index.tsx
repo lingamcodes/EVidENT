@@ -27,11 +27,12 @@ import {
 import { useAuth } from '@/lib/auth';
 import { loadMyEvents, parseInviteCode, type MyEvent } from '@/lib/events';
 import { needsReload } from '@/lib/freshness';
-import { profileHref } from '@/lib/profiles';
+import { profileHref, respondToRequest } from '@/lib/profiles';
 import {
   addSeenKeys,
   advanceSeen,
   feedKey,
+  isPersonItem,
   isUnseen,
   loadFeed,
   loadSeenKeys,
@@ -69,6 +70,7 @@ export default function HomeScreen() {
   const [invites, setInvites] = useState<MyInvite[] | null>(null);
   const [tab, setTab] = useState<FeedTab>('friends');
   const [busyInvite, setBusyInvite] = useState<string | null>(null);
+  const [busyRequest, setBusyRequest] = useState<string | null>(null);
   // Invites answered on this visit stay visible (for Undo) until Home reloads.
   const [justAnswered, setJustAnswered] = useState<Set<string>>(new Set());
   const [inviteInput, setInviteInput] = useState('');
@@ -209,6 +211,20 @@ export default function HomeScreen() {
       showNotice(e instanceof Error ? e.message : 'Could not save your reply.');
     } finally {
       setBusyInvite(null);
+    }
+  };
+
+  // A friend request in the Friends list: answer it and take it off the list.
+  const answerRequest = async (item: FeedItem, accept: boolean) => {
+    setBusyRequest(item.actor_id);
+    try {
+      await respondToRequest(item.actor_id, accept);
+      setFeed((list) => list?.filter((f) => !(f.verb === 'request' && f.actor_id === item.actor_id)) ?? null);
+      if (accept) showNotice(`You and ${item.actor_name.split(' ')[0]} are now friends.`);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not answer the request.');
+    } finally {
+      setBusyRequest(null);
     }
   };
 
@@ -357,7 +373,9 @@ export default function HomeScreen() {
               >
                 {feed === null && <ActivityListSkeleton />}
                 {feed?.length === 0 && (
-                  <Text variant="body" tone="muted">When people you follow host or join public events, it shows up here.</Text>
+                  <Text variant="body" tone="muted">
+                    Friend requests show up here, and so does what your friends and the orgs you follow are up to.
+                  </Text>
                 )}
                 {feed?.map((item) => {
                   const key = feedKey(item);
@@ -372,7 +390,7 @@ export default function HomeScreen() {
                       <ActivityRow
                         time={timeAgo(item.at)}
                         thumbUrl={item.thumb}
-                        thumbShape={item.verb === 'followed' ? 'circle' : 'rounded'}
+                        thumbShape={isPersonItem(item) ? 'circle' : 'rounded'}
                         onPress={
                           item.event_id
                             ? () => openEvent(item.event_id!)
@@ -380,9 +398,34 @@ export default function HomeScreen() {
                               ? () => router.push(profileHref(item.target_user_id!))
                               : undefined
                         }
+                        actions={
+                          item.verb === 'request' && (
+                            <>
+                              <Button
+                                label="Accept"
+                                size="sm"
+                                onPress={() => answerRequest(item, true)}
+                                disabled={busyRequest === item.actor_id}
+                              />
+                              <Button
+                                label="Decline"
+                                variant="secondary"
+                                size="sm"
+                                onPress={() => answerRequest(item, false)}
+                                disabled={busyRequest === item.actor_id}
+                              />
+                            </>
+                          )
+                        }
                       >
                         <Bold onPress={() => router.push(profileHref(item.actor_id))}>{item.actor_name}</Bold>{' '}
-                        {verbText[item.verb]} <Bold>{item.target}</Bold>
+                        {verbText[item.verb]}
+                        {!!item.target && (
+                          <>
+                            {' '}
+                            <Bold>{item.target}</Bold>
+                          </>
+                        )}
                       </ActivityRow>
                     </View>
                   );

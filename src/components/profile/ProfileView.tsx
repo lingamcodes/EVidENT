@@ -11,6 +11,8 @@ import {
   loadProfile,
   loadProfileEvents,
   profileHref,
+  relationButton,
+  respondToRequest,
   unfollow,
   type Profile,
   type ProfileEvent,
@@ -45,8 +47,9 @@ type Tab = 'upcoming' | 'past';
 
 /**
  * A profile (designs 3b org / 3c personal — one layout for both): photo, name, bio,
- * Events attended + Followers/Friends, Follow or Edit + Settings, "Followed by N friends", then
- * Upcoming (event tiles) and Archive (cover grid). Only events you can see appear.
+ * Events attended + Followers/Friends, Add friend / Follow (or Edit + Settings), mutual
+ * friends, then Upcoming (event tiles) and Archive (cover grid): events they host or go
+ * to. Private profiles show others only the friends and events they share.
  */
 export function ProfileView({
   userId,
@@ -68,6 +71,8 @@ export function ProfileView({
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  // Removing a friend or cancelling a request asks first.
+  const [confirmUnfriend, setConfirmUnfriend] = useState<'remove' | 'cancel' | null>(null);
 
   const reload = useCallback(() => {
     loadProfile(userId)
@@ -88,20 +93,34 @@ export function ProfileView({
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const openEvent = (id: string) => router.push({ pathname: '/events/[id]', params: { id } });
 
-  const toggleFollow = async () => {
-    if (!profile || !myId) return;
-    const following = profile.is_following;
+  /** Follow / friend request / accept / decline / unfollow, then refresh counts and events. */
+  const act = async (change: () => Promise<unknown>, notice?: string) => {
+    setConfirmUnfriend(null);
     setBusy(true);
-    // Show the change straight away; undo it if the save fails.
-    setProfile({ ...profile, is_following: !following, followers_count: profile.followers_count + (following ? -1 : 1) });
     try {
-      if (following) await unfollow(myId, profile.id);
-      else await follow(myId, profile.id);
+      await change();
+      if (notice) showNotice(notice);
+      reload();
+      loadProfileEvents(userId, 'upcoming').then(setUpcoming).catch(() => {});
+      loadProfileEvents(userId, 'past').then(setPast).catch(() => {});
     } catch (e) {
-      setProfile(profile);
       showNotice(e instanceof Error ? e.message : 'Could not update.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const pressRelation = () => {
+    if (!profile) return;
+    switch (profile.relation) {
+      case 'friends':
+        return setConfirmUnfriend('remove');
+      case 'requested':
+        return setConfirmUnfriend('cancel');
+      case 'following':
+        return act(() => unfollow(profile.id));
+      default:
+        return act(() => follow(profile.id), profile.account_type === 'individual' ? 'Friend request sent.' : undefined);
     }
   };
 
@@ -182,7 +201,7 @@ export function ProfileView({
             visible={confirmBlock}
             onClose={() => setConfirmBlock(false)}
             title={`Block ${profile.name}?`}
-            message="You won't see each other's profiles, events or activity, and you'll stop following each other. They'll be removed from your events. They aren't told."
+            message="You won't see each other's profiles, events or activity, and you'll stop being friends or following each other. They'll be removed from your events. They aren't told."
             actions={
               <>
                 <Button label="Cancel" variant="secondary" size="sm" onPress={() => setConfirmBlock(false)} />
@@ -209,6 +228,8 @@ export function ProfileView({
       </>
     );
   }
+
+  const first = profile.name.split(' ')[0];
 
   if (profile.blocked_by_me) {
     return (
@@ -237,6 +258,14 @@ export function ProfileView({
           {!!profile.username && <Text variant="small" tone="muted">@{profile.username}</Text>}
         </View>
         {!!profile.bio && <Text variant="body" tone="muted" align="center">{profile.bio}</Text>}
+        {profile.is_private && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <Icon name={{ ios: 'lock.fill', android: 'lock' }} size="sm" />
+            <Text variant="small" tone="muted" align="center">
+              {profile.is_me ? 'Private profile' : 'Private · showing only friends and events you share'}
+            </Text>
+          </View>
+        )}
       </View>
 
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -257,19 +286,56 @@ export function ProfileView({
             <Button label="Settings" variant="secondary" onPress={onSettings} fullWidth />
           </View>
         </View>
+      ) : profile.relation === 'incoming' ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text variant="small" tone="muted" align="center">{`${first} wants to be friends`}</Text>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button label="Accept" onPress={() => act(() => respondToRequest(profile.id, true))} disabled={busy} fullWidth />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                label="Decline"
+                variant="secondary"
+                onPress={() => act(() => respondToRequest(profile.id, false))}
+                disabled={busy}
+                fullWidth
+              />
+            </View>
+          </View>
+        </View>
       ) : (
-        <Button
-          label={profile.is_following ? 'Following' : 'Follow'}
-          variant={profile.is_following ? 'secondary' : 'primary'}
-          onPress={toggleFollow}
-          disabled={busy}
-          fullWidth
-        />
+        <Button {...relationButton(profile.relation, profile.account_type)} onPress={pressRelation} disabled={busy} fullWidth />
       )}
+      <Dialog
+        visible={confirmUnfriend !== null}
+        onClose={() => setConfirmUnfriend(null)}
+        title={confirmUnfriend === 'remove' ? `Remove ${first} as a friend?` : 'Cancel your friend request?'}
+        message={
+          confirmUnfriend === 'remove'
+            ? "You'll stop seeing each other's activity. They aren't told."
+            : `${first} won't see your request any more.`
+        }
+        actions={
+          <>
+            <Button label="Keep" variant="secondary" size="sm" onPress={() => setConfirmUnfriend(null)} />
+            <Button
+              label={confirmUnfriend === 'remove' ? 'Remove' : 'Cancel request'}
+              variant="danger"
+              size="sm"
+              onPress={() => act(() => unfollow(profile.id))}
+            />
+          </>
+        }
+      />
 
       {!profile.is_me && profile.mutual_count > 0 && (
         <View style={{ gap: spacing.xs }}>
-          <Text variant="eyebrow">{`Followed by ${profile.mutual_count} ${profile.mutual_count === 1 ? 'friend' : 'friends'}`}</Text>
+          <Text variant="eyebrow">
+            {profile.account_type === 'org'
+              ? `Followed by ${profile.mutual_count} ${profile.mutual_count === 1 ? 'friend' : 'friends'}`
+              : `${profile.mutual_count} mutual ${profile.mutual_count === 1 ? 'friend' : 'friends'}`}
+          </Text>
           <FaceRow
             people={profile.mutuals.map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatar_url }))}
             total={profile.mutual_count}
@@ -292,7 +358,13 @@ export function ProfileView({
         (upcoming === null ? (
           <ProfileSkeleton />
         ) : upcoming.length === 0 ? (
-          <Text variant="body" tone="muted">{profile.is_me ? "You've no upcoming events. Tap + to host one." : 'No upcoming events.'}</Text>
+          <Text variant="body" tone="muted">
+            {profile.is_me
+              ? "You've no upcoming events. Tap + to host one."
+              : profile.is_private
+                ? 'No upcoming events you share.'
+                : 'No upcoming events.'}
+          </Text>
         ) : (
           <View style={{ gap: spacing.md }}>
             {upcoming.map((e) => (
@@ -302,6 +374,7 @@ export function ProfileView({
                 when={formatWhen(e.date_time)}
                 where={e.location}
                 coverUrl={e.cover_image}
+                tag={e.hosting ? 'Hosting' : 'Going'}
                 onPress={() => openEvent(e.id)}
               />
             ))}
@@ -310,7 +383,9 @@ export function ProfileView({
 
       {tab === 'past' &&
         (past === null ? null : past.length === 0 ? (
-          <Text variant="body" tone="muted">No past events yet.</Text>
+          <Text variant="body" tone="muted">
+            {!profile.is_me && profile.is_private ? 'No past events you share.' : 'No past events yet.'}
+          </Text>
         ) : (
           <CoverGrid
             items={past.map((e) => ({ id: e.id, title: e.title, coverUrl: e.cover_image }))}

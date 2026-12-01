@@ -13,10 +13,12 @@ type Props = {
   thumbUrl?: string | null;
   thumbShape?: 'rounded' | 'circle';
   onPress?: () => void;
+  /** Buttons under the sentence (e.g. Accept / Decline). */
+  actions?: ReactNode;
 };
 
 /** One line of activity — the feed and notifications list. */
-export function ActivityRow({ children, time, thumbUrl, thumbShape = 'rounded', onPress }: Props) {
+export function ActivityRow({ children, time, thumbUrl, thumbShape = 'rounded', onPress, actions }: Props) {
   const thumbStyle = [styles.thumb, thumbShape === 'circle' && styles.circle];
 
   return (
@@ -30,6 +32,7 @@ export function ActivityRow({ children, time, thumbUrl, thumbShape = 'rounded', 
         <View style={styles.text}>
           <Text variant="body">{children}</Text>
           <Text variant="caption">{time}</Text>
+          {actions && <View style={styles.actions}>{actions}</View>}
         </View>
       </View>
     </Card>
@@ -51,4 +54,5 @@ const styles = StyleSheet.create({
   circle: { borderRadius: radii.pill },
   placeholder: { backgroundColor: colors.neutralMuted },
   text: { flex: 1, gap: spacing.xs },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
 });

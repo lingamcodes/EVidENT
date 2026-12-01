@@ -38,8 +38,8 @@ copy or onboarding with it.
 - In-app chat / comments on events (deferred, should-have for a later
   version)
 - Island map / geographic discovery
-- Followers-only event visibility gating and follow-request approval flow
-  (schema is reserved — see Data model — but no UI or logic in MVP)
+- Followers-only event visibility ('followers' is reserved — see Data model).
+  (Friend requests + private profiles WERE brought into scope on 2026-12-02.)
 - Ticketing or payment processing beyond PayNow request links
 - Any platform take-rate logic
 - Web app (mobile only)
@@ -66,21 +66,32 @@ copy or onboarding with it.
 users
   id, email, name, avatar_url, account_type ('individual' | 'org'), created_at,
   username (unique, lowercase), bio (≤120), city, has_password, onboarded_at,
-  last_seen_friends_at, last_seen_invites_at   -- Home badge watermarks (private)
+  last_seen_friends_at, last_seen_invites_at,  -- Home badge watermarks (private)
+  is_private   -- private profile: others see only shared friends/events; "going"
+               --   activity shows only to people they follow back
   -- avatars in Storage bucket 'avatars' at <user_id>/avatar.jpg (512px JPEG)
   -- column grants: others can read only id, name, username, avatar_url, bio, city,
-  --   account_type, created_at, onboarded_at. Own full row (email, has_password)
+  --   account_type, created_at, onboarded_at, is_private. Own full row (email, has_password)
   --   via RPC get_my_profile(). Users may update only name, username, avatar_url,
-  --   bio, city, account_type, has_password, onboarded_at; account_type and
+  --   bio, city, account_type, has_password, onboarded_at, is_private; account_type and
   --   onboarded_at are locked after onboarding (trigger guard_user_update).
   --   New columns must be added to these grants explicitly.
 
 follows
   id, target_id (→users), follower_id (→users),
   status ('pending' | 'accepted' | 'rejected'), created_at, decided_at
-  -- schema only, no gating logic built in MVP (follow = instant 'accepted')
-  -- profiles: get_profile(user) (counts only events the caller can see,
-  --   "followed by" = people you follow who follow them), get_followers(user)
+  -- people are FRIENDS (request → accept, like LinkedIn); orgs are FOLLOWED (instant).
+  --   Request = 'pending' row; accepting adds the mirror row, so a friendship is two
+  --   'accepted' rows ("people I follow" queries must filter status = 'accepted').
+  --   Declined = 'rejected' (asker still sees "Requested"). Removing either side
+  --   removes both. Asking someone who asked you accepts theirs. Rules live in
+  --   triggers (private.before_follow / after_follow_*); writes only via RPCs
+  --   follow_user, unfollow_user, respond_to_request; rows readable by the two parties.
+  --   private.relation(me, other) → 'me'|'friends'|'following'|'requested'|'incoming'|'none'
+  -- profiles: get_profile(user), get_profile_events(user, 'upcoming'|'past')
+  --   (hosted + going; private profiles show others only shared events),
+  --   get_followers(user) (private: mutual friends only). Requests appear at the
+  --   top of get_home_feed (verb 'request').
 
 blocks                     -- either side blocking hides both from each other
   blocker_id (→users), blocked_id (→users), created_at

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { borders, colors, radii, shadows, spacing } from '@/theme/tokens';
 import { CoverImage } from './CoverImage';
+import { Tag } from './Tag';
 import { Text } from './Text';
 
 type Props = {
@@ -9,11 +10,13 @@ type Props = {
   when: string;
   where?: string | null;
   coverUrl?: string | null;
+  /** Small label on the cover, e.g. "Hosting" / "Going". */
+  tag?: string;
   onPress: () => void;
 };
 
 /** Large event card on a profile (design 3b): square cover with the title, then When / Where. */
-export function EventTile({ title, when, where, coverUrl, onPress }: Props) {
+export function EventTile({ title, when, where, coverUrl, tag, onPress }: Props) {
   return (
     <Pressable
       onPress={onPress}
@@ -22,6 +25,11 @@ export function EventTile({ title, when, where, coverUrl, onPress }: Props) {
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <CoverImage uri={coverUrl ?? null} rounded={false}>
+        {!!tag && (
+          <View style={styles.tag}>
+            <Tag label={tag} variant="overlay" />
+          </View>
+        )}
         <View style={styles.overlay}>
           <Text variant="heading" tone="onOverlay" numberOfLines={2}>{title}</Text>
         </View>
@@ -62,6 +70,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     backgroundColor: colors.overlay,
   },
+  tag: { position: 'absolute', top: spacing.md, left: spacing.md },
   details: { flexDirection: 'row', gap: spacing.lg, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
   flex: { flex: 1, gap: spacing.xxs },
 });

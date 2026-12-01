@@ -260,7 +260,7 @@ const JPEG = Buffer.from(
     const fiveK = going?.find((g) => g.event_id === EV.fiveK);
     check('Going card names the host (Sundown)', fiveK?.host_username === 'sundownrunners', JSON.stringify(fiveK));
     const faces = (fiveK?.friends_going_people ?? []).map((p) => p.id);
-    check("Friends' faces = only people Rachel follows (Dev), not Arjun", faces.includes(ID.dev) && !faces.includes(ID.arjun) && fiveK?.friends_going === 1, JSON.stringify(fiveK?.friends_going_people));
+    check("Friends' faces = only Rachel's friends (Dev), not Arjun", faces.includes(ID.dev) && !faces.includes(ID.arjun) && fiveK?.friends_going === 1, JSON.stringify(fiveK?.friends_going_people));
     const { data: inv } = await dev.rpc('get_my_invites');
     const supper = inv?.find((i) => i.event_id === EV.supper);
     check('Invite has invited_at (for the unseen badge) and host', !!supper?.invited_at && supper?.host_username === 'racheltan', JSON.stringify(supper));
@@ -388,11 +388,12 @@ const JPEG = Buffer.from(
   {
     // Hall isn't part of Rachel's private supper: the profile must not count it.
     const { data: rp } = await hall.rpc('get_profile', { p_user: ID.rachel });
-    const { data: hallSees } = await hall.from('events').select('id')
-      .eq('host_id', ID.rachel).eq('status', 'published').gte('date_time', new Date().toISOString());
+    const { data: hallSees } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
     check("Profile counts only events the viewer can see (no private supper for Hall)",
       rp && rp.upcoming_count === (hallSees?.length ?? -1) && !hallSees?.some((e) => e.id === EV.supper),
       JSON.stringify({ count: rp?.upcoming_count, visible: hallSees?.map((e) => e.id) }));
+    check('Profile events include ones they go to, not just host (Rachel → the 5k)',
+      hallSees?.some((e) => e.id === EV.fiveK && e.hosting === false), JSON.stringify(hallSees));
     const { data: mp } = await mei.rpc('get_profile', { p_user: ID.rachel });
     check('…while Mei (invited) does see it counted', mp && mp.upcoming_count === rp.upcoming_count + 1,
       JSON.stringify({ mei: mp?.upcoming_count, hall: rp?.upcoming_count }));
@@ -411,33 +412,124 @@ const JPEG = Buffer.from(
       meiByHall?.attended_count === pastGoing.filter((r) => r.events.visibility === 'public').length,
       JSON.stringify({ hall: meiByHall?.attended_count }));
 
-    // Rachel follows Dev, and Dev follows Kopi Club → "Followed by 1 friend" on Kopi's profile.
+    // Rachel and Dev are friends, and Dev follows Kopi Club → "Followed by 1 friend" on Kopi's profile.
     const { data: kp } = await rachel.rpc('get_profile', { p_user: ID.kopi });
     // (The real account may also be a mutual: Rachel follows it in the seed.)
     check('"Followed by" = people you follow who follow them', kp?.mutual_count === kp?.mutuals?.length && kp.mutuals.some((m) => m.id === ID.dev) && !kp.mutuals.some((m) => [ID.sundown, ID.hall, ID.arjun].includes(m.id)), JSON.stringify(kp?.mutuals));
-    check('…and is_following is false (Rachel doesn\'t follow Kopi)', kp?.is_following === false);
+    check("…and relation is 'none' (Rachel doesn't follow Kopi)", kp?.relation === 'none', kp?.relation);
     const { data: fl } = await rachel.rpc('get_followers', { p_user: ID.kopi });
-    const firstNotFollowed = fl?.findIndex((f) => !f.i_follow) ?? -1;
-    check('Follower list puts people you follow first', fl?.some((f) => f.id === ID.dev && f.i_follow) &&
-      (firstNotFollowed === -1 || fl.slice(firstNotFollowed).every((f) => !f.i_follow)), JSON.stringify(fl?.map((f) => [f.id, f.i_follow])));
+    const mine = (f) => ['friends', 'following', 'me'].includes(f.relation);
+    const firstNotFollowed = fl?.findIndex((f) => !mine(f)) ?? -1;
+    check('Follower list puts your friends first', fl?.some((f) => f.id === ID.dev && f.relation === 'friends') &&
+      (firstNotFollowed === -1 || fl.slice(firstNotFollowed).every((f) => !mine(f))), JSON.stringify(fl?.map((f) => [f.id, f.relation])));
 
     const { data: own } = await rachel.rpc('get_profile', { p_user: ID.rachel });
     check('Your own profile says is_me', own?.is_me === true);
     const { data: none } = await rachel.rpc('get_profile', { p_user: '00000000-0000-4000-8000-000000000000' });
     check('Unknown account → no profile', none === null, JSON.stringify(none));
 
-    const { error: f1 } = await hall.from('follows').insert({ follower_id: ID.hall, target_id: ID.rachel });
-    const { data: after } = await hall.rpc('get_profile', { p_user: ID.rachel });
-    check('Follow works and the count goes up', !f1 && after?.is_following === true && after.followers_count === rp.followers_count + 1, errMsg(f1));
-    await hall.from('follows').delete().eq('follower_id', ID.hall).eq('target_id', ID.rachel);
-    const { data: back } = await hall.rpc('get_profile', { p_user: ID.rachel });
-    check('Unfollow works', back?.is_following === false && back.followers_count === rp.followers_count);
+    const { data: before } = await rachel.rpc('get_profile', { p_user: ID.sundown });
+    const { data: r1, error: f1 } = await mei.rpc('follow_user', { p_target: ID.sundown });
+    const { data: after } = await rachel.rpc('get_profile', { p_user: ID.sundown });
+    check('Following an org is instant and the count goes up', !f1 && r1 === 'following' && after.followers_count === before.followers_count + 1, errMsg(f1) || r1);
+    await mei.rpc('unfollow_user', { p_target: ID.sundown });
+    const { data: back } = await rachel.rpc('get_profile', { p_user: ID.sundown });
+    check('Unfollow works', back.followers_count === before.followers_count);
     const { error: forge } = await rachel.from('follows').insert({ follower_id: ID.dev, target_id: ID.hall });
-    check("Can't make someone else follow a profile", !!forge, errMsg(forge));
+    check("Follows can't be written directly (only through the RPCs)", !!forge, errMsg(forge));
+    const { data: othersRows } = await hall.from('follows').select('id').eq('follower_id', ID.rachel);
+    check("Other people's follows aren't readable", !othersRows?.length);
 
     const anon = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
     const { error: anonErr } = await anon.rpc('get_profile', { p_user: ID.rachel });
     check('Signed-out visitors get no profiles', !!anonErr, errMsg(anonErr));
+  }
+
+  // ── Friends (request + accept) & private profiles ────────────────────
+  section = 'Friends & private profiles';
+  {
+    const rel = async (client, other) => (await client.rpc('get_profile', { p_user: other })).data?.relation;
+    // Mei and Arjun are strangers to start with.
+    const { data: asked, error: askErr } = await mei.rpc('follow_user', { p_target: ID.arjun });
+    check('Asking a person = a pending request', !askErr && asked === 'requested', errMsg(askErr) || asked);
+    check('…they see it as incoming', (await rel(arjun, ID.mei)) === 'incoming');
+    const { data: feedA } = await arjun.rpc('get_home_feed', { p_limit: 30 });
+    check('…and it is at the top of their Friends feed', feedA?.[0]?.verb === 'request' && feedA[0].actor_id === ID.mei, JSON.stringify(feedA?.[0]));
+    const { data: meiP } = await rachel.rpc('get_profile', { p_user: ID.arjun });
+    const { data: arjunFriends } = await rachel.rpc('get_followers', { p_user: ID.arjun });
+    check("A pending request doesn't count as a friend", !arjunFriends?.some((f) => f.id === ID.mei), JSON.stringify(meiP?.followers_count));
+    const { error: wrongAccept } = await mei.rpc('respond_to_request', { p_requester: ID.arjun, p_accept: true });
+    check("You can't accept your own request", !!wrongAccept, errMsg(wrongAccept));
+
+    const { data: acc, error: accErr } = await arjun.rpc('respond_to_request', { p_requester: ID.mei, p_accept: true });
+    check('Accepting makes you friends (both ways)', !accErr && acc === 'friends' && (await rel(mei, ID.arjun)) === 'friends', errMsg(accErr) || acc);
+    const { data: feedM } = await mei.rpc('get_home_feed', { p_limit: 30 });
+    check('…and the asker sees "accepted your friend request"', feedM?.some((f) => f.verb === 'accepted' && f.actor_id === ID.arjun), JSON.stringify(feedM?.slice(0, 3)));
+    const { data: feedA2 } = await arjun.rpc('get_home_feed', { p_limit: 30 });
+    check('…while the accepter sees no request any more', !feedA2?.some((f) => f.verb === 'request' && f.actor_id === ID.mei));
+
+    const { data: un } = await arjun.rpc('unfollow_user', { p_target: ID.mei });
+    check('Removing a friend removes both sides', un === 'none' && (await rel(mei, ID.arjun)) === 'none', un);
+
+    // Asking back accepts: Mei asks Arjun, then Arjun "adds" Mei.
+    await mei.rpc('follow_user', { p_target: ID.arjun });
+    const { data: back } = await arjun.rpc('follow_user', { p_target: ID.mei });
+    check('Asking someone who asked you = accepting', back === 'friends' && (await rel(mei, ID.arjun)) === 'friends', back);
+    await mei.rpc('unfollow_user', { p_target: ID.arjun });
+
+    // Decline: the asker isn't told (still "requested"); they can cancel.
+    await mei.rpc('follow_user', { p_target: ID.arjun });
+    const { data: dec } = await arjun.rpc('respond_to_request', { p_requester: ID.mei, p_accept: false });
+    check('Declining: no friendship, asker still sees "requested"', dec === 'none' && (await rel(mei, ID.arjun)) === 'requested', dec);
+    const { data: feedA3 } = await arjun.rpc('get_home_feed', { p_limit: 30 });
+    check('…and the request leaves their feed', !feedA3?.some((f) => f.verb === 'request' && f.actor_id === ID.mei));
+    const { data: cancelled } = await mei.rpc('unfollow_user', { p_target: ID.arjun });
+    check('Cancelling a request', cancelled === 'none', cancelled);
+
+    // Invite lists: only accepted friends.
+    await mei.rpc('follow_user', { p_target: ID.dev });
+    const { data: meiFriends } = await mei.from('follows').select('target_id').eq('follower_id', ID.mei).eq('status', 'accepted');
+    check("A pending request doesn't put them on your invite list", !meiFriends?.some((f) => f.target_id === ID.dev));
+    await mei.rpc('unfollow_user', { p_target: ID.dev });
+
+    // Private profiles. Rachel (friends with Dev) goes private; Hall is a stranger, Dev a friend.
+    const { error: privErr } = await rachel.from('users').update({ is_private: true }).eq('id', ID.rachel);
+    check('You can make your profile private', !privErr, errMsg(privErr));
+    const { data: rHall } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    check('…others see it is private', rHall?.is_private === true);
+    const { data: hallEvents } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
+    const { data: hallPast } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past' });
+    check('A stranger sees no events on a private profile (none shared)', !hallEvents?.length && !hallPast?.length && rHall.upcoming_count === 0,
+      JSON.stringify(hallEvents?.map((e) => e.title)));
+    const { data: devEvents } = await dev.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
+    check("A friend sees only shared events (the 5k both go to; not Kallang, where Dev isn't confirmed)",
+      devEvents?.some((e) => e.id === EV.fiveK) && !devEvents.some((e) => e.id === EV.kallang), JSON.stringify(devEvents?.map((e) => e.title)));
+    const { data: hallFriends } = await hall.rpc('get_followers', { p_user: ID.rachel });
+    check('A stranger sees no friends on a private profile (none mutual)', Array.isArray(hallFriends) && hallFriends.length === 0, JSON.stringify(hallFriends));
+    const { data: ownEvents } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
+    check('You still see all your own events (incl. ones nobody else is shown)',
+      (ownEvents?.length ?? 0) >= (devEvents?.length ?? 0) && ownEvents.some((e) => e.id === EV.supper), JSON.stringify(ownEvents?.map((e) => e.title)));
+    const { data: ownFriends } = await rachel.rpc('get_followers', { p_user: ID.rachel });
+    check('…and all your friends', ownFriends?.some((f) => f.id === ID.dev));
+
+    // Feed: a private person's "going" shows to friends only. Arjun follows Sundown;
+    // make Sundown (an org, doesn't follow Arjun back) private and check Arjun's feed.
+    await sundown.from('users').update({ is_private: true }).eq('id', ID.sundown);
+    await sundown.rpc('follow_user', { p_target: ID.hall });
+    await hall.rpc('follow_user', { p_target: ID.sundown });
+    const { error: goErr } = await sundown.rpc('set_rsvp', { p_event_id: EV.hike, p_status: 'yes' });
+    check('(setup) Sundown is going to the hike', !goErr, errMsg(goErr));
+    const { data: arjunFeed } = await arjun.rpc('get_home_feed', { p_limit: 50 });
+    check("Private account's \"going\" hidden from people it doesn't follow back",
+      !arjunFeed?.some((f) => f.verb === 'going' && f.actor_id === ID.sundown), JSON.stringify(arjunFeed?.filter((f) => f.actor_id === ID.sundown)));
+    const { data: hallFeed } = await hall.rpc('get_home_feed', { p_limit: 50 });
+    check('…but shown to those it follows back', hallFeed?.some((f) => f.verb === 'going' && f.actor_id === ID.sundown),
+      JSON.stringify(hallFeed?.filter((f) => f.actor_id === ID.sundown)));
+    await sundown.rpc('set_rsvp', { p_event_id: EV.hike, p_status: null });
+    await sundown.rpc('unfollow_user', { p_target: ID.hall });
+    await hall.rpc('unfollow_user', { p_target: ID.sundown });
+    await sundown.from('users').update({ is_private: false }).eq('id', ID.sundown);
+    await rachel.from('users').update({ is_private: false }).eq('id', ID.rachel);
   }
 
   // ── Block & report ───────────────────────────────────────────────────
@@ -460,7 +552,7 @@ const JPEG = Buffer.from(
     check("…or the blocker's profile", prof === null, JSON.stringify(prof));
     const { data: mine } = await sundown.rpc('get_profile', { p_user: ID.arjun });
     check('Blocker sees a "blocked" profile (to unblock)', mine?.blocked_by_me === true);
-    const { error: refollow } = await arjun.from('follows').insert({ follower_id: ID.arjun, target_id: ID.sundown });
+    const { error: refollow } = await arjun.rpc('follow_user', { p_target: ID.sundown });
     check("Can't follow across a block", !!refollow, errMsg(refollow));
     const { error: reinvite } = await sundown.from('event_invites').insert({ event_id: EV.fiveK, invitee_id: ID.arjun, invited_by: ID.sundown });
     check("Can't invite across a block", !!reinvite, errMsg(reinvite));

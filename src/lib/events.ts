@@ -259,12 +259,13 @@ export async function loadMyEvents(userId: string): Promise<MyEvent[]> {
   }));
 }
 
-/** Friends you can invite: people you follow, not organisations. */
+/** Friends you can invite (accepted friends, not organisations). */
 export async function loadFriends(userId: string): Promise<Person[]> {
   const { data, error } = await supabase
     .from('follows')
     .select('users!follows_target_id_fkey!inner(id, name, username, avatar_url, account_type)')
     .eq('follower_id', userId)
+    .eq('status', 'accepted')
     .eq('users.account_type', 'individual');
   if (error) throw error;
   return (data ?? [])

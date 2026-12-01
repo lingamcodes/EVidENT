@@ -116,7 +116,9 @@ begin
     (arjun, sundown, now() - interval '2 days'),
     (dev, kopi, now() - interval '10 days'),
     (mei, hall, now() - interval '1 day'),
-    (rachel, dev, now() - interval '4 hours');
+    -- Rachel asks Dev, Dev asks back = accepted: they're friends
+    (rachel, dev, now() - interval '4 hours'),
+    (dev, rachel, now() - interval '4 hours');
 
   -- ── RSVPs ──────────────────────────────────────────────────────────────
   insert into public.rsvps (event_id, user_id, status, waitlist_position, created_at, updated_at) values
@@ -164,7 +166,10 @@ begin
       (me, dev, now() - interval '6 days'),
       (me, mei, now() - interval '5 days'),
       (rachel, me, now() - interval '6 days'),
-      (dev, me, now() - interval '5 days')
+      (dev, me, now() - interval '5 days'),
+      -- Arjun has asked you to be friends (Home → Friends: Accept / Decline);
+      -- your request to Mei (above) is still waiting on her.
+      (arjun, me, now() - interval '1 hour')
     on conflict do nothing;
 
     -- RSVP deadlines for the invite-card banner: the concert closes in ~20 hours
