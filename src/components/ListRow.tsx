@@ -11,13 +11,13 @@ type Props = {
   onPress?: () => void;
   /** 'danger' for destructive rows (Delete account). */
   tone?: 'default' | 'danger';
-  /** Something on the right instead of the chevron (e.g. a Toggle). */
+  /** Something on the right (e.g. a Toggle). */
   trailing?: ReactNode;
   /** Draw a hairline above (rows after the first in a group). */
   divided?: boolean;
 };
 
-/** One row in a settings list: label, optional detail, chevron when tappable. */
+/** One row in a settings list: label and optional detail (no chevron). */
 export function ListRow({ label, detail, onPress, tone = 'default', trailing, divided = false }: Props) {
   return (
     <Pressable
@@ -35,7 +35,7 @@ export function ListRow({ label, detail, onPress, tone = 'default', trailing, di
           <Text variant="small" tone="muted" numberOfLines={1}>{detail}</Text>
         </View>
       )}
-      {trailing ?? (onPress && <Text variant="heading" tone="subtle">›</Text>)}
+      {trailing}
     </Pressable>
   );
 }
