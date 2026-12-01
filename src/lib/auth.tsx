@@ -79,18 +79,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  const profileForRef = useRef(profileFor);
+  profileForRef.current = profileFor;
+
   const refreshProfile = useCallback(async () => {
     if (!userId) {
       setProfile(null);
       setProfileFor(null);
       return;
     }
-    // Own full row via RPC: other users' email/has_password aren't readable directly.
-    const { data } = await supabase.rpc('get_my_profile').maybeSingle();
-    // Ignore a late answer for an account that has since signed out / switched.
-    if (sessionRef.current?.user.id !== userId) return;
-    setProfile(data);
-    setProfileFor(userId);
+    for (let attempt = 1; ; attempt++) {
+      // Own full row via RPC: other users' email/has_password aren't readable directly.
+      const { data, error } = await supabase.rpc('get_my_profile').maybeSingle();
+      // Ignore a late answer for an account that has since signed out / switched.
+      if (sessionRef.current?.user.id !== userId) return;
+      if (!error) {
+        setProfile(data);
+        setProfileFor(userId);
+        return;
+      }
+      // A failed request (offline, timeout) is not "no profile": never send an existing
+      // account to onboarding. Keep the profile we have; on first load keep retrying
+      // (the splash stays up) until the connection is back.
+      if (profileForRef.current === userId) return;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(attempt * 2000, 10_000)));
+    }
   }, [userId]);
 
   useEffect(() => {
