@@ -23,6 +23,9 @@ Merging to `main` applies migrations automatically; auth settings are manual.
       the built-in sender is rate-limited and often lands in spam
 - [ ] **Test sign-in on a development build** (not Expo Go) so `evident://`
       links are verified end to end
+- [ ] **Crash & performance reporting** with EAS Observe (`expo-observe`) — set up together
+      with the first development build (it doesn't run in Expo Go); needs `eas init`,
+      `ObserveRoot.wrap` in the root layout, and source map upload
 - [ ] Prod `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` set as
       EAS environment variables (never the service_role key)
 
