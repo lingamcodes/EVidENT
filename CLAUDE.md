@@ -69,7 +69,9 @@ users
   last_seen_friends_at, last_seen_invites_at,  -- Home badge watermarks (private)
   is_private   -- private profile: others see only shared friends/events; "going"
                --   activity shows only to people they follow back
-  -- avatars in Storage bucket 'avatars' at <user_id>/avatar.jpg (512px JPEG)
+  -- avatar_url = MAIN profile photo. Files in Storage bucket 'avatars' at
+  --   <user_id>/photo-<ts>.jpg (1080px JPEG); older accounts may have avatar.jpg
+  -- rows hidden between blocked pairs (users select policy)
   -- column grants: others can read only id, name, username, avatar_url, bio, city,
   --   account_type, created_at, onboarded_at, is_private. Own full row (email, has_password)
   --   via RPC get_my_profile(). Users may update only name, username, avatar_url,
@@ -146,6 +148,14 @@ rsvps
 media
   id, event_id (→events), uploader_id (→users),
   type ('photo' | 'video'), url, thumbnail_url, created_at
+  -- the event's album: readable with the event; added only by the host or guests
+  --   confirmed going; shown on profile Archive cards (get_profile_events 'album')
+
+profile_photos             -- Telegram-style slideshow at the top of a profile
+  id, user_id (→users), url, created_at   -- max 10
+  -- setting users.avatar_url adds the row (trigger); main photo = avatar_url, shown
+  --   first. Delete via delete_profile_photo(id) (next newest becomes main; app
+  --   removes the file). Others read photos only through get_profile.
 
 announcements
   id, event_id (→events), posted_by (→users), content, created_at

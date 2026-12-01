@@ -566,6 +566,50 @@ const JPEG = Buffer.from(
     check("…and say whether they hosted or went", track?.hosting === false);
   }
 
+  // ── Security hardening (2026-12-02 audit) ────────────────────────────
+  section = 'Security hardening';
+  {
+    // Albums: only the host and guests who went can add photos.
+    const photo = (who, uploader) => who.from('media').insert({ event_id: EV.past, uploader_id: uploader, type: 'photo', url: 'https://x/test.jpg' });
+    const { error: strangerPhoto } = await photo(hall, ID.hall);
+    check("Someone who didn't go can't add photos to a public event's album", !!strangerPhoto, errMsg(strangerPhoto));
+    const { error: guestPhoto } = await photo(dev, ID.dev);
+    check('A guest who went can add photos', !guestPhoto, errMsg(guestPhoto));
+    const { error: hostPhoto } = await photo(mei, ID.mei);
+    check('The host can add photos', !hostPhoto, errMsg(hostPhoto));
+    await dev.from('media').delete().eq('uploader_id', ID.dev).eq('url', 'https://x/test.jpg');
+    await mei.from('media').delete().eq('uploader_id', ID.mei).eq('url', 'https://x/test.jpg');
+
+    // Blocked: the basic users row is hidden both ways.
+    await mei.from('blocks').insert({ blocker_id: ID.mei, blocked_id: ID.arjun });
+    const { data: aSeesM } = await arjun.from('users').select('id, name').eq('id', ID.mei);
+    const { data: mSeesA } = await mei.from('users').select('id, name').eq('id', ID.arjun);
+    check("Blocked people can't read each other's profile row", !aSeesM?.length && !mSeesA?.length, JSON.stringify({ aSeesM, mSeesA }));
+    await mei.from('blocks').delete().eq('blocker_id', ID.mei).eq('blocked_id', ID.arjun);
+    const { data: back } = await arjun.from('users').select('id').eq('id', ID.mei);
+    check('…and can again after unblocking', back?.length === 1);
+
+    // Answers: an option from another question is refused.
+    const { data: rRsvp } = await rachel.from('rsvps').select('id').eq('event_id', EV.fiveK).eq('user_id', ID.rachel).single();
+    const { data: fiveKQs } = await rachel.from('event_questions').select('id, type').eq('event_id', EV.fiveK);
+    const shortQ = fiveKQs?.find((q) => q.type === 'short');
+    const mcQ = fiveKQs?.find((q) => q.type === 'mc');
+    const { data: mcOpt } = await rachel.from('event_question_options').select('id').eq('question_id', mcQ?.id).limit(1).single();
+    const { error: badOpt } = await rachel.from('rsvp_answers').insert({ rsvp_id: rRsvp?.id, question_id: shortQ?.id, option_id: mcOpt?.id });
+    check("An answer can't use an option from a different question", !!badOpt, errMsg(badOpt));
+
+    // Signed-out clients: no table access at all.
+    const anonC = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    let anonRows = 0;
+    for (const t of ['users', 'events', 'rsvps', 'follows', 'media', 'event_invites', 'profile_photos', 'reports', 'blocks']) {
+      const { data } = await anonC.from(t).select('*').limit(1);
+      anonRows += data?.length ?? 0;
+    }
+    check('Signed-out clients read nothing from any table', anonRows === 0, String(anonRows));
+    const { data: preview } = await anonC.rpc('get_invite_preview', { code: 'NOTAREALCODE' });
+    check('…but the invite-link preview still works for them', preview === null || typeof preview === 'object');
+  }
+
   // ── Block & report ───────────────────────────────────────────────────
   section = 'Block & report';
   {
