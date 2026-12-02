@@ -101,7 +101,7 @@ export default function PlannerScreen() {
     return (
       <Screen scroll={false}>
         {header}
-        {monthBar}
+        {/* No month header here: the date bar on the map says which day it is. */}
         <View style={{ flex: 1, marginHorizontal: -layout.screenGutter, marginBottom: -spacing.lg }}>
           <PlannerMap key={month.toISOString()} events={events ?? []} onOpenEvent={openEvent} />
         </View>
