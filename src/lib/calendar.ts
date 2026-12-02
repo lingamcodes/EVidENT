@@ -1,8 +1,12 @@
 // The phone's own calendar (Apple / Google). The legacy API is the one that works in Expo Go.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Calendar from 'expo-calendar/legacy';
 import { Alert, Platform } from 'react-native';
 
+import { colors } from '@/theme/tokens';
 import { formatTime } from './format';
+import { isFirm, type PlannerEvent } from './planner';
+import { supabase } from './supabase';
 
 /** Events with no end time are treated as this long. */
 const DEFAULT_LENGTH_MS = 2 * 60 * 60 * 1000;
@@ -64,4 +68,102 @@ export async function confirmNoClash(e: EventTimes): Promise<boolean> {
       { text: "I'm going", onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) }),
   );
+}
+
+/* ── Sync to the phone's calendar ──────────────────────────────────────
+ * One-way: everything you're hosting or going to goes into an "Evident" calendar on
+ * the phone. Each sync adds new events, updates changed ones and removes ones you're
+ * no longer going to. Which phone event belongs to which Evident event is kept on the
+ * phone (AsyncStorage) — nothing is uploaded. */
+
+const CALENDAR_TITLE = 'Evident';
+const storageKey = (userId: string) => `evident.calendarSync.${userId}`;
+/** Synced window: recent past (so a just-finished event isn't yanked) to a year ahead. */
+const SYNC_PAST_MS = 30 * 24 * 60 * 60 * 1000;
+const SYNC_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
+
+type SyncState = { calendarId?: string; events: Record<string, string> };
+
+async function readState(userId: string): Promise<SyncState> {
+  try {
+    const raw = await AsyncStorage.getItem(storageKey(userId));
+    return raw ? (JSON.parse(raw) as SyncState) : { events: {} };
+  } catch {
+    return { events: {} };
+  }
+}
+
+/** The phone's "Evident" calendar, made the first time. */
+async function evidentCalendar(state: SyncState): Promise<string> {
+  const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
+  const existing =
+    calendars.find((c) => c.id === state.calendarId) ?? calendars.find((c) => c.title === CALENDAR_TITLE && c.allowsModifications);
+  if (existing) return existing.id;
+  const source =
+    Platform.OS === 'ios'
+      ? (await Calendar.getDefaultCalendarAsync()).source
+      : { isLocalAccount: true, name: CALENDAR_TITLE, type: Calendar.SourceType.LOCAL };
+  return Calendar.createCalendarAsync({
+    title: CALENDAR_TITLE,
+    name: CALENDAR_TITLE,
+    color: colors.accent,
+    entityType: Calendar.EntityTypes.EVENT,
+    sourceId: Platform.OS === 'ios' ? source.id : undefined,
+    source,
+    ownerAccount: 'personal',
+    accessLevel: Calendar.CalendarAccessLevel.OWNER,
+  });
+}
+
+/**
+ * Sync your Evident events into the phone's "Evident" calendar. Asks for calendar
+ * access if needed; returns null if it was refused, else how many events are synced.
+ */
+export async function syncToPhoneCalendar(userId: string): Promise<number | null> {
+  let { status, canAskAgain } = await Calendar.getCalendarPermissionsAsync();
+  if (status !== 'granted' && canAskAgain) ({ status } = await Calendar.requestCalendarPermissionsAsync());
+  if (status !== 'granted') return null;
+
+  const now = Date.now();
+  const { data, error } = await supabase.rpc('get_planner', {
+    p_from: new Date(now - SYNC_PAST_MS).toISOString(),
+    p_to: new Date(now + SYNC_AHEAD_MS).toISOString(),
+  });
+  if (error) throw error;
+  const mine = ((data as unknown as PlannerEvent[]) ?? []).filter((e) => isFirm(e.status));
+
+  const state = await readState(userId);
+  const calendarId = await evidentCalendar(state);
+  const next: SyncState = { calendarId, events: {} };
+
+  for (const e of mine) {
+    const start = new Date(e.date_time);
+    const details = {
+      title: e.title,
+      startDate: start,
+      endDate: e.ends_at ? new Date(e.ends_at) : new Date(start.getTime() + DEFAULT_LENGTH_MS),
+      location: e.location ?? '',
+      notes: e.status === 'hosting' ? 'Hosting · from Evident' : 'Going · from Evident',
+    };
+    const known = state.calendarId === calendarId ? state.events[e.id] : undefined;
+    let deviceId: string | null = null;
+    if (known) {
+      try {
+        deviceId = await Calendar.updateEventAsync(known, details);
+      } catch {
+        deviceId = null; // deleted on the phone: add it again
+      }
+    }
+    next.events[e.id] = deviceId ?? (await Calendar.createEventAsync(calendarId, details));
+  }
+
+  // No longer hosting / going (or deleted): take them off the phone.
+  if (state.calendarId === calendarId) {
+    for (const [eventId, deviceId] of Object.entries(state.events)) {
+      if (!next.events[eventId]) await Calendar.deleteEventAsync(deviceId).catch(() => {});
+    }
+  }
+
+  await AsyncStorage.setItem(storageKey(userId), JSON.stringify(next));
+  return mine.length;
 }

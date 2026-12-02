@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Chevron,
+  Icon,
   IconButton,
   MonthCalendar,
   PlannerEventRow,
@@ -14,6 +15,8 @@ import {
   SegmentedControl,
   Text,
 } from '@/components';
+import { useAuth } from '@/lib/auth';
+import { syncToPhoneCalendar } from '@/lib/calendar';
 import { formatTime } from '@/lib/format';
 import { loadPlannerMonth, onDay, sameDay, type PlannerEvent } from '@/lib/planner';
 import { layout, spacing } from '@/theme/tokens';
@@ -30,6 +33,26 @@ export default function PlannerScreen() {
   const [selected, setSelected] = useState(() => new Date());
   const [events, setEvents] = useState<PlannerEvent[] | null>(null);
   const [view, setView] = useState<'calendar' | 'map'>('calendar');
+  const { session, showNotice } = useAuth();
+  const [syncing, setSyncing] = useState(false);
+
+  /** Hosting / going → the phone's "Evident" calendar (one way; adds, updates, removes). */
+  const sync = async () => {
+    if (!session) return;
+    setSyncing(true);
+    try {
+      const n = await syncToPhoneCalendar(session.user.id);
+      showNotice(
+        n === null
+          ? 'Allow calendar access in Settings to sync.'
+          : `Synced ${n} ${n === 1 ? 'event' : 'events'} to the Evident calendar on your phone.`,
+      );
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not sync your calendar.');
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -54,7 +77,6 @@ export default function PlannerScreen() {
   const dayEvents = (events ?? []).filter((e) => onDay(e, selected));
   const isToday = sameDay(selected, new Date());
   const monthLabel = month.toLocaleDateString('en-SG', { month: 'long', year: 'numeric' });
-  const count = events?.length ?? 0;
   const openEvent = (id: string) => router.push({ pathname: '/events/[id]', params: { id } });
 
   // The Calendar / Map switch leads the screen (no page title).
@@ -72,7 +94,7 @@ export default function PlannerScreen() {
     </>
   );
 
-  // Like 7a: the month on the left, how many events on the right; ‹ › change month.
+  // The month on the left with ‹ › to change it; Sync (to the phone's calendar) on the right.
   const monthBar = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
       <Text variant="heading">{monthLabel}</Text>
@@ -91,7 +113,15 @@ export default function PlannerScreen() {
         size="xs"
       />
       <View style={{ flex: 1, alignItems: 'flex-end' }}>
-        <Text variant="small" tone="subtle">{events === null ? ' ' : `${count} ${count === 1 ? 'event' : 'events'}`}</Text>
+        <Button
+          label="Sync"
+          icon={<Icon name={{ ios: 'arrow.triangle.2.circlepath', android: 'sync' }} size="sm" tone="accent" />}
+          variant="secondary"
+          size="sm"
+          onPress={sync}
+          loading={syncing}
+          accessibilityLabel="Sync your events to your phone's calendar"
+        />
       </View>
     </View>
   );

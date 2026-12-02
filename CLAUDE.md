@@ -48,8 +48,10 @@ copy or onboarding with it.
 - AI-generated event suggestions or photo curation
 - Third-party calendar sync. (Brought in on 2026-12-02: "Add to calendar" — the phone's
   own add-event sheet, a one-off copy — and an on-device clash warning before "I'm
-  going"; src/lib/calendar.ts, nothing uploaded. Planned for v2: friends see when you're
-  free — opt-in, busy blocks only, no titles — and live calendar feeds.)
+  going"; plus a Planner "Sync" button that copies hosting/going events one way into
+  an "Evident" calendar on the phone (adds, updates, removes; event↔phone mapping kept
+  on the phone). src/lib/calendar.ts, nothing uploaded. Planned for v2: friends see when
+  you're free — opt-in, busy blocks only, no titles — and live calendar feeds.)
 
 ## Stack
 
