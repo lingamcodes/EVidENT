@@ -10,20 +10,26 @@ type Props = {
   meta: string;
   status: PlannerStatus;
   onPress: () => void;
+  /** 'table' = a plain row inside a table (no card, nothing faded), e.g. the Planner map's list. */
+  variant?: 'card' | 'table';
 };
 
 /**
  * One event in the Planner's day list (design 7a): a colour bar, the title and
- * when / where, and a status tag. Undecided / waitlisted rows are faded and dashed.
+ * when / where, and a status tag. As cards, undecided / waitlisted rows are faded and dashed.
  */
-export function PlannerEventRow({ title, meta, status, onPress }: Props) {
+export function PlannerEventRow({ title, meta, status, onPress, variant = 'card' }: Props) {
   const firm = isFirm(status);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${meta}. ${plannerStatusLabel[status]}`}
-      style={({ pressed }) => [styles.row, firm ? styles.firm : styles.maybe, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.row,
+        variant === 'table' ? styles.tableRow : firm ? styles.firm : styles.maybe,
+        pressed && styles.pressed,
+      ]}
     >
       <View style={[styles.bar, firm ? styles.barFirm : styles.barMaybe]} />
       <View style={styles.text}>
@@ -49,6 +55,7 @@ const styles = StyleSheet.create({
   },
   firm: { backgroundColor: colors.background, borderColor: colors.border },
   maybe: { borderColor: colors.neutralMuted, opacity: opacity.dimmed },
+  tableRow: { borderWidth: 0, borderRadius: 0, paddingVertical: spacing.sm },
   pressed: { backgroundColor: colors.surfaceSunken },
   bar: { width: sizes.statusBar, alignSelf: 'stretch', borderRadius: radii.pill },
   barFirm: { backgroundColor: colors.accent },

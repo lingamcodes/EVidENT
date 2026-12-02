@@ -5,7 +5,7 @@ import MapView, { Marker } from 'react-native-maps';
 import { formatTime } from '@/lib/format';
 import { SINGAPORE_REGION, singleSpotRegion } from '@/lib/maps';
 import { isFirm, onDay, plannerStatusLabel, sameDay, type PlannerEvent } from '@/lib/planner';
-import { colors, layout, radii, shadows, sizes, spacing } from '@/theme/tokens';
+import { borders, colors, layout, radii, shadows, sizes, spacing } from '@/theme/tokens';
 import { Chevron } from './Chevron';
 import { IconButton } from './IconButton';
 import { PlannerEventRow } from './PlannerEventRow';
@@ -142,21 +142,23 @@ export function PlannerMap({ events, onOpenEvent }: Props) {
       {/* The day's events */}
       {dayEvents.length > 0 && !pickerOpen && (
         <View style={styles.bottom}>
-          <ScrollView contentContainerStyle={styles.rows}>
-            {dayEvents.map((e) => (
-              <PlannerEventRow
-                key={e.id}
-                title={e.title}
-                meta={[
-                  formatTime(new Date(e.date_time)),
-                  e.location,
-                  e.lat === null ? 'not on the map' : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                status={e.status}
-                onPress={() => onOpenEvent(e.id)}
-              />
+          <ScrollView>
+            {dayEvents.map((e, i) => (
+              <View key={e.id} style={i > 0 && styles.divided}>
+                <PlannerEventRow
+                  variant="table"
+                  title={e.title}
+                  meta={[
+                    formatTime(new Date(e.date_time)),
+                    e.location,
+                    e.lat === null ? 'not on the map' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  status={e.status}
+                  onPress={() => onOpenEvent(e.id)}
+                />
+              </View>
             ))}
           </ScrollView>
         </View>
@@ -189,6 +191,17 @@ const styles = StyleSheet.create({
   },
   option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.md, borderRadius: radii.md },
   optionOn: { backgroundColor: colors.accent },
-  bottom: { position: 'absolute', left: layout.screenGutter, right: layout.screenGutter, bottom: spacing.lg, maxHeight: sizes.mapDatePicker },
-  rows: { gap: spacing.sm },
+  // One solid table of the day's events, rows split by hairlines.
+  bottom: {
+    position: 'absolute',
+    left: layout.screenGutter,
+    right: layout.screenGutter,
+    bottom: spacing.lg,
+    maxHeight: sizes.mapDatePicker,
+    overflow: 'hidden',
+    borderRadius: radii.lg,
+    backgroundColor: colors.background,
+    boxShadow: shadows.md,
+  },
+  divided: { borderTopWidth: borders.hairline, borderTopColor: colors.border },
 });
