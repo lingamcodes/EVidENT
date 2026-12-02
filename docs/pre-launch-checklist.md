@@ -75,6 +75,9 @@ Merging to `main` applies migrations automatically; auth settings are manual.
       deleted events; event photos a host removed (only the uploader can delete the file);
       photos of guests who left / were removed; failed uploads. A scheduled job (Edge
       Function + cron) that deletes `event-media` / `event-covers` files no row refers to
+- [ ] **Photo thumbnails** — grids/collages download full 1600px photos; save a ~400px
+      thumbnail on upload and use it in grids (big egress saving). Consider lowering the
+      50-photos-per-person-per-event limit while on the free plan
 - [ ] **Photo links are public** — anyone with a photo's URL can open it (album, post-only
       and private-profile photos). Instagram uses expiring signed links; Supabase can do the
       same (private buckets + `createSignedUrls`) at some cost in loading/caching
