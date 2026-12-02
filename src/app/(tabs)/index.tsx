@@ -467,7 +467,7 @@ export default function HomeScreen() {
                 {shownInvites === null && <InviteCardSkeleton />}
                 {shownInvites?.length === 0 && <Text variant="body" tone="muted">No invites waiting for a reply.</Text>}
                 {!!shownInvites?.length && (
-                  <SlidePager height="content" onPullBack={goToEvents} onIndexChange={setInviteIndex}>
+                  <SlidePager height="remaining" onPullBack={goToEvents} onIndexChange={setInviteIndex}>
                     {shownInvites.map((i) => (
                       <InviteCard
                         key={i.event_id}

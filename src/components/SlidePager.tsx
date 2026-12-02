@@ -8,8 +8,12 @@ import { usePanelHeight } from './ScrollPanel';
 type Props = {
   /** One child per slide (e.g. one InviteCard each). */
   children: ReactNode;
-  /** 'content' = exactly as tall as the tallest slide's content (no empty space above it). */
-  height?: 'half' | 'fill' | 'content';
+  /**
+   * 'content' = exactly as tall as the tallest slide's content (no empty space above it).
+   * 'remaining' = fills the rest of its parent: each slide sits at the top with blank
+   * space below, and the next one only appears when you swipe.
+   */
+  height?: 'half' | 'fill' | 'content' | 'remaining';
   /** Pulling down on the first slide (e.g. back to the section above). */
   onPullBack?: () => void;
   /** Which slide is showing (0-based). */
@@ -22,16 +26,22 @@ type Props = {
  * you're on.
  */
 export function SlidePager({ children, height = 'fill', onPullBack, onIndexChange }: Props) {
-  const panelHeight = usePanelHeight(height === 'content' ? 'fill' : height);
+  const panelHeight = usePanelHeight(height === 'content' || height === 'remaining' ? 'fill' : height);
   const slides = Children.toArray(children);
   const [index, setIndex] = useState(0);
   const pullBack = usePullBack(onPullBack);
   // 'content': measure each slide's natural height and size every page to the tallest.
   const [contentHeight, setContentHeight] = useState(0);
-  const pageHeight = height === 'content' && contentHeight ? contentHeight : panelHeight;
+  // 'remaining': the space left in the parent, measured.
+  const [remaining, setRemaining] = useState(0);
+  const pageHeight =
+    height === 'content' && contentHeight ? contentHeight : height === 'remaining' ? remaining : panelHeight;
 
   return (
-    <View style={[styles.row, { height: pageHeight }]}>
+    <View
+      style={[styles.row, height === 'remaining' ? styles.flex : { height: pageHeight }]}
+      onLayout={height === 'remaining' ? (e) => setRemaining(Math.floor(e.nativeEvent.layout.height)) : undefined}
+    >
       <ScrollView
         style={styles.flex}
         pagingEnabled
@@ -49,7 +59,7 @@ export function SlidePager({ children, height = 'fill', onPullBack, onIndexChang
         {slides.map((slide, i) => (
           <View
             key={i}
-            style={[styles.slide, height === 'content' && styles.slideTop, { height: pageHeight }]}
+            style={[styles.slide, (height === 'content' || height === 'remaining') && styles.slideTop, { height: pageHeight }]}
             accessibilityLabel={`${i + 1} of ${slides.length}`}
           >
             <View
