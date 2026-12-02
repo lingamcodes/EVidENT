@@ -17,6 +17,7 @@ import {
 } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { syncToPhoneCalendar } from '@/lib/calendar';
+import { placeLabel } from '@/lib/events';
 import { formatTime } from '@/lib/format';
 import { loadPlannerMonth, onDay, sameDay, type PlannerEvent } from '@/lib/planner';
 import { layout, spacing } from '@/theme/tokens';
@@ -158,7 +159,7 @@ export default function PlannerScreen() {
             <PlannerEventRow
               key={e.id}
               title={e.title}
-              meta={[formatTime(new Date(e.date_time)), e.location].filter(Boolean).join(' · ')}
+              meta={[formatTime(new Date(e.date_time)), placeLabel(e.location_type, e.location)].join(' · ')}
               status={e.status}
               onPress={() => openEvent(e.id)}
             />

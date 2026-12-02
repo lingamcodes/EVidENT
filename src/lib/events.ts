@@ -11,6 +11,13 @@ export type Person = { id: string; name: string; username: string | null; avatar
 
 export type Coords = { latitude: number; longitude: number };
 
+/** Where an event happens: a place (with a map pin), online (a link), or to be confirmed. */
+export type LocationType = 'place' | 'online' | 'tbc';
+
+/** What to show for "where" anywhere: the place, "Online", or "Place to be confirmed". */
+export const placeLabel = (type: LocationType | string | null | undefined, location: string | null | undefined) =>
+  type === 'online' ? 'Online' : type === 'tbc' || !location ? 'Place to be confirmed' : location;
+
 /** Everything the create/edit form holds. Dates are split into day + time like the design. */
 export type EventForm = {
   id?: string;
@@ -26,9 +33,12 @@ export type EventForm = {
   rsvpByOn: boolean;
   rsvpByDate: Date | null;
   rsvpByTime: Date | null;
+  locationType: LocationType;
   location: string;
   /** Exact spot for the Planner map: found by the phone from `location`, pin draggable. */
   coords: Coords | null;
+  /** Online events: the link guests join with (shown only to the host and guests going). */
+  onlineLink: string;
   mapLink: string;
   visibility: 'public' | 'private';
   /** Public: limit or unlimited. */
@@ -54,8 +64,10 @@ export const emptyEventForm = (): EventForm => ({
   rsvpByOn: false,
   rsvpByDate: null,
   rsvpByTime: null,
+  locationType: 'place',
   location: '',
   coords: null,
+  onlineLink: '',
   mapLink: '',
   visibility: 'public',
   capacityMode: 'unlimited',
@@ -130,7 +142,11 @@ export function validateForPublish(form: EventForm): FormErrors {
   if (form.rsvpByOn && !form.rsvpByDate) errors.rsvpBy = 'Pick an RSVP-by date, or switch it off';
   const rsvpConflict = rsvpByConflict(form);
   if (rsvpConflict) errors.rsvpBy = rsvpConflict;
-  if (!form.location.trim()) errors.location = 'Where is it?';
+  // A place needs its name; online and "to be confirmed" never block publishing.
+  if (form.locationType === 'place' && !form.location.trim()) errors.location = 'Where is it? Or choose "To be confirmed".';
+  if (form.locationType === 'online' && form.onlineLink.trim() && !/^https:\/\/\S+$/.test(normaliseLink(form.onlineLink))) {
+    errors.location = 'Paste the full meeting link (https://…)';
+  }
 
   const cap = capacity(form);
   const wantsCap = form.visibility === 'public' ? form.capacityMode === 'limit' : form.allowGuestInvites;
@@ -151,11 +167,13 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
     date_time: startsAt(form)?.toISOString() ?? '',
     ends_at: endsAt(form)?.toISOString() ?? '',
     rsvp_by: rsvpBy(form)?.toISOString() ?? '',
-    location: form.location.trim(),
-    map_link: form.mapLink.trim(),
+    location_type: form.locationType,
+    location: form.locationType === 'online' ? 'Online' : form.locationType === 'tbc' ? '' : form.location.trim(),
+    map_link: form.locationType === 'place' ? form.mapLink.trim() : '',
     // Only with a place typed; a pin without a place isn't saved.
-    location_lat: form.location.trim() && form.coords ? String(form.coords.latitude) : '',
-    location_lng: form.location.trim() && form.coords ? String(form.coords.longitude) : '',
+    location_lat: form.locationType === 'place' && form.location.trim() && form.coords ? String(form.coords.latitude) : '',
+    location_lng: form.locationType === 'place' && form.location.trim() && form.coords ? String(form.coords.longitude) : '',
+    online_link: form.locationType === 'online' ? normaliseLink(form.onlineLink) : '',
     cover_image: form.coverUrl ?? '',
     capacity: capacity(form)?.toString() ?? '',
     visibility: form.visibility,
@@ -176,7 +194,7 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
 
 export async function loadEventForm(id: string): Promise<EventForm> {
   const [{ data: event, error }, { data: questionRows }, { data: inviteRows }] = await Promise.all([
-    supabase.from('events').select('*').eq('id', id).single(),
+    supabase.from('events').select('*, event_links(url)').eq('id', id).single(),
     supabase
       .from('event_questions')
       .select('id, text, type, image_url, important, position, event_question_options(id, label, position)')
@@ -217,8 +235,10 @@ export async function loadEventForm(id: string): Promise<EventForm> {
     rsvpByOn: !!rsvp,
     rsvpByDate: rsvp,
     rsvpByTime: rsvp,
-    location: event.location ?? '',
+    locationType: event.location_type as LocationType,
+    location: event.location_type === 'place' ? (event.location ?? '') : '',
     coords: coordsOf(event.location_lat, event.location_lng),
+    onlineLink: event.event_links?.url ?? '',
     mapLink: event.map_link ?? '',
     visibility: isPrivate ? 'private' : 'public',
     capacityMode: !isPrivate && event.capacity ? 'limit' : 'unlimited',
@@ -236,6 +256,8 @@ export type MyEvent = {
   title: string;
   date_time: string | null;
   location: string | null;
+  /** 'tbc' = the host still needs to add the place (Home shows a reminder). */
+  location_type: string;
   cover_image: string | null;
   status: string;
   visibility: string;
@@ -248,7 +270,7 @@ export async function loadMyEvents(userId: string): Promise<MyEvent[]> {
   const now = new Date().toISOString();
   const { data, error } = await supabase
     .from('events')
-    .select('id, title, date_time, ends_at, location, cover_image, status, visibility')
+    .select('id, title, date_time, ends_at, location, location_type, cover_image, status, visibility')
     .eq('host_id', userId)
     // Drafts, and events that haven't finished yet (ongoing ones still count).
     .or(`status.eq.draft,date_time.is.null,date_time.gte.${now},ends_at.gte.${now}`)
@@ -319,8 +341,13 @@ export type EventPage = {
   visibility: string;
   dateTime: string | null;
   endsAt: string | null;
+  locationType: LocationType;
   location: string | null;
   coords: Coords | null;
+  /** Only filled for the host and confirmed guests (the database hides it from others). */
+  onlineLink: string | null;
+  /** When a published event's place last changed (guests see "Place updated"). */
+  locationUpdatedAt: string | null;
   mapLink: string | null;
   coverUrl: string | null;
   notes: string | null;
@@ -347,7 +374,7 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
   const [{ data: event, error }, { data: rsvpRows }, { data: inviteRows }] = await Promise.all([
     supabase
       .from('events')
-      .select('*, host:users!events_host_id_fkey(id, name, username, avatar_url)')
+      .select('*, event_links(url), host:users!events_host_id_fkey(id, name, username, avatar_url)')
       .eq('id', id)
       .single(),
     supabase
@@ -377,8 +404,11 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     visibility: event.visibility,
     dateTime: event.date_time,
     endsAt: event.ends_at,
+    locationType: event.location_type as LocationType,
     location: event.location,
     coords: coordsOf(event.location_lat, event.location_lng),
+    onlineLink: event.event_links?.url ?? null,
+    locationUpdatedAt: event.location_updated_at,
     mapLink: event.map_link,
     coverUrl: event.cover_image,
     notes: event.description,
@@ -411,13 +441,21 @@ export const coordsOf = (lat: number | null, lng: number | null): Coords | null 
  * Directions in Google Maps (its app if installed — iPhone too — else the browser): the
  * host's own link if given, else the exact spot, else a search for the place's name.
  */
-export function directionsUrl(page: Pick<EventPage, 'mapLink' | 'location' | 'coords'>) {
+export function directionsUrl(page: Pick<EventPage, 'mapLink' | 'location' | 'coords' | 'locationType'>) {
+  if (page.locationType !== 'place') return null;
   if (page.mapLink) return /^https?:\/\//.test(page.mapLink) ? page.mapLink : `https://${page.mapLink}`;
   if (page.coords) {
     return `https://www.google.com/maps/dir/?api=1&destination=${page.coords.latitude},${page.coords.longitude}`;
   }
   if (page.location) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.location)}`;
   return null;
+}
+
+/** "zoom.us/j/123" → "https://zoom.us/j/123"; keeps full links as they are. */
+export function normaliseLink(link: string) {
+  const v = link.trim();
+  if (!v) return '';
+  return /^https?:\/\//i.test(v) ? v.replace(/^http:/i, 'https:') : `https://${v}`;
 }
 
 /* ── Writes ──────────────────────────────────────────────────────────── */

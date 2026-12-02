@@ -840,6 +840,44 @@ const JPEG = Buffer.from(
     await hall.from('events').delete().eq('id', spotId);
   }
 
+  // ── Where: place / online / to be confirmed ──────────────────────────
+  section = 'Where: place, online, TBC';
+  {
+    const soon = new Date(Date.now() + 3 * 86400e3).toISOString();
+    const save = (who, ev) => who.rpc('save_event', { p_event: { status: 'published', visibility: 'public', date_time: soon, ...ev }, p_questions: [] });
+
+    const { data: tbcId, error: tbcErr } = await save(hall, { title: 'TBC test', location_type: 'tbc' });
+    const { data: tbc } = await hall.from('events').select('location, location_type').eq('id', tbcId).single();
+    check('An event can be published with the place to be confirmed', !tbcErr && tbc?.location === null && tbc.location_type === 'tbc', errMsg(tbcErr));
+
+    const link = 'https://zoom.us/j/123456789';
+    const { data: onId, error: onErr } = await save(hall, { title: 'Online test', location_type: 'online', location: 'Online', online_link: link });
+    check('An online event saves its link', !onErr, errMsg(onErr));
+    const linkFor = async (who) => (await who.from('event_links').select('url').eq('event_id', onId)).data?.[0]?.url;
+    check('The host sees the link', (await linkFor(hall)) === link);
+    check("Someone who isn't going can't see the link", (await linkFor(rachel)) === undefined);
+    const { error: goErr } = await rachel.rpc('set_rsvp', { p_event_id: onId, p_status: 'yes' });
+    check('…once going, they can', !goErr && (await linkFor(rachel)) === link, errMsg(goErr));
+    const { error: badLink } = await save(hall, { id: onId, title: 'Online test', location_type: 'online', location: 'Online', online_link: 'javascript:alert(1)' });
+    check('A link must be a real https:// link', !!badLink, errMsg(badLink));
+    const { error: guestLink } = await rachel.from('event_links').update({ url: 'https://evil.example' }).eq('event_id', onId);
+    const { data: still } = await hall.from('event_links').select('url').eq('event_id', onId).single();
+    check("Guests can't change the link", still?.url === link, errMsg(guestLink));
+
+    // "Place updated": only for published events, when the place actually changes.
+    const { data: before } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();
+    await save(hall, { id: tbcId, title: 'TBC test', location_type: 'tbc' });
+    const { data: same } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();
+    await save(hall, { id: tbcId, title: 'TBC test', location_type: 'place', location: 'UTown Green' });
+    const { data: after } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();
+    check('Changing the place marks it updated (saving it unchanged does not)',
+      before?.location_updated_at === null && same?.location_updated_at === null && !!after?.location_updated_at);
+    const range = { p_from: new Date(Date.now() - 86400e3).toISOString(), p_to: new Date(Date.now() + 7 * 86400e3).toISOString() };
+    const { data: rPlan } = await rachel.rpc('get_planner', range);
+    check('The planner knows an event is online', rPlan?.find((e) => e.id === onId)?.location_type === 'online');
+    await hall.from('events').delete().in('id', [tbcId, onId]);
+  }
+
   // ── Photo review (host is told about guests' photos) ─────────────────
   section = 'Photo review';
   {

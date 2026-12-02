@@ -338,7 +338,13 @@ export default function HomeScreen() {
                         meta={
                           e.status === 'draft'
                             ? [formatWhen(e.date_time), 'Draft'].join(' · ')
-                            : [formatWhen(e.date_time), `${e.goingCount} going`, e.pendingCount ? `${e.pendingCount} pending` : null]
+                            : [
+                                formatWhen(e.date_time),
+                                `${e.goingCount} going`,
+                                e.pendingCount ? `${e.pendingCount} pending` : null,
+                                // Reminder: the place still needs adding.
+                                e.location_type === 'tbc' ? 'Place TBC' : null,
+                              ]
                                 .filter(Boolean)
                                 .join(' · ')
                         }

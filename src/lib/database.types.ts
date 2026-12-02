@@ -135,6 +135,33 @@ export type Database = {
           },
         ]
       }
+      event_links: {
+        Row: {
+          event_id: string
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          event_id?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_links_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_question_options: {
         Row: {
           id: string
@@ -223,6 +250,8 @@ export type Database = {
           location: string | null
           location_lat: number | null
           location_lng: number | null
+          location_type: string
+          location_updated_at: string | null
           map_link: string | null
           paynow_amount: number | null
           paynow_reference: string | null
@@ -248,6 +277,8 @@ export type Database = {
           location?: string | null
           location_lat?: number | null
           location_lng?: number | null
+          location_type?: string
+          location_updated_at?: string | null
           map_link?: string | null
           paynow_amount?: number | null
           paynow_reference?: string | null
@@ -272,6 +303,8 @@ export type Database = {
           location?: string | null
           location_lat?: number | null
           location_lng?: number | null
+          location_type?: string
+          location_updated_at?: string | null
           map_link?: string | null
           paynow_amount?: number | null
           paynow_reference?: string | null

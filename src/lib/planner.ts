@@ -17,6 +17,7 @@ export type PlannerEvent = {
   /** The event's spot on the map (null = not pinned). */
   lat: number | null;
   lng: number | null;
+  location_type: 'place' | 'online' | 'tbc';
 };
 
 export const plannerStatusLabel: Record<PlannerStatus, string> = {

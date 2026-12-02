@@ -32,6 +32,7 @@ import { InviteFriendsDialog } from '../InviteFriendsDialog';
 import { OptionCard } from '../OptionCard';
 import { PersonChip } from '../PersonChip';
 import { QuestionnaireSection } from '../questionnaire/QuestionnaireSection';
+import { SegmentedControl } from '../SegmentedControl';
 import { Screen } from '../Screen';
 import { Chevron } from '../Chevron';
 import { LocationPicker } from './LocationPicker';
@@ -296,27 +297,57 @@ export function EventForm({ initial }: Props) {
       {/* Where */}
       <View style={styles.stack}>
         <Text variant="eyebrow">Where</Text>
-        <Input value={form.location} onChangeText={(v) => set('location', v)} placeholder="Address or place" error={errors.location} />
-        <LocationPicker place={form.location} coords={form.coords} onChange={(c) => set('coords', c)} />
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <Input
-              size="sm"
-              value={form.mapLink}
-              onChangeText={(v) => set('mapLink', v)}
-              placeholder="Map or venue link (opens from Directions)"
-              autoCapitalize="none"
-              keyboardType="url"
-            />
-          </View>
-          {/* Find the place in Google Maps, then Share → Copy link and paste it here. */}
-          <IconButton
-            icon={<Icon name={{ ios: 'map', android: 'map' }} tone="accent" />}
-            onPress={() => Linking.openURL(googleMapsSearchUrl(form.location))}
-            accessibilityLabel="Find it in Google Maps"
-            variant="outline"
+        <SegmentedControl
+          options={[
+            { key: 'place', label: 'Place' },
+            { key: 'online', label: 'Online' },
+            { key: 'tbc', label: 'To be confirmed' },
+          ]}
+          value={form.locationType}
+          onChange={(v) => set('locationType', v)}
+        />
+        {form.locationType === 'place' && (
+          <>
+            <Input value={form.location} onChangeText={(v) => set('location', v)} placeholder="Address or place" error={errors.location} />
+            <LocationPicker place={form.location} coords={form.coords} onChange={(c) => set('coords', c)} />
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <Input
+                  size="sm"
+                  value={form.mapLink}
+                  onChangeText={(v) => set('mapLink', v)}
+                  placeholder="Map or venue link (opens from Directions)"
+                  autoCapitalize="none"
+                  keyboardType="url"
+                />
+              </View>
+              {/* Find the place in Google Maps, then Share → Copy link and paste it here. */}
+              <IconButton
+                icon={<Icon name={{ ios: 'map', android: 'map' }} tone="accent" />}
+                onPress={() => Linking.openURL(googleMapsSearchUrl(form.location))}
+                accessibilityLabel="Find it in Google Maps"
+                variant="outline"
+              />
+            </View>
+          </>
+        )}
+        {form.locationType === 'online' && (
+          <Input
+            value={form.onlineLink}
+            onChangeText={(v) => set('onlineLink', v)}
+            placeholder="Meeting link (Zoom, Meet, Teams…) — optional"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            error={errors.location}
+            hint="Only you and guests who are going can see the link."
           />
-        </View>
+        )}
+        {form.locationType === 'tbc' && (
+          <Text variant="small" tone="muted">
+            Guests see "Place to be confirmed". We'll remind you to add it before the day.
+          </Text>
+        )}
       </View>
 
       <Divider />

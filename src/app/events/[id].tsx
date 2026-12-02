@@ -35,11 +35,12 @@ import {
   loadEventPage,
   loadFriends,
   loadMySentInvites,
+  placeLabel,
   type EventPage,
   type Person,
 } from '@/lib/events';
 import { addToCalendar, confirmNoClash } from '@/lib/calendar';
-import { formatEventWhen } from '@/lib/format';
+import { formatEventWhen, relativeUntil, timeAgo } from '@/lib/format';
 import {
   addEventPhotos,
   deleteEventPhoto,
@@ -175,6 +176,12 @@ export default function EventScreen() {
   }
 
   const published = page.status === 'published';
+  const startMs = page.dateTime ? new Date(page.dateTime).getTime() : null;
+  const started = startMs !== null && startMs <= Date.now();
+  const startsSoon = startMs !== null && startMs - Date.now() < 3 * 24 * 60 * 60 * 1000;
+  // "Updated" on the place: changed in the last 7 days, and the event hasn't started.
+  const placeRecentlyChanged =
+    !!page.locationUpdatedAt && !started && Date.now() - new Date(page.locationUpdatedAt).getTime() < 7 * 24 * 60 * 60 * 1000;
   // Album: the host and guests confirmed going can add photos any time.
   const wentOrHosting = page.isHost || (social?.my_status === 'yes' && social.my_waitlist_rank === 0);
   const myPhotoCount = photos?.filter((p) => p.uploaderId === userId).length ?? 0;
@@ -357,12 +364,43 @@ export default function EventScreen() {
       <Divider fullBleed />
 
       <View style={{ gap: spacing.xs }}>
-        <Text variant="eyebrow">Where</Text>
-        <Text variant="heading">{page.location || 'Place to be confirmed'}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <Text variant="eyebrow">Where</Text>
+          {/* Guests: the place changed recently (before it starts). */}
+          {!page.isHost && placeRecentlyChanged && (
+            <Tag label={`Updated ${timeAgo(page.locationUpdatedAt!)}`} variant="accent" />
+          )}
+        </View>
+        <Text variant="heading">{placeLabel(page.locationType, page.location)}</Text>
         {directions && (
           <View style={{ alignItems: 'flex-start', marginTop: spacing.sm }}>
             <Button label="Directions" variant="secondary" size="sm" onPress={() => Linking.openURL(directions)} />
           </View>
+        )}
+        {page.locationType === 'online' &&
+          (page.onlineLink ? (
+            <View style={{ alignItems: 'flex-start', marginTop: spacing.sm }}>
+              <Button label="Join" size="sm" onPress={() => Linking.openURL(page.onlineLink!)} />
+            </View>
+          ) : (
+            <Text variant="small" tone="muted">
+              {page.isHost ? 'No link yet. Add it in Edit event.' : 'The link shows here once you\'re going.'}
+            </Text>
+          ))}
+        {/* Hosts: a nudge (never a block) to set the place, louder in the last 3 days. */}
+        {page.isHost && published && page.locationType === 'tbc' && !started && (
+          <Card tone={startsSoon ? 'sunken' : 'surface'}>
+            <View style={{ gap: spacing.sm }}>
+              <Text variant="bodyStrong">
+                {startsSoon
+                  ? `It starts ${relativeUntil(page.dateTime) ?? 'soon'} and the place isn't set yet.`
+                  : 'Add the place when you know, so guests can plan.'}
+              </Text>
+              <View style={{ alignItems: 'flex-start' }}>
+                <Button label="Add the place" variant="secondary" size="sm" onPress={edit} />
+              </View>
+            </View>
+          </Card>
         )}
       </View>
 
