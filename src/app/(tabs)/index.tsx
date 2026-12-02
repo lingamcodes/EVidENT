@@ -95,14 +95,21 @@ export default function HomeScreen() {
   const listH = Math.max(0, slide2H - tabsH);
 
   // Shrink (or grow back) the carousel cards so slide 1 fits one screen. A section's
-  // height changes 1:1 with card width (square photo), so one step converges.
+  // height changes about 1:1 with card width (square photo), so a step or two converges.
+  // Text can make it uneven, so each width is tried once per layout: without that it
+  // could bounce between two sizes forever ("Maximum update depth exceeded").
+  const triedWidths = useRef<{ key: string; widths: Set<number> }>({ key: '', widths: new Set() });
   useEffect(() => {
     if (!slide1BodyH || !slide1ContentH) return;
     const carousels = (going?.length ? 1 : 0) + (hosting?.length ? 1 : 0);
     if (!carousels) return;
+    const key = `${slide1BodyH}:${going?.length ?? 0}:${hosting?.length ?? 0}`;
+    if (triedWidths.current.key !== key) triedWidths.current = { key, widths: new Set([cardWidth]) };
     const target = cardWidth - (slide1ContentH - slide1BodyH) / carousels;
     const next = Math.round(Math.min(sizes.eventCard.width, Math.max(sizes.eventCardMinWidth, target)));
-    if (Math.abs(next - cardWidth) > 1) setCardWidth(next);
+    if (Math.abs(next - cardWidth) <= 1 || triedWidths.current.widths.has(next)) return;
+    triedWidths.current.widths.add(next);
+    setCardWidth(next);
   }, [slide1ContentH, slide1BodyH, going?.length, hosting?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goToEvents = () => pagerRef.current?.scrollTo({ y: 0, animated: true });
