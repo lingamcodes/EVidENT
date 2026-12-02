@@ -41,8 +41,15 @@ export default function ArchiveScreen() {
   const loadPosts = useCallback(async () => {
     loading.current = true;
     try {
-      let list = await loadProfileEvents(id, 'past', Math.min(Math.max(PROFILE_EVENTS_PAGE, loaded.current), 100));
-      let more = list.length >= Math.max(PROFILE_EVENTS_PAGE, loaded.current);
+      // Reload as much as was showing (pages of up to 100), then page on to the tapped post.
+      const want = Math.max(PROFILE_EVENTS_PAGE, loaded.current);
+      let list = await loadProfileEvents(id, 'past', Math.min(want, 100));
+      let more = list.length === Math.min(want, 100);
+      while (more && list.length < want) {
+        const page = await loadProfileEvents(id, 'past', Math.min(want - list.length, 100), list.length);
+        list = [...list, ...page];
+        more = page.length === Math.min(want - (list.length - page.length), 100);
+      }
       while (event && more && !list.some((p) => p.id === event) && list.length < 600) {
         const page = await loadProfileEvents(id, 'past', PROFILE_EVENTS_PAGE, list.length);
         list = [...list, ...page];

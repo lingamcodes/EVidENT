@@ -12,6 +12,8 @@ import { PlannerEventRow } from './PlannerEventRow';
 import { Text } from './Text';
 
 type Props = {
+  /** The month shown (any date in it). */
+  month: Date;
   /** The month's events (as the calendar shows them). */
   events: PlannerEvent[];
   onOpenEvent: (id: string) => void;
@@ -27,17 +29,17 @@ const dayLabel = (d: Date) => d.toLocaleDateString('en-SG', { weekday: 'short', 
  * pins and rows are numbered to match. Tapping a row shows its pin; its › (or the pin's
  * label) opens the event. Fills its parent, edge to edge.
  */
-export function PlannerMap({ events, onOpenEvent }: Props) {
-  // Days in the month with something on, in order.
+export function PlannerMap({ month, events, onOpenEvent }: Props) {
+  // Days in the month with something on, in order (multi-day events count on each day).
   const days = useMemo(() => {
-    const seen = new Map<string, Date>();
-    for (const e of events) {
-      const d = new Date(e.date_time);
-      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-      if (!seen.has(dayKey(start))) seen.set(dayKey(start), start);
+    const last = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const out: Date[] = [];
+    for (let d = 1; d <= last; d++) {
+      const day = new Date(month.getFullYear(), month.getMonth(), d);
+      if (events.some((e) => onDay(e, day))) out.push(day);
     }
-    return [...seen.values()].sort((a, b) => a.getTime() - b.getTime());
-  }, [events]);
+    return out;
+  }, [events, month]);
 
   // Start on today, else the next day with events, else the first.
   const [day, setDay] = useState<Date | null>(null);

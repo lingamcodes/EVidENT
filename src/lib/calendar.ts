@@ -136,34 +136,46 @@ export async function syncToPhoneCalendar(userId: string): Promise<number | null
   const calendarId = await evidentCalendar(state);
   const next: SyncState = { calendarId, events: {} };
 
-  for (const e of mine) {
-    const start = new Date(e.date_time);
-    const details = {
-      title: e.title,
-      startDate: start,
-      endDate: e.ends_at ? new Date(e.ends_at) : new Date(start.getTime() + DEFAULT_LENGTH_MS),
-      location: e.location ?? '',
-      notes: e.status === 'hosting' ? 'Hosting · from Evident' : 'Going · from Evident',
-    };
-    const known = state.calendarId === calendarId ? state.events[e.id] : undefined;
-    let deviceId: string | null = null;
-    if (known) {
+  // Keep what's done even if one event fails, so the next sync doesn't duplicate.
+  let failed = 0;
+  try {
+    for (const e of mine) {
+      const start = new Date(e.date_time);
+      const details = {
+        title: e.title,
+        startDate: start,
+        endDate: e.ends_at ? new Date(e.ends_at) : new Date(start.getTime() + DEFAULT_LENGTH_MS),
+        location: e.location ?? '',
+        notes: e.status === 'hosting' ? 'Hosting · from Evident' : 'Going · from Evident',
+      };
+      const known = state.calendarId === calendarId ? state.events[e.id] : undefined;
+      let deviceId: string | null = null;
+      if (known) {
+        try {
+          deviceId = await Calendar.updateEventAsync(known, details);
+        } catch {
+          deviceId = null; // deleted on the phone: add it again
+        }
+      }
       try {
-        deviceId = await Calendar.updateEventAsync(known, details);
+        next.events[e.id] = deviceId ?? (await Calendar.createEventAsync(calendarId, details));
       } catch {
-        deviceId = null; // deleted on the phone: add it again
+        failed++;
+        if (known) next.events[e.id] = known; // keep the link; retry next time
       }
     }
-    next.events[e.id] = deviceId ?? (await Calendar.createEventAsync(calendarId, details));
-  }
 
-  // No longer hosting / going (or deleted): take them off the phone.
-  if (state.calendarId === calendarId) {
-    for (const [eventId, deviceId] of Object.entries(state.events)) {
-      if (!next.events[eventId]) await Calendar.deleteEventAsync(deviceId).catch(() => {});
+    // No longer hosting / going (or deleted): take them off the phone.
+    if (state.calendarId === calendarId) {
+      for (const [eventId, deviceId] of Object.entries(state.events)) {
+        if (!next.events[eventId] && mine.every((e) => e.id !== eventId)) {
+          await Calendar.deleteEventAsync(deviceId).catch(() => {});
+        }
+      }
     }
+  } finally {
+    await AsyncStorage.setItem(storageKey(userId), JSON.stringify(next));
   }
-
-  await AsyncStorage.setItem(storageKey(userId), JSON.stringify(next));
+  if (failed) throw new Error(`Synced ${mine.length - failed} of ${mine.length} events. Tap Sync to try the rest again.`);
   return mine.length;
 }

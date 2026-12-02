@@ -39,9 +39,11 @@ export function LocationPicker({ place, coords, onChange }: Props) {
       return;
     }
     setStatus('finding');
+    let stale = false;
     const timer = setTimeout(async () => {
       try {
         const results = await Location.geocodeAsync(/singapore/i.test(query) ? query : `${query}, Singapore`);
+        if (stale) return; // the place was changed again while this was looking
         pinnedFor.current = query;
         if (results[0]) {
           const found = { latitude: results[0].latitude, longitude: results[0].longitude };
@@ -53,10 +55,13 @@ export function LocationPicker({ place, coords, onChange }: Props) {
           setStatus('notFound');
         }
       } catch {
-        setStatus('notFound');
+        if (!stale) setStatus('notFound');
       }
     }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
   }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!place.trim()) return null;

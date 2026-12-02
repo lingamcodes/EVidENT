@@ -36,6 +36,13 @@ export async function loadEventPhotos(eventId: string): Promise<EventPhoto[]> {
   }));
 }
 
+/** Your photos of this event, album + post-only together (the limit counts both). */
+export async function loadMyPhotoCount(eventId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('my_event_photo_count', { p_event: eventId });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
 /** Pick photos from the phone and add them to the album, one by one. Returns how many were added. */
 export async function addEventPhotos(
   userId: string,
@@ -54,6 +61,8 @@ export async function addEventPhotos(
       const { error } = await supabase
         .from('media')
         .insert({ event_id: eventId, uploader_id: userId, type: 'photo', url });
+      // Refused by the rules: almost always the 50-photo limit.
+      if (error?.code === '42501') throw new Error(`You can add up to ${MAX_EVENT_PHOTOS} photos per event.`);
       if (error) throw error;
     },
     onProgress,

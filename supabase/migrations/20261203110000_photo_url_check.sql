@@ -2,19 +2,23 @@
 -- "/storage/v1/object/public/event-media/<your id>/" anywhere, so a crafted outside
 -- link (https://evil.example/?x=/storage/.../<your id>/) passed and could put an
 -- outside image (tracking pixel, anything) into an album or post. Now the link must
--- BE a file in your own folder of this project's storage: it starts with the
--- Supabase storage address and has no query or fragment.
+-- BE a file in your own folder of THIS project's storage (the host the request came
+-- in on), with no query or fragment.
 
-create function public.is_my_event_media_url(p_url text)
+create or replace function public.is_my_event_media_url(p_url text)
 returns boolean
 language sql
 stable
 set search_path = ''
 as $$
-  select p_url ~ (
-    '^https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/event-media/'
-    || (select auth.uid())::text || '/[A-Za-z0-9._-]+$'
-  );
+  -- The request's own host (e.g. <ref>.supabase.co) — requests only reach this project
+  -- through it — so another Supabase project's bucket doesn't count. Only a plain file
+  -- name in your own folder, no query or fragment.
+  select starts_with(
+           p_url,
+           'https://' || (current_setting('request.headers', true)::json ->> 'host')
+           || '/storage/v1/object/public/event-media/' || (select auth.uid())::text || '/')
+     and p_url ~ '^https://[^/?#]+/storage/v1/object/public/event-media/[0-9a-f-]+/[A-Za-z0-9._-]+$';
 $$;
 revoke execute on function public.is_my_event_media_url(text) from public, anon;
 grant execute on function public.is_my_event_media_url(text) to authenticated;

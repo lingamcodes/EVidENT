@@ -19,6 +19,7 @@ import { isAllergyOption } from '@/components/questionnaire/types';
 import { useAuth } from '@/lib/auth';
 import { directionsUrl, loadEventPage, type EventPage } from '@/lib/events';
 import { formatEventWhen } from '@/lib/format';
+import { loadEventPhotos, removeMyEventPhotoFiles } from '@/lib/media';
 import {
   loadEventSocial,
   loadMyAnswers,
@@ -52,6 +53,14 @@ export default function RsvpScreen() {
   const [error, setError] = useState<string>();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // Your album photos: leaving deletes them (the dialog says so).
+  const [myPhotoUrls, setMyPhotoUrls] = useState<string[]>([]);
+  useEffect(() => {
+    if (!userId) return;
+    loadEventPhotos(id)
+      .then((list) => setMyPhotoUrls(list.filter((p) => p.uploaderId === userId).map((p) => p.url)))
+      .catch(() => {});
+  }, [id, userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -89,6 +98,8 @@ export default function RsvpScreen() {
     setLeaving(true);
     try {
       await setRsvp(id, 'no');
+      // The database removed your album photos; delete their files too.
+      removeMyEventPhotoFiles(myPhotoUrls).catch(() => {});
       setConfirmLeave(false);
       showNotice(`You left ${page?.title ?? 'the event'}.`);
       back();
@@ -252,11 +263,16 @@ export default function RsvpScreen() {
         visible={confirmLeave}
         onClose={() => setConfirmLeave(false)}
         title="Leave this event?"
-        message={
+        message={[
           social.waitlist_count
             ? 'Your spot goes to the next person on the waitlist.'
-            : "The host will see that you can't make it."
-        }
+            : "The host will see that you can't make it.",
+          myPhotoUrls.length
+            ? `The ${myPhotoUrls.length === 1 ? 'photo' : `${myPhotoUrls.length} photos`} you added to the event will be deleted.`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         actions={
           <>
             <Button label="Stay" variant="secondary" size="sm" onPress={() => setConfirmLeave(false)} />

@@ -36,8 +36,11 @@ export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
-    if (index !== null) setCurrent(index);
-  }, [index]);
+    if (index === null) return;
+    setCurrent(index);
+    // Already open (e.g. Keep moved on to the next new photo): show that photo too.
+    if (index < photos.length) listRef.current?.scrollToIndex({ index, animated: false });
+  }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setConfirming(false), [current, index]);
 
   const photo = photos[current];

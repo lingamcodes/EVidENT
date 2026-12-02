@@ -667,6 +667,9 @@ const JPEG = Buffer.from(
     const { error: sneakyAlbum } = await photo(dev, ID.dev, EV.past, sneaky);
     const { error: sneakyPost } = await dev.rpc('add_memory_photo', { p_event: EV.past, p_url: sneaky });
     check("…not an outside link dressed up with a storage path", !!sneakyAlbum && !!sneakyPost, errMsg(sneakyAlbum) + ' / ' + errMsg(sneakyPost));
+    const otherProject = `https://someoneelse.supabase.co/storage/v1/object/public/event-media/${ID.dev}/a.jpg`;
+    const { error: otherAlbum } = await photo(dev, ID.dev, EV.past, otherProject);
+    check("…nor a file in another Supabase project's storage", !!otherAlbum, errMsg(otherAlbum));
     const { error: early } = await photo(rachel, ID.rachel, EV.fiveK);
     check('Guests going can add photos before the event too', !early, errMsg(early));
     await rachel.from('media').delete().eq('uploader_id', ID.rachel).eq('url', fileOf(ID.rachel));
@@ -857,6 +860,8 @@ const JPEG = Buffer.from(
     const link = 'https://zoom.us/j/123456789';
     const { data: onId, error: onErr } = await save(hall, { title: 'Online test', location_type: 'online', location: 'Online', online_link: link });
     check('An online event saves its link', !onErr, errMsg(onErr));
+    const updatedAt = async (eid) => (await hall.from('events').select('location_updated_at').eq('id', eid).single()).data?.location_updated_at;
+    check("A brand-new online event doesn't show as 'Updated'", (await updatedAt(onId)) === null);
     const linkFor = async (who) => (await who.from('event_links').select('url').eq('event_id', onId)).data?.[0]?.url;
     check('The host sees the link', (await linkFor(hall)) === link);
     check("Someone who isn't going can't see the link", (await linkFor(rachel)) === undefined);
@@ -867,6 +872,8 @@ const JPEG = Buffer.from(
     const { error: guestLink } = await rachel.from('event_links').update({ url: 'https://evil.example' }).eq('event_id', onId);
     const { data: still } = await hall.from('event_links').select('url').eq('event_id', onId).single();
     check("Guests can't change the link", still?.url === link, errMsg(guestLink));
+    await save(hall, { id: onId, title: 'Online test', location_type: 'online', location: 'Online', online_link: 'https://meet.google.com/abc-defg-hij' });
+    check('Changing the link of a published event marks it updated', (await updatedAt(onId)) !== null);
 
     // "Place updated": only for published events, when the place actually changes.
     const { data: before } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();

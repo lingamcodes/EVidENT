@@ -46,6 +46,7 @@ import {
   deleteEventPhoto,
   loadEventPhotos,
   keepEventPhotos,
+  loadMyPhotoCount,
   MAX_EVENT_PHOTOS,
   removeMyEventPhotoFiles,
   type EventPhoto,
@@ -83,6 +84,8 @@ export default function EventScreen() {
   const reviewOpened = useRef(false);
   // Upload progress ("Adding 2 of 5…"); null when not adding.
   const [addingPhotos, setAddingPhotos] = useState<{ done: number; total: number } | null>(null);
+  // Album + post-only photos you've added (the 50 limit counts both).
+  const [myPhotoTotal, setMyPhotoTotal] = useState(0);
   // Who you follow (individuals) — they come right after you in the participants row.
   const [friendIds, setFriendIds] = useState<Set<string>>(new Set());
 
@@ -98,6 +101,7 @@ export default function EventScreen() {
         .catch((e) => setError(e instanceof Error ? e.message : 'Could not load this event.'));
       loadEventSocial(id).then(setSocial).catch(() => setSocial(null));
       loadEventPhotos(id).then(setPhotos).catch(() => setPhotos([]));
+      loadMyPhotoCount(id).then(setMyPhotoTotal).catch(() => {});
       loadParticipants(id).then(setParticipants).catch(() => setParticipants([]));
       loadMySentInvites(id, userId).then(setSentInvites).catch(() => setSentInvites([]));
       loadFriends(userId)
@@ -185,12 +189,12 @@ export default function EventScreen() {
   // Album: the host and guests confirmed going can add photos any time.
   const wentOrHosting = page.isHost || (social?.my_status === 'yes' && social.my_waitlist_rank === 0);
   const myPhotoCount = photos?.filter((p) => p.uploaderId === userId).length ?? 0;
-  const canAddPhotos = published && wentOrHosting && myPhotoCount < MAX_EVENT_PHOTOS;
+  const canAddPhotos = published && wentOrHosting && myPhotoTotal < MAX_EVENT_PHOTOS;
   const addPhotos = async () => {
     if (!userId) return;
     setAddingPhotos({ done: 0, total: 0 });
     try {
-      const added = await addEventPhotos(userId, id, MAX_EVENT_PHOTOS - myPhotoCount, (done, total) =>
+      const added = await addEventPhotos(userId, id, MAX_EVENT_PHOTOS - myPhotoTotal, (done, total) =>
         setAddingPhotos({ done, total }),
       );
       if (added) showNotice(`Added ${added} ${added === 1 ? 'photo' : 'photos'}.`);
@@ -199,6 +203,7 @@ export default function EventScreen() {
     } finally {
       // Show whatever made it up, even if one failed partway.
       loadEventPhotos(id).then(setPhotos).catch(() => {});
+      loadMyPhotoCount(id).then(setMyPhotoTotal).catch(() => {});
       setAddingPhotos(null);
     }
   };

@@ -5,8 +5,8 @@
 --   • event_links: the online event's link (https only). Readable only by the host
 --     and confirmed-going guests (a meeting link shouldn't leak to everyone who can
 --     see a public event). Written through save_event (the host).
---   • events.location_updated_at: set when a PUBLISHED event's place / type / pin
---     changes, so guests can see "Place updated" on the event page.
+--   • events.location_updated_at: set when an already-published event's place / type /
+--     pin (trigger) or online link (save_event) changes, so guests see "Updated".
 
 alter table public.events
   add column location_type text not null default 'place' check (location_type in ('place', 'online', 'tbc')),
@@ -61,22 +61,6 @@ revoke execute on function private.before_event_location_change() from public, a
 create trigger event_location_changed before update on public.events
   for each row execute function private.before_event_location_change();
 
--- A changed link counts too.
-create function private.after_event_link_change()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  update public.events set location_updated_at = now()
-  where id = coalesce(new.event_id, old.event_id) and status = 'published';
-  return null;
-end;
-$$;
-revoke execute on function private.after_event_link_change() from public, anon, authenticated;
-create trigger event_link_changed after insert or update or delete on public.event_links
-  for each row execute function private.after_event_link_change();
 
 create or replace function public.save_event(p_event jsonb, p_questions jsonb default '[]'::jsonb)
 returns uuid
@@ -91,6 +75,11 @@ declare
   opt jsonb;
   v_option_id uuid;
   kept_questions uuid[] := '{}';
+  -- "Place updated" for a changed link: only on events that were published before this save.
+  v_was_published boolean := false;
+  v_old_link text;
+  v_new_link text := case when coalesce(p_event ->> 'location_type', 'place') = 'online'
+                          then nullif(p_event ->> 'online_link', '') end;
   kept_options uuid[];
   q_pos integer := 0;
   o_pos integer;
@@ -124,6 +113,8 @@ begin
     )
     returning id into v_event_id;
   else
+    select status = 'published' into v_was_published
+    from public.events where id = v_event_id and host_id = (select auth.uid());
     update public.events set
       title = p_event ->> 'title',
       description = nullif(p_event ->> 'description', ''),
@@ -147,12 +138,16 @@ begin
     end if;
   end if;
 
-  if coalesce(p_event ->> 'location_type', 'place') = 'online' and nullif(p_event ->> 'online_link', '') is not null then
-    insert into public.event_links (event_id, url) values (v_event_id, p_event ->> 'online_link')
+  select url into v_old_link from public.event_links where event_id = v_event_id;
+  if v_new_link is not null then
+    insert into public.event_links (event_id, url) values (v_event_id, v_new_link)
     on conflict (event_id) do update set url = excluded.url, updated_at = now()
     where event_links.url is distinct from excluded.url;
   else
     delete from public.event_links where event_id = v_event_id;
+  end if;
+  if coalesce(v_was_published, false) and v_old_link is distinct from v_new_link then
+    update public.events set location_updated_at = now() where id = v_event_id;
   end if;
 
   for question in select * from jsonb_array_elements(coalesce(p_questions, '[]'::jsonb)) loop
