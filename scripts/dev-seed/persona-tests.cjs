@@ -203,6 +203,9 @@ const JPEG = Buffer.from(
     check('Arjun creates an event whose RSVP-by has passed', !!evId, errMsg(error));
     const { error: late } = await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
     check('Rachel is told RSVPs have closed', /closed/i.test(errMsg(late)), errMsg(late));
+    await arjun.from('event_invites').insert({ event_id: evId, invitee_id: ID.rachel, invited_by: ID.arjun });
+    const { data: rInvites } = await rachel.rpc('get_my_invites');
+    check("…and the closed invite isn't in her Invites", !(rInvites ?? []).some((i) => i.event_id === evId));
     const { error: bad } = await arjun.rpc('save_event', {
       p_event: { title: 'Bad', status: 'published', visibility: 'public', location: 'X',
         date_time: new Date(Date.now() + day).toISOString(), rsvp_by: new Date(Date.now() + 3 * day).toISOString() },
