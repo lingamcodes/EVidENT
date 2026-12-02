@@ -75,6 +75,9 @@ Merging to `main` applies migrations automatically; auth settings are manual.
       deleted events; event photos a host removed (only the uploader can delete the file);
       photos of guests who left / were removed; failed uploads. A scheduled job (Edge
       Function + cron) that deletes `event-media` / `event-covers` files no row refers to
+- [ ] **Scale test** — seed thousands of fake users / events / photos on dev and time the
+      main screens (profile + Archive, Home feed, event page, Planner); several database
+      functions work per event / per photo. A lighter pass before the first real testers
 - [ ] **Photo thumbnails** — grids/collages download full 1600px photos; save a ~400px
       thumbnail on upload and use it in grids (big egress saving). Consider lowering the
       50-photos-per-person-per-event limit while on the free plan
