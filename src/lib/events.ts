@@ -9,6 +9,8 @@ import { supabase } from './supabase';
 
 export type Person = { id: string; name: string; username: string | null; avatar_url: string | null };
 
+export type Coords = { latitude: number; longitude: number };
+
 /** Everything the create/edit form holds. Dates are split into day + time like the design. */
 export type EventForm = {
   id?: string;
@@ -25,6 +27,8 @@ export type EventForm = {
   rsvpByDate: Date | null;
   rsvpByTime: Date | null;
   location: string;
+  /** Exact spot for the Planner map: found by the phone from `location`, pin draggable. */
+  coords: Coords | null;
   mapLink: string;
   visibility: 'public' | 'private';
   /** Public: limit or unlimited. */
@@ -51,6 +55,7 @@ export const emptyEventForm = (): EventForm => ({
   rsvpByDate: null,
   rsvpByTime: null,
   location: '',
+  coords: null,
   mapLink: '',
   visibility: 'public',
   capacityMode: 'unlimited',
@@ -148,6 +153,9 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
     rsvp_by: rsvpBy(form)?.toISOString() ?? '',
     location: form.location.trim(),
     map_link: form.mapLink.trim(),
+    // Only with a place typed; a pin without a place isn't saved.
+    location_lat: form.location.trim() && form.coords ? String(form.coords.latitude) : '',
+    location_lng: form.location.trim() && form.coords ? String(form.coords.longitude) : '',
     cover_image: form.coverUrl ?? '',
     capacity: capacity(form)?.toString() ?? '',
     visibility: form.visibility,
@@ -210,6 +218,7 @@ export async function loadEventForm(id: string): Promise<EventForm> {
     rsvpByDate: rsvp,
     rsvpByTime: rsvp,
     location: event.location ?? '',
+    coords: coordsOf(event.location_lat, event.location_lng),
     mapLink: event.map_link ?? '',
     visibility: isPrivate ? 'private' : 'public',
     capacityMode: !isPrivate && event.capacity ? 'limit' : 'unlimited',
@@ -311,6 +320,7 @@ export type EventPage = {
   dateTime: string | null;
   endsAt: string | null;
   location: string | null;
+  coords: Coords | null;
   mapLink: string | null;
   coverUrl: string | null;
   notes: string | null;
@@ -368,6 +378,7 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     dateTime: event.date_time,
     endsAt: event.ends_at,
     location: event.location,
+    coords: coordsOf(event.location_lat, event.location_lng),
     mapLink: event.map_link,
     coverUrl: event.cover_image,
     notes: event.description,
@@ -393,8 +404,18 @@ export function googleMapsSearchUrl(query: string) {
     : 'https://www.google.com/maps';
 }
 
-export function directionsUrl(page: Pick<EventPage, 'mapLink' | 'location'>) {
+export const coordsOf = (lat: number | null, lng: number | null): Coords | null =>
+  lat !== null && lng !== null ? { latitude: lat, longitude: lng } : null;
+
+/**
+ * Directions in Google Maps (its app if installed — iPhone too — else the browser): the
+ * host's own link if given, else the exact spot, else a search for the place's name.
+ */
+export function directionsUrl(page: Pick<EventPage, 'mapLink' | 'location' | 'coords'>) {
   if (page.mapLink) return /^https?:\/\//.test(page.mapLink) ? page.mapLink : `https://${page.mapLink}`;
+  if (page.coords) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${page.coords.latitude},${page.coords.longitude}`;
+  }
   if (page.location) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.location)}`;
   return null;
 }

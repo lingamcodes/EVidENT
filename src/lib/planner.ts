@@ -14,6 +14,9 @@ export type PlannerEvent = {
   location: string | null;
   cover_image: string | null;
   status: PlannerStatus;
+  /** The event's spot on the map (null = not pinned). */
+  lat: number | null;
+  lng: number | null;
 };
 
 export const plannerStatusLabel: Record<PlannerStatus, string> = {

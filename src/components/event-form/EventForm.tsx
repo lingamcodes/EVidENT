@@ -34,6 +34,7 @@ import { PersonChip } from '../PersonChip';
 import { QuestionnaireSection } from '../questionnaire/QuestionnaireSection';
 import { Screen } from '../Screen';
 import { Chevron } from '../Chevron';
+import { LocationPicker } from './LocationPicker';
 import { Text } from '../Text';
 import { Toggle } from '../Toggle';
 
@@ -296,6 +297,7 @@ export function EventForm({ initial }: Props) {
       <View style={styles.stack}>
         <Text variant="eyebrow">Where</Text>
         <Input value={form.location} onChangeText={(v) => set('location', v)} placeholder="Address or place" error={errors.location} />
+        <LocationPicker place={form.location} coords={form.coords} onChange={(c) => set('coords', c)} />
         <View style={styles.row}>
           <View style={styles.flex}>
             <Input

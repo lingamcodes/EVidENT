@@ -37,7 +37,8 @@ copy or onboarding with it.
 
 - In-app chat / comments on events (deferred, should-have for a later
   version)
-- Island map / geographic discovery
+- Island map / geographic discovery (the Planner map of YOUR events is in, 2026-12-02;
+  discovering others' events on a map is not)
 - Followers-only event visibility ('followers' is reserved — see Data model).
   (Friend requests + private profiles WERE brought into scope on 2026-12-02.)
 - Ticketing or payment processing beyond PayNow request links
@@ -124,6 +125,9 @@ events
   ends_at, rsvp_by, map_link, status ('draft' | 'published'),
   allow_guest_invites, invite_code (unique), updated_at
   -- MVP uses 'public' and 'private' only; 'followers' reserved for v2
+  -- location_lat / location_lng: exact spot (both or neither), found by the phone's
+  --   geocoder from `location` in the event form (draggable pin; src/components/
+  --   event-form/LocationPicker.tsx). Used by the Planner map and Directions.
   -- description = "Additional notes"; capacity null = unlimited
   -- saved via RPC save_event(p_event, p_questions) in one transaction
   -- cover photos: Storage bucket 'event-covers' at <user_id>/<ts>.jpg (1600px JPEG)
@@ -149,7 +153,7 @@ rsvps
   -- other people's RSVPs are never readable directly; counts/feeds come from
   --   get_event_social, get_my_going, get_my_invites, get_home_feed
   --   (feed "is going to" = PUBLIC events only until a privacy setting exists)
-  -- Planner tab (design 7a, calendar only — the Map view is out of scope):
+  -- Planner tab (design 7a): Calendar + Map (your events, one date at a time — not discovery):
   --   get_planner(from, to) → your events with status hosting | going | waitlist | invited
   -- full participant list: get_event_participants(event) — only for confirmed
   --   going guests (not waitlisted) and the host; everyone else gets []

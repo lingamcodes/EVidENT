@@ -28,6 +28,7 @@ export { PeekStrip } from './PeekStrip';
 export { MonthCalendar } from './MonthCalendar';
 export { PersonRow } from './PersonRow';
 export { PlannerEventRow } from './PlannerEventRow';
+export { PlannerMap } from './PlannerMap';
 export { Screen, useOnScrollEnd } from './Screen';
 export { ScrollPanel, usePanelHeight } from './ScrollPanel';
 export { SectionHeader } from './SectionHeader';

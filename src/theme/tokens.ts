@@ -163,6 +163,11 @@ export const sizes = {
   /** Planner: smallest height of a day in the month grid, and the colour bar on list rows. */
   calendarCell: 52,
   calendarChipPadding: 2,
+  /** Event form: the small map under "Where". */
+  mapPreview: 180,
+  /** Planner map: space kept around pins, and the most the date list / day's events take up. */
+  mapEdgePadding: 60,
+  mapDatePicker: 280,
   statusBar: 4,
   /** Photo carousel page dots (Archive posts). */
   carouselDot: 6,

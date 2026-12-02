@@ -825,6 +825,19 @@ const JPEG = Buffer.from(
     check("Nobody else's events show up in your planner", hallPlan.every((e) => mineIds.has(e.id) || e.status === 'hosting'),
       JSON.stringify(hallPlan.map((e) => e.title)));
     check('Declined events are left out', hallPlan.every((e) => !(hallRsvps ?? []).some((r) => r.event_id === e.id && r.status === 'no')));
+
+    // Map spots: saved with the event, returned to the planner; both or neither.
+    check('Planner events carry their map spot', rachelPlan.find((e) => e.id === EV.past)?.lat > 1);
+    const { data: spotId, error: spotErr } = await hall.rpc('save_event', {
+      p_event: { title: 'Map test', status: 'published', visibility: 'public', location: 'Bishan Stadium',
+        date_time: new Date(Date.now() + 86400e3).toISOString(), location_lat: '1.3554', location_lng: '103.8516' },
+      p_questions: [],
+    });
+    const { data: spot } = await hall.from('events').select('location_lat, location_lng').eq('id', spotId).single();
+    check('An event saves its exact spot', !spotErr && spot?.location_lat === 1.3554 && spot?.location_lng === 103.8516, errMsg(spotErr));
+    const { error: halfErr } = await hall.from('events').update({ location_lat: 1.3, location_lng: null }).eq('id', spotId);
+    check('A spot needs both latitude and longitude', !!halfErr, errMsg(halfErr));
+    await hall.from('events').delete().eq('id', spotId);
   }
 
   // ── Photo review (host is told about guests' photos) ─────────────────

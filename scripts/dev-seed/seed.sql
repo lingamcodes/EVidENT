@@ -287,6 +287,16 @@ begin
       where r.event_id = my_event and r.status = 'yes';
     end if;
   end if;
+
+  -- ── Map spots for the Planner map (approximate real places) ───────────
+  update public.events e set location_lat = v.lat, location_lng = v.lng
+  from (values
+    (e_5k, 1.3013, 103.9126), (e_kallang, 1.3043, 103.8746), (e_kopi, 1.2847, 103.8270),
+    (e_concert, 1.3016, 103.7716), (e_supper, 1.3962, 103.8742), (e_hike, 1.2843, 103.7909),
+    (e_past, 1.3554, 103.8516), (e_pottery, 1.2849, 103.8318), (e_hawker, 1.3077, 103.8853),
+    (e_cleanup, 1.3048, 103.9312), (e_quiz, 1.2966, 103.7764)
+  ) v(id, lat, lng)
+  where e.id = v.id;
 end $$;
 
 select json_build_object(

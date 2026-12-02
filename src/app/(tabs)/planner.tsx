@@ -2,21 +2,34 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chevron, Icon, IconButton, MonthCalendar, PlannerEventRow, Screen, Text } from '@/components';
+import {
+  Button,
+  Card,
+  Chevron,
+  IconButton,
+  MonthCalendar,
+  PlannerEventRow,
+  PlannerMap,
+  Screen,
+  SegmentedControl,
+  Text,
+} from '@/components';
 import { formatTime } from '@/lib/format';
 import { loadPlannerMonth, onDay, sameDay, type PlannerEvent } from '@/lib/planner';
-import { spacing } from '@/theme/tokens';
+import { layout, spacing } from '@/theme/tokens';
 
 const firstOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
 
 /**
  * Planner (design 7a): a month of everything you're hosting, going to, waitlisted for
- * or invited to, then the selected day's events. (The design's Map view is out of scope.)
+ * or invited to — as a calendar (then the selected day's events) or a map, one date at
+ * a time.
  */
 export default function PlannerScreen() {
   const [month, setMonth] = useState(() => firstOfMonth(new Date()));
   const [selected, setSelected] = useState(() => new Date());
   const [events, setEvents] = useState<PlannerEvent[] | null>(null);
+  const [view, setView] = useState<'calendar' | 'map'>('calendar');
 
   useFocusEffect(
     useCallback(() => {
@@ -42,31 +55,63 @@ export default function PlannerScreen() {
   const isToday = sameDay(selected, new Date());
   const monthLabel = month.toLocaleDateString('en-SG', { month: 'long', year: 'numeric' });
   const count = events?.length ?? 0;
+  const openEvent = (id: string) => router.push({ pathname: '/events/[id]', params: { id } });
+
+  const header = (
+    <>
+      <Text variant="title">Planner</Text>
+      <SegmentedControl
+        options={[
+          { key: 'calendar', label: 'Calendar' },
+          { key: 'map', label: 'Map' },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+    </>
+  );
+
+  const monthBar = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+      <IconButton
+        icon={<Chevron direction="left" />}
+        onPress={() => changeMonth(-1)}
+        accessibilityLabel="Previous month"
+        variant="ghost"
+        size="sm"
+      />
+      <View style={{ flex: 1, alignItems: 'center' }}>
+        <Text variant="heading">{monthLabel}</Text>
+      </View>
+      <IconButton
+        icon={<Chevron direction="right" />}
+        onPress={() => changeMonth(1)}
+        accessibilityLabel="Next month"
+        variant="ghost"
+        size="sm"
+      />
+    </View>
+  );
+
+  // Map: the month's events, one date at a time, edge to edge below the header.
+  if (view === 'map') {
+    return (
+      <Screen scroll={false}>
+        {header}
+        {monthBar}
+        <View style={{ flex: 1, marginHorizontal: -layout.screenGutter, marginBottom: -spacing.lg }}>
+          <PlannerMap key={month.toISOString()} events={events ?? []} onOpenEvent={openEvent} />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
-      <Text variant="title">Planner</Text>
+      {header}
 
       <View style={{ gap: spacing.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-          <IconButton
-            icon={<Chevron direction="left" />}
-            onPress={() => changeMonth(-1)}
-            accessibilityLabel="Previous month"
-            variant="ghost"
-            size="sm"
-          />
-          <View style={{ flex: 1, alignItems: 'center' }}>
-            <Text variant="heading">{monthLabel}</Text>
-          </View>
-          <IconButton
-            icon={<Chevron direction="right" />}
-            onPress={() => changeMonth(1)}
-            accessibilityLabel="Next month"
-            variant="ghost"
-            size="sm"
-          />
-        </View>
+        {monthBar}
         <Text variant="small" tone="subtle" align="center">
           {events === null ? ' ' : `${count} ${count === 1 ? 'event' : 'events'}`}
         </Text>
@@ -85,7 +130,7 @@ export default function PlannerScreen() {
               title={e.title}
               meta={[formatTime(new Date(e.date_time)), e.location].filter(Boolean).join(' · ')}
               status={e.status}
-              onPress={() => router.push({ pathname: '/events/[id]', params: { id: e.id } })}
+              onPress={() => openEvent(e.id)}
             />
           ))
         ) : events !== null ? (

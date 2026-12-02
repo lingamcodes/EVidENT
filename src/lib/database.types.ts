@@ -221,6 +221,8 @@ export type Database = {
           id: string
           invite_code: string
           location: string | null
+          location_lat: number | null
+          location_lng: number | null
           map_link: string | null
           paynow_amount: number | null
           paynow_reference: string | null
@@ -244,6 +246,8 @@ export type Database = {
           id?: string
           invite_code?: string
           location?: string | null
+          location_lat?: number | null
+          location_lng?: number | null
           map_link?: string | null
           paynow_amount?: number | null
           paynow_reference?: string | null
@@ -266,6 +270,8 @@ export type Database = {
           id?: string
           invite_code?: string
           location?: string | null
+          location_lat?: number | null
+          location_lng?: number | null
           map_link?: string | null
           paynow_amount?: number | null
           paynow_reference?: string | null
