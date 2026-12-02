@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, View } from 'react-native';
 
-import { ArchivePost, Button, Dialog, Divider, EditMemoryDialog, Icon, IconButton, ProfileSkeleton, Screen, Text } from '@/components';
+import { ArchivePost, Divider, EditMemoryDialog, Icon, IconButton, ProfileSkeleton, Screen, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { deleteFromArchive } from '@/lib/memories';
@@ -12,7 +12,7 @@ import { layout, spacing } from '@/theme/tokens';
 /**
  * A profile's Archive as posts (opened by tapping a cover in the Archive grid): every
  * past event (a page at a time), scrolled to the one tapped. On your own, ··· → Edit
- * memory / Delete from my archive.
+ * memory (which also deletes it from your archive).
  */
 export default function ArchiveScreen() {
   const { id, event } = useLocalSearchParams<{ id: string; event?: string }>();
@@ -21,7 +21,6 @@ export default function ArchiveScreen() {
   const [isMe, setIsMe] = useState(false);
   const [posts, setPosts] = useState<ProfileEvent[] | null>(null);
   const [memoryEvent, setMemoryEvent] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<ProfileEvent | null>(null);
   const [done, setDone] = useState(false);
   const listRef = useRef<FlatList<ProfileEvent>>(null);
   const scrolled = useRef(false);
@@ -65,10 +64,7 @@ export default function ArchiveScreen() {
       });
   };
 
-  const remove = async () => {
-    const post = confirmDelete;
-    setConfirmDelete(null);
-    if (!post) return;
+  const remove = async (post: ProfileEvent) => {
     try {
       await deleteFromArchive(post.id);
       setPosts((list) => list?.filter((p) => p.id !== post.id) ?? null);
@@ -151,7 +147,6 @@ export default function ArchiveScreen() {
                 isMe
                   ? [
                       { label: 'Edit memory', onPress: () => setMemoryEvent(e.id) },
-                      { label: 'Delete from my archive', onPress: () => setConfirmDelete(e), tone: 'danger' },
                       { label: 'Cancel', onPress: () => {} },
                     ]
                   : undefined
@@ -167,19 +162,11 @@ export default function ArchiveScreen() {
         eventId={memoryEvent}
         onClose={() => setMemoryEvent(null)}
         onChanged={loadPosts}
-      />
-
-      <Dialog
-        visible={confirmDelete !== null}
-        onClose={() => setConfirmDelete(null)}
-        title="Delete from your archive?"
-        message={`"${confirmDelete?.title ?? ''}" will leave your profile and archive, and the photos you added only to your post go too. The event and everyone else's memories stay. This can't be undone.`}
-        actions={
-          <>
-            <Button label="Cancel" variant="secondary" size="sm" onPress={() => setConfirmDelete(null)} />
-            <Button label="Delete" variant="danger" size="sm" onPress={remove} />
-          </>
-        }
+        onDelete={() => {
+          const post = posts?.find((p) => p.id === memoryEvent);
+          setMemoryEvent(null);
+          if (post) remove(post);
+        }}
       />
     </Screen>
   );

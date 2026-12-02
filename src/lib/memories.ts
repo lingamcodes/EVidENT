@@ -12,8 +12,11 @@ export type Memory = {
   hidden: boolean;
   /** Chosen photos in order; null = the default (all of them). */
   photos: string[] | null;
-  /** Everything the post can show: cover, your photos, then the shared album. */
-  choices: { url: string; mine: boolean }[];
+  /**
+   * Everything the post can show: cover, your post-only photos, then the shared album.
+   * mine = you uploaded it (post-only, or to the album), so you can remove it.
+   */
+  choices: { url: string; source: 'cover' | 'post' | 'album'; mine: boolean }[];
 };
 
 export async function loadMemory(eventId: string): Promise<Memory | null> {

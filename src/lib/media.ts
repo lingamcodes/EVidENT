@@ -48,6 +48,22 @@ export async function addEventPhotos(
   return urls.length;
 }
 
+/** Remove a photo you added to an event's album, by its URL (Edit memory). */
+export async function deleteMyAlbumPhoto(eventId: string, userId: string, url: string) {
+  const { data, error } = await supabase
+    .from('media')
+    .delete()
+    .eq('event_id', eventId)
+    .eq('uploader_id', userId)
+    .eq('url', url)
+    .select('id');
+  if (error) throw error;
+  if (!data.length) throw new Error('Photo not found');
+  const path = storagePath(url);
+  if (path) await supabase.storage.from(BUCKET).remove([path]);
+  markDataChanged();
+}
+
 /** After leaving an event (the database removes your album photos), delete their files. */
 export async function removeMyEventPhotoFiles(urls: string[]) {
   const paths = urls.map(storagePath).filter((p): p is string => !!p);

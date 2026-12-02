@@ -595,6 +595,11 @@ const JPEG = Buffer.from(
     const { data: mem } = await rachel.rpc('get_memory', { p_event: EV.past });
     check('Someone who went gets the photos to choose from (cover + album)', mem?.choices?.length === 5 && mem.photos === null,
       JSON.stringify(mem));
+    const { data: devChoices } = await dev.rpc('get_memory', { p_event: EV.past });
+    const devOwn = devChoices?.choices?.filter((c) => c.mine) ?? [];
+    check('Edit memory marks photos you added to the album as yours (removable), others not',
+      devOwn.length === 1 && devOwn[0].source === 'album' && mem.choices.filter((c) => c.mine).length === 2
+      && mem.choices[0].source === 'cover', JSON.stringify(devChoices?.choices));
     const cover = mem.choices[0].url;
     const second = mem.choices[2].url;
 

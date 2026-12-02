@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { MAX_EVENT_PHOTOS } from '@/lib/media';
+import { deleteMyAlbumPhoto, MAX_EVENT_PHOTOS } from '@/lib/media';
 import { addMemoryPhotos, deleteMemoryPhoto, loadMemory, saveMemory, type Memory } from '@/lib/memories';
 import { colors, opacity, radii, sizes, spacing } from '@/theme/tokens';
 import { AddTile } from './AddTile';
@@ -22,6 +22,8 @@ type Props = {
   onClose: () => void;
   /** After a save or added photos, so the post can reload. */
   onChanged: () => void;
+  /** "Delete from my archive" (asks first): the event leaves your profile, it stays for others. */
+  onDelete?: () => void;
 };
 
 const COLUMNS = 3;
@@ -29,11 +31,11 @@ const COLUMNS = 3;
 const MAX_SHOWN = 60;
 
 /**
- * "Edit memory" on your own Archive post: hide it from your profile, add your own
- * photos (only on your post, not the event's shared album) or remove them, and tap
- * photos to choose which show and in what order.
+ * "Edit memory" on your own Archive post: hide it from others, add your own photos
+ * (only on your post, not the event's shared album) or remove them, tap photos to
+ * choose which show and in what order, or delete it from your archive.
  */
-export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged }: Props) {
+export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged, onDelete }: Props) {
   const [memory, setMemory] = useState<Memory | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [hidden, setHidden] = useState(false);
@@ -99,25 +101,46 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged 
     }
   };
 
-  /** Remove one of your own photos (asks first; a second popup can't open over this one on iOS). */
-  const removeOwn = (url: string) =>
-    Alert.alert('Remove this photo?', 'It comes off your post and is deleted.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          if (!eventId) return;
-          try {
-            await deleteMemoryPhoto(eventId, url);
-            await load(picked.filter((u) => u !== url));
-            onChanged();
-          } catch (e) {
-            setError(e instanceof Error ? e.message : 'Could not remove the photo.');
-          }
+  /** Asks first (a second popup can't open over this one on iOS), then hands over to the screen. */
+  const confirmDelete = () =>
+    Alert.alert(
+      'Delete from your archive?',
+      "It leaves your profile and archive, and photos you added only to your post go too. The event and everyone else's memories stay. This can't be undone.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => onDelete?.() },
+      ],
+    );
+
+  /**
+   * Remove a photo you uploaded (asks first; a second popup can't open over this one on
+   * iOS). Post-only photos just leave your post; album ones leave the event for everyone.
+   */
+  const removeOwn = (url: string, source: Memory['choices'][number]['source']) =>
+    Alert.alert(
+      'Remove this photo?',
+      source === 'album'
+        ? "You added it to the event's photos, so it's removed from the event for everyone."
+        : 'It comes off your post and is deleted.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            if (!eventId || !userId) return;
+            try {
+              if (source === 'album') await deleteMyAlbumPhoto(eventId, userId, url);
+              else await deleteMemoryPhoto(eventId, url);
+              await load(picked.filter((u) => u !== url));
+              onChanged();
+            } catch (e) {
+              setError(e instanceof Error ? e.message : 'Could not remove the photo.');
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
 
   const save = async () => {
     if (!eventId || !memory) return;
@@ -157,19 +180,9 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged 
         </>
       }
     >
-      <View style={styles.section}>
-        <Toggle label="Hide from my profile" value={hidden} onChange={setHidden} />
-        <Text variant="small" tone="muted">
-          {hidden ? "Others won't see this post. You still will." : 'Shown on your profile.'}
-        </Text>
-      </View>
+      <Toggle label="Hide" value={hidden} onChange={setHidden} accessibilityLabel="Hide from others on my profile" />
 
-      <View style={styles.section}>
-        <Text variant="label" tone="strong">Photos on your post</Text>
-        <Text variant="small" tone="muted">
-          Tap to choose which show, in the order you tap. Photos you add only appear on your post.
-        </Text>
-      </View>
+      <Text variant="label" tone="strong">Photos on your post</Text>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.section}>
         <View style={styles.grid} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
@@ -180,7 +193,7 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged 
               ))}
             </Skeleton>
           ) : (
-            memory.choices.map(({ url, mine }) => {
+            memory.choices.map(({ url, mine, source }) => {
                 const n = picked.indexOf(url) + 1;
                 return (
                   <Pressable
@@ -206,7 +219,7 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged 
                       <View style={styles.remove}>
                         <IconButton
                           icon={<Icon name={{ ios: 'xmark', android: 'close' }} size="sm" tone="onAccent" />}
-                          onPress={() => removeOwn(url)}
+                          onPress={() => removeOwn(url, source)}
                           accessibilityLabel="Remove this photo"
                           variant="overlay"
                           size="xs"
@@ -221,19 +234,25 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged 
         {memory !== null && ownCount < MAX_EVENT_PHOTOS && (
           <AddTile
             title={adding ? (adding.total ? `Adding ${Math.min(adding.done + 1, adding.total)} of ${adding.total}…` : 'Adding…') : '+ Add photos'}
-            subtitle="Only on your post"
             onPress={adding ? () => {} : addPhotos}
           />
         )}
       </ScrollView>
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
+
+      {onDelete && (
+        <View style={styles.delete}>
+          <Button label="Delete from my archive" variant="dangerSoft" size="sm" onPress={confirmDelete} disabled={!!adding || saving} />
+        </View>
+      )}
     </Dialog>
   );
 }
 
 const styles = StyleSheet.create({
   section: { gap: spacing.xs },
+  delete: { alignItems: 'flex-start' },
   scroll: { maxHeight: sizes.memoryGridHeight },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   photo: { width: '100%', height: '100%', borderRadius: radii.sm, backgroundColor: colors.neutralMuted },
