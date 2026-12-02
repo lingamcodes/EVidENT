@@ -425,7 +425,12 @@ export default function EventScreen() {
             </View>
             {photos?.length ? (
               <CoverGrid
-                items={photos.map((p) => ({ id: p.id, title: 'Photo', coverUrl: p.url }))}
+                items={photos.map((p) => ({
+                  id: p.id,
+                  title: 'Photo',
+                  coverUrl: p.url,
+                  tag: p.uploaderId === userId ? 'Yours' : undefined,
+                }))}
                 onPress={(photoId) => setViewerIndex(photos.findIndex((p) => p.id === photoId))}
               />
             ) : (
