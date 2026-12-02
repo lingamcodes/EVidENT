@@ -13,7 +13,7 @@ export function StatBlock({ value, label, onPress }: { value: number; label: str
       accessibilityLabel={`${value} ${label}`}
       style={styles.block}
     >
-      <Text variant="display" align="center">{value.toLocaleString('en-SG')}</Text>
+      <Text variant="stat" align="center">{value.toLocaleString('en-SG')}</Text>
       <Text variant="eyebrow" align="center">{label}</Text>
     </Pressable>
   );

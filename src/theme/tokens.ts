@@ -237,6 +237,8 @@ export const fonts = {
  */
 export const typography = {
   display: { fontFamily: fonts.heading, fontSize: 34, lineHeight: 36 },
+  /** Profile stat numbers (StatBlock). */
+  stat: { fontFamily: fonts.bodyBold, fontSize: 32, lineHeight: 36 },
   title: { fontFamily: fonts.heading, fontSize: 27, lineHeight: 29 },
   heading: { fontFamily: fonts.heading, fontSize: 21, lineHeight: 24 },
   cardTitle: { fontFamily: fonts.heading, fontSize: 15.5, lineHeight: 17 },
