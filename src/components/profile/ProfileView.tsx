@@ -251,17 +251,19 @@ export function ProfileView({
     <>
       {header}
 
-      <View style={{ alignItems: 'center', gap: spacing.sm }}>
-        <Avatar name={profile.name} uri={profile.avatar_url} size="xxl" />
-        <View style={{ alignItems: 'center', gap: spacing.xxs, marginTop: spacing.md }}>
-          <Text variant="title" align="center">{profile.name}</Text>
-          {!!profile.username && <Text variant="small" tone="muted">@{profile.username}</Text>}
+      <View style={{ gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <Avatar name={profile.name} uri={profile.avatar_url} size="xl" />
+          <View style={{ flex: 1, gap: spacing.xxs }}>
+            <Text variant="title">{profile.name}</Text>
+            {!!profile.username && <Text variant="small" tone="muted">@{profile.username}</Text>}
+            {!!profile.bio && <Text variant="body" tone="muted">{profile.bio}</Text>}
+          </View>
         </View>
-        {!!profile.bio && <Text variant="body" tone="muted" align="center">{profile.bio}</Text>}
         {profile.is_private && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
             <Icon name={{ ios: 'lock.fill', android: 'lock' }} size="sm" />
-            <Text variant="small" tone="muted" align="center">
+            <Text variant="small" tone="muted">
               {profile.is_me ? 'Private profile' : 'Private · showing only friends and events you share'}
             </Text>
           </View>
