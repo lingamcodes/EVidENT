@@ -24,8 +24,8 @@ const dayLabel = (d: Date) => d.toLocaleDateString('en-SG', { weekday: 'short', 
  * Planner map (design 7a): one date at a time — that day's events as pins on a map of
  * Singapore. ‹ › step through the days that have events; tapping the date lists them
  * all. The day's events sit in a table at the bottom, in time order; on busy days the
- * pins and rows are numbered to match. Tapping a row shows its pin (tap the pin's label
- * to open the event). Fills its parent, edge to edge.
+ * pins and rows are numbered to match. Tapping a row shows its pin; its › (or the pin's
+ * label) opens the event. Fills its parent, edge to edge.
  */
 export function PlannerMap({ events, onOpenEvent }: Props) {
   // Days in the month with something on, in order.
@@ -183,6 +183,7 @@ export function PlannerMap({ events, onOpenEvent }: Props) {
                     .join(' · ')}
                   status={e.status}
                   onPress={() => showOnMap(e)}
+                  onOpen={() => onOpenEvent(e.id)}
                 />
               </View>
             ))}

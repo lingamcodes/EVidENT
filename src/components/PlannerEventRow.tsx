@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { isFirm, plannerStatusLabel, type PlannerStatus } from '@/lib/planner';
 import { borders, colors, opacity, radii, sizes, spacing } from '@/theme/tokens';
+import { Chevron } from './Chevron';
+import { IconButton } from './IconButton';
 import { Text } from './Text';
 
 type Props = {
@@ -14,13 +16,15 @@ type Props = {
   variant?: 'card' | 'table';
   /** Matches a numbered pin on the map (busy days only). */
   number?: number;
+  /** A › button that opens the event (when tapping the row does something else). */
+  onOpen?: () => void;
 };
 
 /**
  * One event in the Planner's day list (design 7a): a colour bar, the title and
  * when / where, and a status tag. As cards, undecided / waitlisted rows are faded and dashed.
  */
-export function PlannerEventRow({ title, meta, status, onPress, variant = 'card', number }: Props) {
+export function PlannerEventRow({ title, meta, status, onPress, variant = 'card', number, onOpen }: Props) {
   const firm = isFirm(status);
   return (
     <Pressable
@@ -47,6 +51,15 @@ export function PlannerEventRow({ title, meta, status, onPress, variant = 'card'
       <View style={[styles.tag, firm ? styles.tagFirm : styles.tagMaybe]}>
         <Text variant="statusTag" tone={firm ? 'success' : 'muted'}>{plannerStatusLabel[status]}</Text>
       </View>
+      {onOpen && (
+        <IconButton
+          icon={<Chevron direction="right" />}
+          onPress={onOpen}
+          accessibilityLabel={`Open ${title}`}
+          variant="bordered"
+          size="sm"
+        />
+      )}
     </Pressable>
   );
 }
