@@ -75,7 +75,9 @@ begin
   end loop;
 
   -- ── Profile photos: Rachel and Dev have one ──────────────────────────
-  update public.users set avatar_url = 'https://picsum.photos/seed/evident-rachel-3/512/512' where id = rachel;
+  update public.users set avatar_url = 'https://picsum.photos/seed/evident-rachel-3/512/512',
+      instagram = 'rachel.runs', linkedin = 'https://www.linkedin.com/in/rachel-tan-example'
+    where id = rachel;
   update public.users set avatar_url = 'https://picsum.photos/seed/evident-dev-1/512/512' where id = dev;
 
   -- ── Events ─────────────────────────────────────────────────────────────

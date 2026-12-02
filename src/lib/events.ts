@@ -236,10 +236,13 @@ export type MyEvent = {
 };
 
 export async function loadMyEvents(userId: string): Promise<MyEvent[]> {
+  const now = new Date().toISOString();
   const { data, error } = await supabase
     .from('events')
-    .select('id, title, date_time, location, cover_image, status, visibility')
+    .select('id, title, date_time, ends_at, location, cover_image, status, visibility')
     .eq('host_id', userId)
+    // Drafts, and events that haven't finished yet (ongoing ones still count).
+    .or(`status.eq.draft,date_time.is.null,date_time.gte.${now},ends_at.gte.${now}`)
     .order('created_at', { ascending: false });
   if (error) throw error;
   if (!data.length) return [];

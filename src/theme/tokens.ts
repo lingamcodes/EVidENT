@@ -104,6 +104,8 @@ export const colors = {
 
   overlay: 'rgba(32, 30, 29, 0.72)',
   scrim: 'rgba(46, 43, 37, 0.5)',
+  /** Full-screen photo viewer background. */
+  viewer: 'rgb(18, 17, 16)',
   pressedTint: 'rgba(32, 30, 29, 0.14)',
   pressedAccentTint: 'rgba(198, 113, 57, 0.18)',
 } as const;
@@ -153,6 +155,10 @@ export const sizes = {
    * shown in a square box everywhere (cards, invites, event page, form, web page).
    */
   coverRatio: [1, 1] as [number, number],
+  /** Edit memory popup: the photo grid scrolls past this height. */
+  memoryGridHeight: 320,
+  /** Photo carousel page dots (Archive posts). */
+  carouselDot: 6,
   dialogListMax: 238,
   guestListMax: 430,
   paxInput: 84,
@@ -237,8 +243,6 @@ export const fonts = {
  */
 export const typography = {
   display: { fontFamily: fonts.heading, fontSize: 34, lineHeight: 36 },
-  /** Profile stat numbers (StatBlock). */
-  stat: { fontFamily: fonts.bodyBold, fontSize: 32, lineHeight: 36 },
   title: { fontFamily: fonts.heading, fontSize: 27, lineHeight: 29 },
   heading: { fontFamily: fonts.heading, fontSize: 21, lineHeight: 24 },
   cardTitle: { fontFamily: fonts.heading, fontSize: 15.5, lineHeight: 17 },

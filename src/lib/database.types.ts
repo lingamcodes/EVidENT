@@ -374,6 +374,86 @@ export type Database = {
           },
         ]
       }
+      memories: {
+        Row: {
+          event_id: string
+          hidden: boolean
+          photos: string[] | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          hidden?: boolean
+          photos?: string[] | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          event_id?: string
+          hidden?: boolean
+          photos?: string[] | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memories_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "memories_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      memory_photos: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          url: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memory_photos_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "memory_photos_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           created_at: string
@@ -609,9 +689,11 @@ export type Database = {
           email: string | null
           has_password: boolean
           id: string
+          instagram: string | null
           is_private: boolean
           last_seen_friends_at: string | null
           last_seen_invites_at: string | null
+          linkedin: string | null
           name: string
           onboarded_at: string | null
           username: string | null
@@ -626,9 +708,11 @@ export type Database = {
           email?: string | null
           has_password?: boolean
           id: string
+          instagram?: string | null
           is_private?: boolean
           last_seen_friends_at?: string | null
           last_seen_invites_at?: string | null
+          linkedin?: string | null
           name?: string
           onboarded_at?: string | null
           username?: string | null
@@ -642,9 +726,11 @@ export type Database = {
           email?: string | null
           has_password?: boolean
           id?: string
+          instagram?: string | null
           is_private?: boolean
           last_seen_friends_at?: string | null
           last_seen_invites_at?: string | null
+          linkedin?: string | null
           name?: string
           onboarded_at?: string | null
           username?: string | null
@@ -656,6 +742,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_memory_photo: {
+        Args: { p_event: string; p_url: string }
+        Returns: undefined
+      }
       can_invite_to_event: {
         Args: { target_event_id: string }
         Returns: boolean
@@ -679,6 +769,7 @@ export type Database = {
       }
       get_home_feed: { Args: { p_limit?: number }; Returns: Json }
       get_invite_preview: { Args: { code: string }; Returns: Json }
+      get_memory: { Args: { p_event: string }; Returns: Json }
       get_my_going: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_invites: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_profile: {
@@ -692,9 +783,11 @@ export type Database = {
           email: string | null
           has_password: boolean
           id: string
+          instagram: string | null
           is_private: boolean
           last_seen_friends_at: string | null
           last_seen_invites_at: string | null
+          linkedin: string | null
           name: string
           onboarded_at: string | null
           username: string | null
@@ -714,6 +807,7 @@ export type Database = {
       is_blocked_between: { Args: { a: string; b: string }; Returns: boolean }
       is_event_host: { Args: { target_event_id: string }; Returns: boolean }
       join_event_by_code: { Args: { code: string }; Returns: string }
+      my_event_photo_count: { Args: { p_event: string }; Returns: number }
       respond_to_request: {
         Args: { p_accept: boolean; p_requester: string }
         Returns: string
@@ -725,6 +819,10 @@ export type Database = {
       save_event: {
         Args: { p_event: Json; p_questions?: Json }
         Returns: string
+      }
+      save_memory: {
+        Args: { p_event: string; p_hidden: boolean; p_photos: string[] }
+        Returns: undefined
       }
       save_rsvp_answers: {
         Args: { p_answers: Json; p_event_id: string }

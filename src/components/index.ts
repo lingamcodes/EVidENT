@@ -21,6 +21,7 @@ export { IconButton } from './IconButton';
 export { Input } from './Input';
 export { InviteCard } from './InviteCard';
 export { OptionCard } from './OptionCard';
+export { PhotoViewer } from './PhotoViewer';
 export { PersonChip } from './PersonChip';
 export { PeekStrip } from './PeekStrip';
 export { PersonRow } from './PersonRow';
@@ -54,6 +55,8 @@ export {
   ResponsesSkeleton,
 } from './Skeletons';
 export { CoverGrid } from './CoverGrid';
+export { ArchivePost } from './ArchivePost';
+export { EditMemoryDialog } from './EditMemoryDialog';
 export { EventTile } from './EventTile';
 export { FaceRow } from './FaceRow';
 export { StatBlock } from './StatBlock';

@@ -67,16 +67,18 @@ users
   id, email, name, avatar_url, account_type ('individual' | 'org'), created_at,
   username (unique, lowercase), bio (≤120), city, has_password, onboarded_at,
   last_seen_friends_at, last_seen_invites_at,  -- Home badge watermarks (private)
+  instagram, linkedin,  -- optional social links: handle / full linkedin.com URL (checked);
+               --   icons on the profile, readable like bio
   is_private   -- private profile: others see only shared friends/events; "going"
                --   activity shows only to people they follow back
   -- avatar_url = profile photo. Storage bucket 'avatars' at <user_id>/avatar.jpg
   --   (512px JPEG)
   -- rows hidden between blocked pairs (users select policy)
   -- column grants: others can read only id, name, username, avatar_url, bio, city,
-  --   account_type, created_at, onboarded_at, is_private. Own full row (email, has_password)
+  --   account_type, created_at, onboarded_at, is_private, instagram, linkedin. Own full row (email, has_password)
   --   via RPC get_my_profile(). Users may update only name, username, avatar_url,
-  --   bio, city, account_type, has_password, onboarded_at, is_private; account_type and
-  --   onboarded_at are locked after onboarding (trigger guard_user_update).
+  --   bio, city, account_type, has_password, onboarded_at, is_private, instagram, linkedin;
+  --   account_type and onboarded_at are locked after onboarding (trigger guard_user_update).
   --   New columns must be added to these grants explicitly.
 
 follows
@@ -93,6 +95,8 @@ follows
   --   private.relation(me, other) → 'me'|'friends'|'following'|'requested'|'incoming'|'none'
   -- profiles: get_profile(user), get_profile_events(user, 'upcoming'|'past')
   --   (hosted + going; private profiles show others only shared events),
+  --   past rows carry 'went' {count, faces}: faces = everyone if you went, else
+  --   your friends/follows + the host (private.event_went),
   --   get_followers(user) (private: mutual friends only). Requests appear at the
   --   top of get_home_feed (verb 'request').
 
@@ -148,8 +152,23 @@ rsvps
 media
   id, event_id (→events), uploader_id (→users),
   type ('photo' | 'video'), url, thumbnail_url, created_at
-  -- the event's album: readable with the event; added only by the host or guests
-  --   confirmed going; shown on profile Archive cards (get_profile_events 'album')
+  -- the event's shared album (event page "Photos"; src/lib/media.ts): added by the
+  --   host + guests confirmed going, any time; url must be in the
+  --   uploader's own folder of Storage bucket 'event-media'; max 100/person/event.
+  --   Readable with the event (minus blocked uploaders). Removed by the uploader or
+  --   the host. Shows on attendees' Archive posts by default (memories).
+
+memories                   -- "Edit memory" (··· on your own Archive posts, hosted or went)
+  user_id, event_id, hidden, photos (text[] of chosen URLs in order; null = default),
+  updated_at
+  -- hidden: others don't see the post or count it; the owner sees it tagged.
+  -- writes only via save_memory(event, hidden, photos); popup data via get_memory(event)
+  -- choices = cover + your memory_photos + shared album (private.memory_choices)
+
+memory_photos              -- your OWN photos of an event: only on your post, never the
+  id, user_id, event_id, url, created_at   -- shared album. Max 30/event.
+  -- added via add_memory_photo(event, url) after uploading to Storage bucket
+  --   'event-media' at <user_id>/<event_id>-<ts>-<n>.jpg (1600px JPEG)
 
 announcements
   id, event_id (→events), posted_by (→users), content, created_at

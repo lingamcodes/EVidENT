@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
 type Options = {
-  bucket: 'avatars' | 'event-covers';
+  bucket: 'avatars' | 'event-covers' | 'event-media';
   /** Path inside the bucket; must start with the user's id (storage policy). */
   path: string;
   /** Required shape [width, height], e.g. [3, 2] for covers, [1, 1] for avatars. */
@@ -50,6 +50,42 @@ export async function pickAndUploadImage({ bucket, path, aspect, width, quality 
   // Paths can be reused (avatars), so add a version to bust image caches.
   const { data } = supabase.storage.from(bucket).getPublicUrl(path);
   return `${data.publicUrl}?v=${Date.now()}`;
+}
+
+/**
+ * Lets the user pick up to `max` photos at once, shrinks each to at most `width` px
+ * wide (any shape, no cropping) as JPEG, uploads them to `pathFor(i)` and returns
+ * their public URLs in the order picked. Empty if the user cancels.
+ */
+export async function pickAndUploadImages({
+  bucket,
+  pathFor,
+  max,
+  width,
+  quality,
+}: Omit<Options, 'path' | 'aspect'> & { pathFor: (i: number) => string; max: number }): Promise<string[]> {
+  const picked = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: 'images',
+    allowsMultipleSelection: true,
+    selectionLimit: max,
+    orderedSelection: true,
+    quality: 1,
+  });
+  if (picked.canceled) return [];
+
+  const urls: string[] = [];
+  for (const [i, asset] of picked.assets.slice(0, max).entries()) {
+    const rendered = await ImageManipulator.manipulate(asset.uri)
+      .resize(asset.width > width ? { width } : { width: asset.width })
+      .renderAsync();
+    const image = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: quality });
+    const body = await fetch(image.uri).then((res) => res.arrayBuffer());
+    const path = pathFor(i);
+    const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg' });
+    if (error) throw error;
+    urls.push(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl);
+  }
+  return urls;
 }
 
 /** Largest centred rectangle of the given ratio (width ÷ height) inside a w × h image. */

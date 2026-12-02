@@ -1,9 +1,8 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 
-import { spacing } from '@/theme/tokens';
 import { Text } from './Text';
 
-/** A big number over a small caps label ("12 · Events attended"). */
+/** A bold number then its label on one line ("12 Events attended"). */
 export function StatBlock({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   return (
     <Pressable
@@ -11,14 +10,10 @@ export function StatBlock({ value, label, onPress }: { value: number; label: str
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={`${value} ${label}`}
-      style={styles.block}
     >
-      <Text variant="stat" align="center">{value.toLocaleString('en-SG')}</Text>
-      <Text variant="eyebrow" align="center">{label}</Text>
+      <Text variant="body" tone="muted">
+        <Text variant="bodyStrong">{value.toLocaleString('en-SG')}</Text> {label}
+      </Text>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  block: { flex: 1, alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.md },
-});

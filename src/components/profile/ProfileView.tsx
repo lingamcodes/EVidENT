@@ -1,6 +1,6 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { formatWhen } from '@/lib/format';
@@ -18,9 +18,11 @@ import {
   type ProfileEvent,
 } from '@/lib/profiles';
 import { blockUser, reportHref, unblockUser } from '@/lib/safety';
-import { spacing } from '@/theme/tokens';
+import { instagramUrl } from '@/lib/socials';
+import { layout, spacing } from '@/theme/tokens';
 import { Avatar } from '../Avatar';
 import { Button } from '../Button';
+import { CoverGrid } from '../CoverGrid';
 import { Dialog } from '../Dialog';
 import { DropdownMenu, type MenuAnchor } from '../DropdownMenu';
 import { EventTile } from '../EventTile';
@@ -36,7 +38,7 @@ type Props = {
   userId: string;
   /** Show ‹ back (a pushed profile); the You tab has nowhere to go back to. */
   showBack?: boolean;
-  /** Settings button on your own profile (default: /settings). */
+  /** ⚙ beside the photo on your own profile (default: /settings). */
   onSettings?: () => void;
   /** Edit on your own profile (default: Edit profile). */
   onEdit?: () => void;
@@ -46,9 +48,9 @@ type Tab = 'upcoming' | 'past';
 
 /**
  * A profile (designs 3b org / 3c personal — one layout for both): photo, name, bio,
- * Events attended + Followers/Friends, Add friend / Follow (or Edit + Settings), mutual
- * friends, then Upcoming and Archive (event tiles): events they host or go
- * to; Archive cards swipe through each event's album. Private profiles show others
+ * Events attended + Followers/Friends, Add friend / Follow (or Edit profile; ⚙ Settings beside the photo), mutual
+ * friends, then Upcoming (event tiles) and Archive (a cover grid; tapping one opens the
+ * posts at /profile/[id]/archive): events they host or go to. Private profiles show others
  * only the friends and events they share.
  */
 export function ProfileView({
@@ -158,8 +160,8 @@ export function ProfileView({
     }
   };
 
-  // Your own profile on the You tab has no top bar (Settings sits beside Edit
-  // profile), so the photo starts at the top.
+  // Top bar: ‹ back (pushed profiles) and ··· (someone else). On your own profile
+  // ⚙ Settings sits in the photo row instead, so the You tab has no top bar.
   const header = (showBack || (profile && !profile.is_me)) && (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
       {showBack ? (
@@ -257,9 +259,41 @@ export function ProfileView({
           <View style={{ flex: 1, gap: spacing.xxs }}>
             <Text variant="title">{profile.name}</Text>
             {!!profile.username && <Text variant="small" tone="muted">@{profile.username}</Text>}
-            {!!profile.bio && <Text variant="body" tone="muted">{profile.bio}</Text>}
+            {(profile.instagram || profile.linkedin) && (
+              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs }}>
+                {!!profile.instagram && (
+                  <IconButton
+                    icon={<Icon brand="instagram" />}
+                    onPress={() => Linking.openURL(instagramUrl(profile.instagram!))}
+                    accessibilityLabel={`Instagram: @${profile.instagram}`}
+                    variant="bordered"
+                    size="sm"
+                  />
+                )}
+                {!!profile.linkedin && (
+                  <IconButton
+                    icon={<Icon brand="linkedin" />}
+                    onPress={() => Linking.openURL(profile.linkedin!)}
+                    accessibilityLabel="LinkedIn"
+                    variant="bordered"
+                    size="sm"
+                  />
+                )}
+              </View>
+            )}
           </View>
+          {profile.is_me && (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <IconButton
+                icon={<Icon name={{ ios: 'gearshape', android: 'settings' }} size="lg" />}
+                onPress={onSettings}
+                accessibilityLabel="Settings"
+                variant="ghost"
+              />
+            </View>
+          )}
         </View>
+        {!!profile.bio && <Text variant="body" tone="muted">{profile.bio}</Text>}
         {profile.is_private && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
             <Icon name={{ ios: 'lock.fill', android: 'lock' }} size="sm" />
@@ -270,7 +304,7 @@ export function ProfileView({
         )}
       </View>
 
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', gap: spacing.lg }}>
         <StatBlock value={profile.attended_count} label="Events attended" />
         <StatBlock
           value={profile.followers_count}
@@ -280,14 +314,7 @@ export function ProfileView({
       </View>
 
       {profile.is_me ? (
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <View style={{ flex: 1 }}>
-            <Button label="Edit profile" variant="secondary" onPress={onEdit} fullWidth />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button label="Settings" variant="secondary" onPress={onSettings} fullWidth />
-          </View>
-        </View>
+        <Button label="Edit profile" variant="secondary" onPress={onEdit} fullWidth />
       ) : profile.relation === 'incoming' ? (
         <View style={{ gap: spacing.xs }}>
           <Text variant="small" tone="muted" align="center">{`${first} wants to be friends`}</Text>
@@ -347,14 +374,17 @@ export function ProfileView({
         </View>
       )}
 
-      <Tabs
-        tabs={[
-          { key: 'upcoming', label: `Upcoming · ${profile.upcoming_count}` },
-          { key: 'past', label: `Archive · ${profile.past_count}` },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
+      {/* Tabs and the Archive grid run the full phone width. */}
+      <View style={{ marginHorizontal: -layout.screenGutter }}>
+        <Tabs
+          tabs={[
+            { key: 'upcoming', label: `Upcoming · ${profile.upcoming_count}` },
+            { key: 'past', label: `Archive · ${profile.past_count}` },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      </View>
 
       {tab === 'upcoming' &&
         (upcoming === null ? (
@@ -376,7 +406,12 @@ export function ProfileView({
                 when={formatWhen(e.date_time)}
                 where={e.location}
                 coverUrl={e.cover_image}
-                tag={e.hosting ? 'Hosting' : 'Going'}
+                host={e.host ? { id: e.host.id, name: e.host.id === myId ? 'you' : e.host.name, avatarUrl: e.host.avatar_url } : undefined}
+                // The host is already shown as "By …", so not again among who's going.
+                going={e.went?.faces
+                  .filter((p) => p.id !== e.host?.id)
+                  .map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url }))}
+                goingCount={e.went ? e.went.count - 1 : 0}
                 onPress={() => openEvent(e.id)}
               />
             ))}
@@ -391,19 +426,14 @@ export function ProfileView({
             {!profile.is_me && profile.is_private ? 'No past events you share.' : 'No past events yet.'}
           </Text>
         ) : (
-          <View style={{ gap: spacing.md }}>
-            {past.map((e) => (
-              <EventTile
-                key={e.id}
-                title={e.title}
-                when={formatWhen(e.date_time)}
-                where={e.location}
-                coverUrl={e.cover_image}
-                album={e.album}
-                tag={e.hosting ? 'Hosted' : 'Went'}
-                onPress={() => openEvent(e.id)}
-              />
-            ))}
+          // Flush against the tabs' underline (cancels the screen's gap), edge to edge.
+          <View style={{ marginTop: -spacing.xl, marginHorizontal: -layout.screenGutter }}>
+            <CoverGrid
+              items={past.map((e) => ({ id: e.id, title: e.title, coverUrl: e.cover_image }))}
+              onPress={(eventId) =>
+                router.push({ pathname: '/profile/[id]/archive', params: { id: profile.id, event: eventId } })
+              }
+            />
           </View>
         ))}
     </>

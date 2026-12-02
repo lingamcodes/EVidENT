@@ -1,0 +1,96 @@
+import { Image } from 'expo-image';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { FlatList, Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { colors, spacing } from '@/theme/tokens';
+import { Button } from './Button';
+import { Icon } from './Icon';
+import { IconButton } from './IconButton';
+import { Text } from './Text';
+
+type Photo = { id: string; url: string };
+
+type Props<P extends Photo> = {
+  photos: P[];
+  /** Which photo is open; null = closed. */
+  index: number | null;
+  onClose: () => void;
+  /** Shown as a Delete button for photos this returns true for. */
+  canDelete?: (photo: P) => boolean;
+  onDelete?: (photo: P) => void;
+};
+
+/** Full-screen photos on a dark background: swipe sideways, "3 / 12", ✕ to close, optional Delete. */
+export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete, onDelete }: Props<P>) {
+  const { width, height } = useWindowDimensions();
+  // Inside a Modal the native SafeAreaView can measure 0, leaving ✕ under the notch.
+  const insets = useSafeAreaInsets();
+  const [current, setCurrent] = useState(index ?? 0);
+  const listRef = useRef<ComponentRef<typeof FlatList<P>>>(null);
+
+  // Delete asks twice (a second popup can't open over this one on iOS).
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    if (index !== null) setCurrent(index);
+  }, [index]);
+  useEffect(() => setConfirming(false), [current, index]);
+
+  const photo = photos[current];
+
+  return (
+    <Modal visible={index !== null && photos.length > 0} animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait']} statusBarTranslucent>
+      <View style={styles.backdrop}>
+        <FlatList
+          ref={listRef}
+          data={photos}
+          keyExtractor={(p) => p.id}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          initialScrollIndex={index ?? 0}
+          getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+          onMomentumScrollEnd={(e) => setCurrent(Math.round(e.nativeEvent.contentOffset.x / width))}
+          renderItem={({ item }) => (
+            <Image source={{ uri: item.url }} style={{ width, height }} contentFit="contain" accessibilityLabel="Photo" />
+          )}
+        />
+        <View style={[styles.bar, { paddingTop: insets.top + spacing.sm }]} pointerEvents="box-none">
+          <IconButton
+            icon={<Icon name={{ ios: 'xmark', android: 'close' }} tone="onAccent" />}
+            onPress={onClose}
+            accessibilityLabel="Close"
+            variant="overlay"
+          />
+          <Text variant="label" tone="onOverlay">{`${Math.min(current + 1, photos.length)} / ${photos.length}`}</Text>
+          <View style={styles.side}>
+            {photo && canDelete?.(photo) && onDelete && (
+              <Button
+                label={confirming ? 'Tap to delete' : 'Delete'}
+                variant="danger"
+                size="sm"
+                onPress={() => (confirming ? onDelete(photo) : setConfirming(true))}
+              />
+            )}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: colors.viewer },
+  bar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+  },
+  side: { minWidth: spacing.xxxl, alignItems: 'flex-end' },
+});

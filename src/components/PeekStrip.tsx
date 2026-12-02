@@ -13,14 +13,17 @@ type Props = {
   badge?: number;
 };
 
-/** Thin full-width bar ("⌃ Your events · 3 upcoming" / "⌄ See Friends · Invites") that jumps between sections. */
+/**
+ * Thin full-width bar ("⌃ Your events · 3 upcoming" / "⌄ See Friends · Invites") that jumps
+ * between sections. The 'up' one has a hairline under it; the 'down' one has no line.
+ */
 export function PeekStrip({ label, onPress, direction = 'up', badge = 0 }: Props) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={badge ? `${label}, ${badge} new` : label}
-      style={({ pressed }) => [styles.strip, direction === 'up' ? styles.up : styles.down, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.strip, direction === 'up' && styles.up, pressed && styles.pressed]}
     >
       <View style={styles.row}>
         <Text variant="label" tone="muted">{`${direction === 'up' ? '⌃' : '⌄'}  ${label}`}</Text>
@@ -39,7 +42,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   up: { borderBottomWidth: borders.hairline, borderBottomColor: colors.border },
-  down: { borderTopWidth: borders.hairline, borderTopColor: colors.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 1 },
   pressed: { backgroundColor: colors.surfaceSunken },
 });

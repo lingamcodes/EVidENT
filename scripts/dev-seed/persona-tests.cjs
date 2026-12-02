@@ -537,6 +537,24 @@ const JPEG = Buffer.from(
     await rachel.from('users').update({ is_private: false }).eq('id', ID.rachel);
   }
 
+  // ── Social links ─────────────────────────────────────────────────────
+  section = 'Social links';
+  {
+    const { data: rp } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    check('Profiles show Instagram and LinkedIn', rp?.instagram === 'rachel.runs' && /linkedin\.com\/in\//.test(rp?.linkedin ?? ''),
+      JSON.stringify({ ig: rp?.instagram, li: rp?.linkedin }));
+    const { error: badIg } = await hall.from('users').update({ instagram: 'not a handle' }).eq('id', ID.hall);
+    check("An Instagram value that isn't a handle is refused", !!badIg, errMsg(badIg));
+    const { error: badLi } = await hall.from('users').update({ linkedin: 'javascript:alert(1)//linkedin.com/in/x' }).eq('id', ID.hall);
+    check("A LinkedIn value that isn't a linkedin.com link is refused", !!badLi, errMsg(badLi));
+    const { error: okLinks } = await hall.from('users')
+      .update({ instagram: 'hall.e', linkedin: 'https://www.linkedin.com/company/hall-e' }).eq('id', ID.hall);
+    check('Valid links save', !okLinks, errMsg(okLinks));
+    const { data: forge } = await hall.from('users').update({ instagram: 'hijack' }).eq('id', ID.rachel).select('id');
+    check("Can't set someone else's links", !forge?.length);
+    await hall.from('users').update({ instagram: null, linkedin: null }).eq('id', ID.hall);
+  }
+
   // ── Archive albums ───────────────────────────────────────────────────
   section = 'Archive albums';
   {
@@ -545,21 +563,112 @@ const JPEG = Buffer.from(
     const track = past?.find((e) => e.id === EV.past);
     check('Archive events carry their album (track night: 4 photos)', track?.album?.length === 4, JSON.stringify(track));
     check("…and say whether they hosted or went", track?.hosting === false);
+
+    // Who went: the count is everyone; faces are everyone only if you were there.
+    const { data: goingRows } = await rachel.rpc('get_event_participants', { p_event_id: EV.past });
+    const everyone = (goingRows?.length ?? 0) + 1; // + host
+    const { data: rPast } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past' });
+    const rTrack = rPast?.find((e) => e.id === EV.past);
+    check('Someone who went sees how many went and their faces', rTrack?.went?.count === everyone
+      && rTrack.went.faces.length === Math.min(everyone, 5) && rTrack.went.faces.some((f) => f.id === ID.mei),
+      JSON.stringify(rTrack?.went));
+    const { data: hallFollows } = await hall.from('follows').select('target_id').eq('follower_id', ID.hall).eq('status', 'accepted');
+    const allowed = new Set([ID.mei, ID.hall, ...(hallFollows ?? []).map((f) => f.target_id)]);
+    check("Someone who didn't go sees the count but only friends' faces (and the host)",
+      track?.went?.count === everyone && track.went.faces.every((f) => allowed.has(f.id)),
+      JSON.stringify(track?.went));
+    const { data: upc } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
+    check('Upcoming cards carry their host and who is going', (upc ?? []).length > 0
+      && upc.every((e) => e.host?.id && e.went && e.went.count >= 1
+        && e.went.faces.every((f) => allowed.has(f.id) || f.id === e.host.id)), JSON.stringify(upc?.map((e) => e.went)));
+  }
+
+  // ── Edit memory ──────────────────────────────────────────────────────
+  section = 'Edit memory';
+  {
+    const pastOf = async (who, owner) => (await who.rpc('get_profile_events', { p_user: owner, p_when: 'past' })).data ?? [];
+    const { data: hallMem } = await hall.rpc('get_memory', { p_event: EV.past });
+    check("Someone who didn't go has no memory to edit", hallMem === null);
+    const { error: hallSave } = await hall.rpc('save_memory', { p_event: EV.past, p_hidden: true, p_photos: null });
+    check("…and can't save one", !!hallSave, errMsg(hallSave));
+
+    const { data: mem } = await rachel.rpc('get_memory', { p_event: EV.past });
+    check('Someone who went gets the photos to choose from (cover + album)', mem?.choices?.length === 5 && mem.photos === null,
+      JSON.stringify(mem));
+    const cover = mem.choices[0].url;
+    const second = mem.choices[2].url;
+
+    // Choose photos → only Rachel's post changes.
+    const { error: chooseErr } = await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: [second, cover] });
+    const hallView = (await pastOf(hall, ID.rachel)).find((e) => e.id === EV.past);
+    const devView = (await pastOf(hall, ID.dev)).find((e) => e.id === EV.past);
+    check('Chosen photos show on her post, in her order', !chooseErr && hallView?.cover_image === second
+      && JSON.stringify(hallView.album) === JSON.stringify([cover]), errMsg(chooseErr) || JSON.stringify(hallView));
+    check("…and don't change anyone else's post", devView?.album?.length === 4);
+    const { error: foreign } = await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: ['https://evil.example/x.jpg'] });
+    check("Can't choose a photo that isn't the event's", !!foreign, errMsg(foreign));
+
+    // Own photos: only on her post, never in the shared album.
+    const { error: badUrl } = await rachel.rpc('add_memory_photo', { p_event: EV.past, p_url: 'https://evil.example/x.jpg' });
+    check("Own photos must be files in your own folder", !!badUrl, errMsg(badUrl));
+    const mine = `${URL}/storage/v1/object/public/event-media/${ID.rachel}/${EV.past}-test-0.jpg`;
+    const { error: addErr } = await rachel.rpc('add_memory_photo', { p_event: EV.past, p_url: mine });
+    const { data: mem2 } = await rachel.rpc('get_memory', { p_event: EV.past });
+    check('Adding your own photo puts it on your post (and in your choice)', !addErr
+      && mem2?.choices?.some((c) => c.url === mine && c.mine) && mem2.photos?.at(-1) === mine, errMsg(addErr) || JSON.stringify(mem2));
+    const { data: devMem } = await dev.rpc('get_memory', { p_event: EV.past });
+    const { data: media } = await dev.from('media').select('url').eq('event_id', EV.past);
+    check("…but not in anyone else's memory or the shared album", !devMem?.choices?.some((c) => c.url === mine)
+      && !media?.some((m) => m.url === mine));
+    const { error: directIns } = await hall.from('memory_photos').insert({ user_id: ID.hall, event_id: EV.past, url: mine });
+    check("Memory photos can't be written directly", !!directIns, errMsg(directIns));
+    const { data: peek } = await hall.from('memories').select('*').eq('user_id', ID.rachel);
+    check("Other people's memory settings can't be read directly", !peek?.length);
+
+    // Hide from profile.
+    const { data: before } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    const { error: hideErr } = await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: true, p_photos: null });
+    const { data: after } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    const hallList = await pastOf(hall, ID.rachel);
+    const ownList = await pastOf(rachel, ID.rachel);
+    check('A hidden post disappears for others (and from their Archive count)', !hideErr
+      && !hallList.some((e) => e.id === EV.past) && after?.past_count === before?.past_count - 1, errMsg(hideErr));
+    check('…but the owner still sees it, marked hidden', ownList.find((e) => e.id === EV.past)?.hidden === true);
+    await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: null });
+    check('…and unhiding brings it back', (await pastOf(hall, ID.rachel)).some((e) => e.id === EV.past));
   }
 
   // ── Security hardening (2026-12-02 audit) ────────────────────────────
   section = 'Security hardening';
   {
-    // Albums: only the host and guests who went can add photos.
-    const photo = (who, uploader) => who.from('media').insert({ event_id: EV.past, uploader_id: uploader, type: 'photo', url: 'https://x/test.jpg' });
+    // Albums: only the host and guests who went can add photos, into their own folder.
+    const fileOf = (uploader, name = 'test') => `${URL}/storage/v1/object/public/event-media/${uploader}/${name}.jpg`;
+    const photo = (who, uploader, event = EV.past, url = fileOf(uploader)) =>
+      who.from('media').insert({ event_id: event, uploader_id: uploader, type: 'photo', url });
     const { error: strangerPhoto } = await photo(hall, ID.hall);
     check("Someone who didn't go can't add photos to a public event's album", !!strangerPhoto, errMsg(strangerPhoto));
     const { error: guestPhoto } = await photo(dev, ID.dev);
     check('A guest who went can add photos', !guestPhoto, errMsg(guestPhoto));
     const { error: hostPhoto } = await photo(mei, ID.mei);
     check('The host can add photos', !hostPhoto, errMsg(hostPhoto));
-    await dev.from('media').delete().eq('uploader_id', ID.dev).eq('url', 'https://x/test.jpg');
-    await mei.from('media').delete().eq('uploader_id', ID.mei).eq('url', 'https://x/test.jpg');
+    const { error: wrongFolder } = await photo(dev, ID.dev, EV.past, fileOf(ID.rachel, 'stolen'));
+    check("A photo must be a file in the uploader's own folder", !!wrongFolder, errMsg(wrongFolder));
+    const { error: offsite } = await photo(dev, ID.dev, EV.past, 'https://evil.example/x.jpg');
+    check('…not an outside link', !!offsite, errMsg(offsite));
+    const { error: early } = await photo(rachel, ID.rachel, EV.fiveK);
+    check('Guests going can add photos before the event too', !early, errMsg(early));
+    await rachel.from('media').delete().eq('uploader_id', ID.rachel).eq('url', fileOf(ID.rachel));
+
+    // Blocking hides each other's photos; the host can remove any photo.
+    await mei.from('blocks').insert({ blocker_id: ID.mei, blocked_id: ID.dev });
+    const { data: meiSees } = await mei.from('media').select('id').eq('event_id', EV.past).eq('uploader_id', ID.dev);
+    await mei.from('blocks').delete().eq('blocker_id', ID.mei).eq('blocked_id', ID.dev);
+    check("A blocked person's photos are hidden from you", !meiSees?.length, JSON.stringify(meiSees));
+    const { data: rachelDel } = await rachel.from('media').delete().eq('event_id', EV.past).eq('uploader_id', ID.dev).eq('url', fileOf(ID.dev)).select('id');
+    check("Guests can't remove other guests' photos", !rachelDel?.length);
+    const { data: hostDel } = await mei.from('media').delete().eq('event_id', EV.past).eq('uploader_id', ID.dev).eq('url', fileOf(ID.dev)).select('id');
+    check('The host can remove any photo from their event', hostDel?.length === 1, JSON.stringify(hostDel));
+    await mei.from('media').delete().eq('uploader_id', ID.mei).eq('url', fileOf(ID.mei));
 
     // Blocked: the basic users row is hidden both ways.
     await mei.from('blocks').insert({ blocker_id: ID.mei, blocked_id: ID.arjun });

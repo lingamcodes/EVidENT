@@ -12,7 +12,7 @@ async function ownFiles(bucket: string, userId: string) {
  * account itself, which removes their events, RSVPs, follows and invites with it.
  */
 export async function deleteMyAccount(userId: string) {
-  for (const bucket of ['avatars', 'event-covers']) {
+  for (const bucket of ['avatars', 'event-covers', 'event-media']) {
     const paths = await ownFiles(bucket, userId);
     if (paths.length) await supabase.storage.from(bucket).remove(paths);
   }

@@ -8,6 +8,7 @@ import {
   AvatarStack,
   Button,
   Card,
+  CoverGrid,
   CoverImage,
   Dialog,
   Divider,
@@ -19,6 +20,7 @@ import {
   InviteFriendsDialog,
   ParticipantGrid,
   PersonRow,
+  PhotoViewer,
   Screen,
   Tag,
   Text,
@@ -36,6 +38,7 @@ import {
   type Person,
 } from '@/lib/events';
 import { formatEventWhen } from '@/lib/format';
+import { addEventPhotos, deleteEventPhoto, loadEventPhotos, MAX_EVENT_PHOTOS, type EventPhoto } from '@/lib/media';
 import { PREVIEW_COUNT } from '@/lib/lists';
 import { profileHref } from '@/lib/profiles';
 import { reportHref } from '@/lib/safety';
@@ -62,6 +65,10 @@ export default function EventScreen() {
   const [sentInvites, setSentInvites] = useState<Person[]>([]);
   // Host: questionnaire responses summary (only for events with questions).
   const [responses, setResponses] = useState<EventResponses | null>(null);
+  // Shared album (photos), the open photo in the viewer, and an upload in progress.
+  const [photos, setPhotos] = useState<EventPhoto[] | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [addingPhotos, setAddingPhotos] = useState(false);
   // Who you follow (individuals) — they come right after you in the participants row.
   const [friendIds, setFriendIds] = useState<Set<string>>(new Set());
 
@@ -76,6 +83,7 @@ export default function EventScreen() {
         })
         .catch((e) => setError(e instanceof Error ? e.message : 'Could not load this event.'));
       loadEventSocial(id).then(setSocial).catch(() => setSocial(null));
+      loadEventPhotos(id).then(setPhotos).catch(() => setPhotos([]));
       loadParticipants(id).then(setParticipants).catch(() => setParticipants([]));
       loadMySentInvites(id, userId).then(setSentInvites).catch(() => setSentInvites([]));
       loadFriends(userId)
@@ -143,6 +151,36 @@ export default function EventScreen() {
   }
 
   const published = page.status === 'published';
+  // Album: the host and guests confirmed going can add photos any time.
+  const wentOrHosting = page.isHost || (social?.my_status === 'yes' && social.my_waitlist_rank === 0);
+  const myPhotoCount = photos?.filter((p) => p.uploaderId === userId).length ?? 0;
+  const canAddPhotos = published && wentOrHosting && myPhotoCount < MAX_EVENT_PHOTOS;
+  const addPhotos = async () => {
+    if (!userId) return;
+    setAddingPhotos(true);
+    try {
+      const added = await addEventPhotos(userId, id, MAX_EVENT_PHOTOS - myPhotoCount);
+      if (added) {
+        setPhotos(await loadEventPhotos(id));
+        showNotice(`Added ${added} ${added === 1 ? 'photo' : 'photos'}.`);
+      }
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not add those photos.');
+    } finally {
+      setAddingPhotos(false);
+    }
+  };
+  const removePhoto = async (photo: EventPhoto) => {
+    if (!userId) return;
+    try {
+      await deleteEventPhoto(photo, userId);
+      const next = await loadEventPhotos(id);
+      setPhotos(next);
+      setViewerIndex(next.length ? Math.min(viewerIndex ?? 0, next.length - 1) : null);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not delete the photo.');
+    }
+  };
   const when = formatEventWhen(page.dateTime, page.endsAt);
   const directions = directionsUrl(page);
   const share = () =>
@@ -244,7 +282,7 @@ export default function EventScreen() {
       </View>
       {page.coverUrl && <CoverImage uri={page.coverUrl} accessibilityLabel="Event cover" />}
 
-      <Divider />
+      <Divider fullBleed />
 
       <View style={{ gap: spacing.xs }}>
         <Text variant="eyebrow">When</Text>
@@ -252,7 +290,7 @@ export default function EventScreen() {
         {!!when.time && <Text variant="body" tone="muted">{when.time}</Text>}
       </View>
 
-      <Divider />
+      <Divider fullBleed />
 
       <View style={{ gap: spacing.xs }}>
         <Text variant="eyebrow">Where</Text>
@@ -345,13 +383,43 @@ export default function EventScreen() {
 
       {!!page.notes && (
         <>
-          <Divider />
+          <Divider fullBleed />
           <View style={{ gap: spacing.sm }}>
             <Text variant="eyebrow">Notes from the host</Text>
             <Text variant="body" tone="strong">{page.notes}</Text>
           </View>
         </>
       )}
+
+      {published && (!!photos?.length || wentOrHosting) && (
+        <>
+          <Divider fullBleed />
+          <View style={{ gap: spacing.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+              <Text variant="eyebrow">{`Photos · ${photos?.length ?? 0}`}</Text>
+              {canAddPhotos && (
+                <Button label="Add photos" variant="secondary" size="sm" onPress={addPhotos} loading={addingPhotos} />
+              )}
+            </View>
+            {photos?.length ? (
+              <CoverGrid
+                items={photos.map((p) => ({ id: p.id, title: 'Photo', coverUrl: p.url }))}
+                onPress={(photoId) => setViewerIndex(photos.findIndex((p) => p.id === photoId))}
+              />
+            ) : (
+              <Text variant="small" tone="muted">No photos yet. Add the first ones.</Text>
+            )}
+          </View>
+        </>
+      )}
+
+      <PhotoViewer
+        photos={photos ?? []}
+        index={viewerIndex}
+        onClose={() => setViewerIndex(null)}
+        canDelete={(p) => p.uploaderId === userId || page.isHost}
+        onDelete={removePhoto}
+      />
 
       <InviteFriendsDialog
         visible={inviteOpen}

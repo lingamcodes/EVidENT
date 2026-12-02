@@ -13,6 +13,10 @@ export type Profile = {
   avatar_url: string | null;
   bio: string | null;
   city: string | null;
+  /** Instagram handle (no @). */
+  instagram: string | null;
+  /** Full linkedin.com/in|company/… URL. */
+  linkedin: string | null;
   account_type: 'individual' | 'org';
   is_me: boolean;
   /** Private: others see only the friends and events they share with this person. */
@@ -75,8 +79,19 @@ export type ProfileEvent = {
   cover_image: string | null;
   /** They host it (otherwise they're going). */
   hosting: boolean;
-  /** Event photos (from the album), oldest first; up to 30. */
+  /** Past posts the owner hid from others (only the owner gets these). */
+  hidden: boolean;
+  /**
+   * More photos after cover_image. Past posts follow the owner's memory (their chosen
+   * photos, or cover + their own photos + the shared album); cover_image is the first.
+   */
   album: string[];
+  /**
+   * Who went (past) / is going (upcoming): everyone incl. the host, and up to 5 faces
+   * you may see (everyone if you're going / went, otherwise your friends/follows and the host).
+   */
+  host: { id: string; name: string; avatar_url: string | null } | null;
+  went: { count: number; faces: { id: string; name: string; avatar_url: string | null }[] } | null;
 };
 
 /**

@@ -14,6 +14,8 @@ type Props = {
   album?: string[];
   /** Rounded corners for standalone use; off when it sits inside a card. */
   rounded?: boolean;
+  /** Page dots under the photo (Instagram-style) when there's more than one. */
+  dots?: boolean;
   /** Overlays such as badges, positioned over the photo. */
   children?: ReactNode;
   accessibilityLabel?: string;
@@ -25,12 +27,12 @@ const [ratioW, ratioH] = sizes.coverRatio;
  * Event cover in the standard square box. Covers are cropped square on upload;
  * older photos in other shapes fill the box (trimmed at the edges, never stretched).
  */
-export function CoverImage({ uri, album = [], rounded = true, children, accessibilityLabel }: Props) {
+export function CoverImage({ uri, album = [], rounded = true, dots = false, children, accessibilityLabel }: Props) {
   const photos = [...(uri ? [uri] : []), ...album];
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
 
-  return (
+  const box = (
     <View style={[styles.box, rounded && styles.rounded]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {photos.length > 1 && width > 0 ? (
         <>
@@ -64,6 +66,17 @@ export function CoverImage({ uri, album = [], rounded = true, children, accessib
       {children}
     </View>
   );
+  if (!dots || photos.length < 2) return box;
+  return (
+    <View style={styles.withDots}>
+      {box}
+      <View style={styles.dots} pointerEvents="none">
+        {photos.map((photo, i) => (
+          <View key={`${i}:${photo}`} style={[styles.dot, i === index && styles.dotActive]} />
+        ))}
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -71,4 +84,8 @@ const styles = StyleSheet.create({
   rounded: { borderRadius: radii.lg },
   placeholder: { backgroundColor: colors.neutralMuted },
   counter: { position: 'absolute', top: spacing.md, right: spacing.md },
+  withDots: { gap: spacing.sm },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs },
+  dot: { width: sizes.carouselDot, height: sizes.carouselDot, borderRadius: radii.pill, backgroundColor: colors.neutralMuted },
+  dotActive: { backgroundColor: colors.accent },
 });
