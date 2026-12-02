@@ -169,6 +169,8 @@ export const sizes = {
   mapPreview: 180,
   /** Planner map: space kept around pins, and the most the date list / day's events take up. */
   mapEdgePadding: 60,
+  /** Numbered map pins, and the matching number badge on the event row. */
+  mapPin: 26,
   mapDatePicker: 280,
   statusBar: 4,
   /** Photo carousel page dots (Archive posts). */

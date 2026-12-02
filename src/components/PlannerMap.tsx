@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, type MapMarker } from 'react-native-maps';
 
 import { formatTime } from '@/lib/format';
 import { SINGAPORE_REGION, singleSpotRegion } from '@/lib/maps';
@@ -23,8 +23,9 @@ const dayLabel = (d: Date) => d.toLocaleDateString('en-SG', { weekday: 'short', 
 /**
  * Planner map (design 7a): one date at a time — that day's events as pins on a map of
  * Singapore. ‹ › step through the days that have events; tapping the date lists them
- * all. The day's events sit at the bottom (tap one to open it). Fills its parent,
- * edge to edge.
+ * all. The day's events sit in a table at the bottom, in time order; on busy days the
+ * pins and rows are numbered to match. Tapping a row shows its pin (tap the pin's label
+ * to open the event). Fills its parent, edge to edge.
  */
 export function PlannerMap({ events, onOpenEvent }: Props) {
   // Days in the month with something on, in order.
@@ -48,8 +49,20 @@ export function PlannerMap({ events, onOpenEvent }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const mapRef = useRef<MapView>(null);
 
-  const dayEvents = current ? events.filter((e) => onDay(e, current)) : [];
+  // The day's events in time order; numbered (pins + rows) only when there's more than one.
+  const dayEvents = current
+    ? events.filter((e) => onDay(e, current)).sort((a, b) => a.date_time.localeCompare(b.date_time))
+    : [];
+  const numbered = dayEvents.length > 1;
   const pins = dayEvents.filter((e) => e.lat !== null && e.lng !== null);
+  const markerRefs = useRef(new Map<string, MapMarker | null>());
+
+  /** Row tapped: centre on its pin and show its label; no pin → open the event. */
+  const showOnMap = (e: PlannerEvent) => {
+    if (e.lat === null || e.lng === null) return onOpenEvent(e.id);
+    mapRef.current?.animateToRegion(singleSpotRegion({ latitude: e.lat, longitude: e.lng }));
+    markerRefs.current.get(e.id)?.showCallout();
+  };
 
   // Frame the day's pins whenever the day changes.
   const pinKey = pins.map((p) => p.id).join(',');
@@ -75,16 +88,28 @@ export function PlannerMap({ events, onOpenEvent }: Props) {
   return (
     <View style={styles.fill}>
       <MapView ref={mapRef} style={StyleSheet.absoluteFill} initialRegion={SINGAPORE_REGION} toolbarEnabled={false}>
-        {pins.map((e) => (
-          <Marker
-            key={e.id}
-            coordinate={{ latitude: e.lat!, longitude: e.lng! }}
-            title={e.title}
-            description={`${formatTime(new Date(e.date_time))} · ${plannerStatusLabel[e.status]}`}
-            pinColor={isFirm(e.status) ? colors.accent : colors.markerBorder}
-            onCalloutPress={() => onOpenEvent(e.id)}
-          />
-        ))}
+        {pins.map((e) => {
+          const n = dayEvents.indexOf(e) + 1;
+          return (
+            <Marker
+              key={e.id}
+              ref={(m) => {
+                markerRefs.current.set(e.id, m);
+              }}
+              coordinate={{ latitude: e.lat!, longitude: e.lng! }}
+              title={numbered ? `${n}. ${e.title}` : e.title}
+              description={`${formatTime(new Date(e.date_time))} · ${plannerStatusLabel[e.status]}`}
+              pinColor={numbered ? undefined : isFirm(e.status) ? colors.accent : colors.markerBorder}
+              onCalloutPress={() => onOpenEvent(e.id)}
+            >
+              {numbered && (
+                <View style={[styles.pin, isFirm(e.status) ? styles.pinFirm : styles.pinMaybe]}>
+                  <Text variant="badgeCount" tone="onAccent">{n}</Text>
+                </View>
+              )}
+            </Marker>
+          );
+        })}
       </MapView>
 
       {/* Date bar: ‹ date › */}
@@ -147,6 +172,7 @@ export function PlannerMap({ events, onOpenEvent }: Props) {
               <View key={e.id} style={i > 0 && styles.divided}>
                 <PlannerEventRow
                   variant="table"
+                  number={numbered ? i + 1 : undefined}
                   title={e.title}
                   meta={[
                     formatTime(new Date(e.date_time)),
@@ -156,7 +182,7 @@ export function PlannerMap({ events, onOpenEvent }: Props) {
                     .filter(Boolean)
                     .join(' · ')}
                   status={e.status}
-                  onPress={() => onOpenEvent(e.id)}
+                  onPress={() => showOnMap(e)}
                 />
               </View>
             ))}
@@ -204,4 +230,17 @@ const styles = StyleSheet.create({
     boxShadow: shadows.md,
   },
   divided: { borderTopWidth: borders.hairline, borderTopColor: colors.border },
+  // Numbered pins (busy days): a round badge with a white ring.
+  pin: {
+    width: sizes.mapPin,
+    height: sizes.mapPin,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: borders.thick,
+    borderColor: colors.textOnAccent,
+    boxShadow: shadows.sm,
+  },
+  pinFirm: { backgroundColor: colors.accent },
+  pinMaybe: { backgroundColor: colors.markerBorder },
 });
