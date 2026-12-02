@@ -42,6 +42,7 @@ import {
   addEventPhotos,
   deleteEventPhoto,
   loadEventPhotos,
+  keepEventPhotos,
   MAX_EVENT_PHOTOS,
   removeMyEventPhotoFiles,
   type EventPhoto,
@@ -55,7 +56,8 @@ import { sizes, spacing } from '@/theme/tokens';
 
 /** Event page (design 11a). The host sees guests + Edit event; the editor opens from here. */
 export default function EventScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // review=1: opened from "Review" on Home — open the first new photo.
+  const { id, review } = useLocalSearchParams<{ id: string; review?: string }>();
   const { session, showNotice } = useAuth();
   const userId = session?.user.id;
 
@@ -75,6 +77,7 @@ export default function EventScreen() {
   // Shared album (photos), the open photo in the viewer, and an upload in progress.
   const [photos, setPhotos] = useState<EventPhoto[] | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const reviewOpened = useRef(false);
   // Upload progress ("Adding 2 of 5…"); null when not adding.
   const [addingPhotos, setAddingPhotos] = useState<{ done: number; total: number } | null>(null);
   // Who you follow (individuals) — they come right after you in the participants row.
@@ -180,6 +183,28 @@ export default function EventScreen() {
       loadEventPhotos(id).then(setPhotos).catch(() => {});
       setAddingPhotos(null);
     }
+  };
+  // Host review: guests' photos the host hasn't looked at yet.
+  const newPhotos = page.isHost ? (photos ?? []).filter((p) => !p.reviewed) : [];
+  if (review && page.isHost && photos && !reviewOpened.current) {
+    reviewOpened.current = true;
+    const first = photos.findIndex((p) => !p.reviewed);
+    if (first >= 0) setTimeout(() => setViewerIndex(first), 0);
+  }
+  const keepPhotos = async (ids?: string[]) => {
+    try {
+      await keepEventPhotos(id, ids);
+      setPhotos(await loadEventPhotos(id));
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not keep the photos.');
+    }
+  };
+  // Keep this one and move on to the next new photo (or close when none are left).
+  const keepAndNext = async (photo: EventPhoto) => {
+    await keepPhotos([photo.id]);
+    const rest = (photos ?? []).filter((p) => !p.reviewed && p.id !== photo.id);
+    if (!rest.length) setViewerIndex(null);
+    else setViewerIndex((photos ?? []).findIndex((p) => p.id === rest[0].id));
   };
   const removePhoto = async (photo: EventPhoto) => {
     if (!userId) return;
@@ -407,8 +432,14 @@ export default function EventScreen() {
           <Divider fullBleed />
           <View style={{ gap: spacing.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-              <Text variant="eyebrow">{`Photos · ${photos?.length ?? 0}`}</Text>
-              {canAddPhotos && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <Text variant="eyebrow">{`Photos · ${photos?.length ?? 0}`}</Text>
+                {newPhotos.length > 0 && <Tag label={`${newPhotos.length} new`} variant="accent" />}
+              </View>
+              {newPhotos.length > 0 && (
+                <Button label="Keep all" variant="secondary" size="sm" onPress={() => keepPhotos()} />
+              )}
+              {canAddPhotos && !newPhotos.length && (
                 <Button
                   label={
                     addingPhotos?.total
@@ -429,7 +460,7 @@ export default function EventScreen() {
                   id: p.id,
                   title: 'Photo',
                   coverUrl: p.url,
-                  tag: p.uploaderId === userId ? 'Yours' : undefined,
+                  tag: p.uploaderId === userId ? 'Yours' : page.isHost && !p.reviewed ? 'New' : undefined,
                 }))}
                 onPress={(photoId) => setViewerIndex(photos.findIndex((p) => p.id === photoId))}
               />
@@ -446,6 +477,8 @@ export default function EventScreen() {
         onClose={() => setViewerIndex(null)}
         canDelete={(p) => p.uploaderId === userId || page.isHost}
         onDelete={removePhoto}
+        canKeep={(p) => page.isHost && !p.reviewed}
+        onKeep={keepAndNext}
       />
 
       <InviteFriendsDialog

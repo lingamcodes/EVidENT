@@ -19,10 +19,13 @@ type Props<P extends Photo> = {
   /** Shown as a Delete button for photos this returns true for. */
   canDelete?: (photo: P) => boolean;
   onDelete?: (photo: P) => void;
+  /** Host reviewing: a Keep button for photos this returns true for. */
+  canKeep?: (photo: P) => boolean;
+  onKeep?: (photo: P) => void;
 };
 
-/** Full-screen photos on a dark background: swipe sideways, "3 / 12", ✕ to close, optional Delete. */
-export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete, onDelete }: Props<P>) {
+/** Full-screen photos on a dark background: swipe sideways, "3 / 12", ✕ to close, optional Keep / Delete. */
+export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete, onDelete, canKeep, onKeep }: Props<P>) {
   const { width, height } = useWindowDimensions();
   // Inside a Modal the native SafeAreaView can measure 0, leaving ✕ under the notch.
   const insets = useSafeAreaInsets();
@@ -65,6 +68,9 @@ export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete
           />
           <Text variant="label" tone="onOverlay">{`${Math.min(current + 1, photos.length)} / ${photos.length}`}</Text>
           <View style={styles.side}>
+            {photo && canKeep?.(photo) && onKeep && (
+              <Button label="Keep" size="sm" onPress={() => onKeep(photo)} />
+            )}
             {photo && canDelete?.(photo) && onDelete && (
               <Button
                 label={confirming ? 'Tap to delete' : 'Delete'}
@@ -92,5 +98,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
   },
-  side: { minWidth: spacing.xxxl, alignItems: 'flex-end' },
+  side: { minWidth: spacing.xxxl, flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
 });

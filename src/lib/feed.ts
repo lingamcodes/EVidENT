@@ -2,8 +2,11 @@ import { supabase } from './supabase';
 
 export type FeedItem = {
   at: string;
-  /** request = someone asked you to be friends (always listed first, with Accept / Decline). */
-  verb: 'going' | 'hosting' | 'followed' | 'friends' | 'accepted' | 'request';
+  /**
+   * request = someone asked you to be friends; photos = guests added photos to an event
+   * you host, waiting for your review. Both are always listed first, with buttons.
+   */
+  verb: 'going' | 'hosting' | 'followed' | 'friends' | 'accepted' | 'request' | 'photos';
   event_id: string | null;
   /** Event title, or the other person's / org's name (empty for request / accepted). */
   target: string | null;
@@ -13,6 +16,8 @@ export type FeedItem = {
   actor_id: string;
   actor_name: string;
   actor_avatar_url: string | null;
+  /** photos: how many are waiting for review. */
+  count: number | null;
 };
 
 export const verbText: Record<FeedItem['verb'], string> = {
@@ -22,7 +27,12 @@ export const verbText: Record<FeedItem['verb'], string> = {
   friends: 'is now friends with',
   accepted: 'accepted your friend request',
   request: 'wants to be friends',
+  photos: 'added photos to',
 };
+
+/** "added a photo to" / "added 3 photos to" (photos items), otherwise verbText. */
+export const feedVerb = (f: FeedItem) =>
+  f.verb === 'photos' ? (f.count && f.count > 1 ? `added ${f.count} photos to` : 'added a photo to') : verbText[f.verb];
 
 /** Rows about people (round photo, tap opens their profile) rather than events. */
 export const isPersonItem = (f: FeedItem) => !f.event_id;

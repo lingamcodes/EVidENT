@@ -6,7 +6,14 @@ import { supabase } from './supabase';
  * An event's shared album (MVP feature 6): photos added by the host and guests going
  * (any time). They also show on attendees' Archive posts.
  */
-export type EventPhoto = { id: string; url: string; uploaderId: string; createdAt: string };
+export type EventPhoto = {
+  id: string;
+  url: string;
+  uploaderId: string;
+  createdAt: string;
+  /** false = a guest's photo the host hasn't reviewed yet (host sees "New"). */
+  reviewed: boolean;
+};
 
 /** Per person per event, album uploads + post-only photos together (matches the database). */
 export const MAX_EVENT_PHOTOS = 50;
@@ -15,12 +22,18 @@ const BUCKET = 'event-media';
 export async function loadEventPhotos(eventId: string): Promise<EventPhoto[]> {
   const { data, error } = await supabase
     .from('media')
-    .select('id, url, uploader_id, created_at')
+    .select('id, url, uploader_id, created_at, reviewed_at')
     .eq('event_id', eventId)
     .eq('type', 'photo')
     .order('created_at');
   if (error) throw error;
-  return data.map((m) => ({ id: m.id, url: m.url, uploaderId: m.uploader_id, createdAt: m.created_at }));
+  return data.map((m) => ({
+    id: m.id,
+    url: m.url,
+    uploaderId: m.uploader_id,
+    createdAt: m.created_at,
+    reviewed: m.reviewed_at !== null,
+  }));
 }
 
 /** Pick photos from the phone and add them to the album, one by one. Returns how many were added. */
@@ -46,6 +59,13 @@ export async function addEventPhotos(
     onProgress,
   }).finally(() => markDataChanged());
   return urls.length;
+}
+
+/** Host: keep guests' new photos (these ids, or all of them). They stay; "New" goes. */
+export async function keepEventPhotos(eventId: string, ids?: string[]) {
+  const { error } = await supabase.rpc('keep_event_photos', { p_event: eventId, p_ids: ids });
+  if (error) throw error;
+  markDataChanged();
 }
 
 /** Remove a photo you added to an event's album, by its URL (Edit memory). */

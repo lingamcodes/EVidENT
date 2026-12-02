@@ -157,6 +157,10 @@ media
   --   uploader's own folder of Storage bucket 'event-media'; max 100/person/event.
   --   Readable with the event (minus blocked uploaders). Removed by the uploader or
   --   the host. Shows on attendees' Archive posts by default (memories).
+  -- reviewed_at: guests' photos go live at once but start unreviewed; the host gets a
+  --   'photos' item at the top of the Home feed (+ a notifications row 'photos_added'
+  --   for push later) and reviews them on the event page: Keep (keep_event_photos)
+  --   or Delete. The host's own uploads are reviewed automatically (trigger).
 
 memories                   -- "Edit memory" (··· on your own Archive posts, hosted or went)
   user_id, event_id, hidden, deleted, photos (text[] of chosen URLs in order;
@@ -181,6 +185,8 @@ announcements
 
 notifications
   id, user_id (→users), type, related_event_id, read (boolean), created_at
+  -- written by triggers only so far: 'photos_added' (one unread row per hosted event
+  --   while guest photos await review). Push provider still undecided.
 
 seen_items                 -- Home badges: items viewed since the watermark (own rows only)
   user_id (→users), kind ('friends' | 'invites'), item_key, seen_at

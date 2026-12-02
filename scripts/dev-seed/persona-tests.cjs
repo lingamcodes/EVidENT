@@ -804,6 +804,38 @@ const JPEG = Buffer.from(
     check('Nobody else is affected', rachelStill?.is_me === true);
   }
 
+  // ── Photo review (host is told about guests' photos) ─────────────────
+  section = 'Photo review';
+  {
+    const fileOf = (uploader, name) => `${URL}/storage/v1/object/public/event-media/${uploader}/${name}.jpg`;
+    await mei.rpc('keep_event_photos', { p_event: EV.past, p_ids: null });
+    const { error: upErr } = await rachel.from('media')
+      .insert({ event_id: EV.past, uploader_id: ID.rachel, type: 'photo', url: fileOf(ID.rachel, 'review'), reviewed_at: new Date().toISOString() });
+    const { data: row } = await mei.from('media').select('id, reviewed_at').eq('url', fileOf(ID.rachel, 'review')).single();
+    check("A guest's photo waits for the host's review (guests can't mark it reviewed)", !upErr && row?.reviewed_at === null,
+      errMsg(upErr) || JSON.stringify(row));
+    const { data: feed } = await mei.rpc('get_home_feed', {});
+    const item = feed?.find((f) => f.verb === 'photos' && f.event_id === EV.past);
+    check("The host's Home feed shows it first: \"Rachel added a photo to …\"", item?.actor_id === ID.rachel && item.count === 1
+      && feed[0].verb !== 'photos' ? feed.findIndex((f) => f.verb === 'photos') < feed.findIndex((f) => f.verb !== 'request' && f.verb !== 'photos') : true,
+      JSON.stringify(item));
+    const { data: notes } = await mei.from('notifications').select('type, read').eq('related_event_id', EV.past).eq('type', 'photos_added');
+    check('…and gets a notification record (for push later)', notes?.some((n) => !n.read));
+    const { data: devFeed } = await dev.rpc('get_home_feed', {});
+    check('Guests are not told', !devFeed?.some((f) => f.verb === 'photos'));
+    const { error: guestKeep } = await dev.rpc('keep_event_photos', { p_event: EV.past, p_ids: null });
+    check("Only the host can review", !!guestKeep, errMsg(guestKeep));
+    const { error: keepErr } = await mei.rpc('keep_event_photos', { p_event: EV.past, p_ids: [row.id] });
+    const { data: feed2 } = await mei.rpc('get_home_feed', {});
+    const { data: notes2 } = await mei.from('notifications').select('read').eq('related_event_id', EV.past).eq('type', 'photos_added');
+    check('Keeping it clears the feed item and the notification', !keepErr && !feed2?.some((f) => f.verb === 'photos' && f.event_id === EV.past)
+      && notes2?.every((n) => n.read), errMsg(keepErr));
+    const { error: hostUp } = await mei.from('media').insert({ event_id: EV.past, uploader_id: ID.mei, type: 'photo', url: fileOf(ID.mei, 'own') });
+    const { data: own } = await mei.from('media').select('reviewed_at').eq('url', fileOf(ID.mei, 'own')).single();
+    check("The host's own photos need no review", !hostUp && own?.reviewed_at !== null, errMsg(hostUp));
+    await mei.from('media').delete().in('url', [fileOf(ID.mei, 'own'), fileOf(ID.rachel, 'review')]);
+  }
+
   // ── Archive & photo rules (late: changes RSVPs and archives) ─────────
   section = 'Archive & photo rules';
   {

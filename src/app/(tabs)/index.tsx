@@ -36,7 +36,7 @@ import {
   isUnseen,
   loadFeed,
   loadSeenKeys,
-  verbText,
+  feedVerb,
   type FeedItem,
   type SeenKind,
 } from '@/lib/feed';
@@ -399,7 +399,15 @@ export default function HomeScreen() {
                               : undefined
                         }
                         actions={
-                          item.verb === 'request' && (
+                          item.verb === 'photos' ? (
+                            <Button
+                              label="Review"
+                              size="sm"
+                              onPress={() =>
+                                router.push({ pathname: '/events/[id]', params: { id: item.event_id!, review: '1' } })
+                              }
+                            />
+                          ) : item.verb === 'request' && (
                             <>
                               <Button
                                 label="Accept"
@@ -419,7 +427,7 @@ export default function HomeScreen() {
                         }
                       >
                         <Bold onPress={() => router.push(profileHref(item.actor_id))}>{item.actor_name}</Bold>{' '}
-                        {verbText[item.verb]}
+                        {feedVerb(item)}
                         {!!item.target && (
                           <>
                             {' '}

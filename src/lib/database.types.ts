@@ -333,6 +333,7 @@ export type Database = {
           created_at: string
           event_id: string
           id: string
+          reviewed_at: string | null
           thumbnail_url: string | null
           type: Database["public"]["Enums"]["media_type"]
           uploader_id: string
@@ -343,6 +344,7 @@ export type Database = {
           created_at?: string
           event_id: string
           id?: string
+          reviewed_at?: string | null
           thumbnail_url?: string | null
           type: Database["public"]["Enums"]["media_type"]
           uploader_id: string
@@ -352,6 +354,7 @@ export type Database = {
           created_at?: string
           event_id?: string
           id?: string
+          reviewed_at?: string | null
           thumbnail_url?: string | null
           type?: Database["public"]["Enums"]["media_type"]
           uploader_id?: string
@@ -820,6 +823,10 @@ export type Database = {
       is_blocked_between: { Args: { a: string; b: string }; Returns: boolean }
       is_event_host: { Args: { target_event_id: string }; Returns: boolean }
       join_event_by_code: { Args: { code: string }; Returns: string }
+      keep_event_photos: {
+        Args: { p_event: string; p_ids?: string[] }
+        Returns: undefined
+      }
       my_event_photo_count: { Args: { p_event: string }; Returns: number }
       respond_to_request: {
         Args: { p_accept: boolean; p_requester: string }
