@@ -8,6 +8,7 @@ import {
   AvatarStack,
   Button,
   Card,
+  Chevron,
   CoverGrid,
   CoverImage,
   Dialog,
@@ -141,7 +142,7 @@ export default function EventScreen() {
 
   const backButton = (
     <IconButton
-      icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+      icon={<Chevron direction="left" />}
       onPress={back}
       accessibilityLabel="Back"
       variant="ghost"
@@ -373,7 +374,7 @@ export default function EventScreen() {
               <Text variant="label">{guestSummary}</Text>
               <Text variant="small" tone="subtle">{guestDetail}</Text>
             </View>
-            <Text variant="heading" tone="subtle">›</Text>
+            <Chevron direction="right" tone="subtle" />
           </View>
         </Card>
       )}
@@ -388,7 +389,7 @@ export default function EventScreen() {
             {responses.guests.some((g) => g.flags.length) && (
               <Tag label={`${responses.guests.filter((g) => g.flags.length).length} need attention`} variant="danger" />
             )}
-            <Text variant="heading" tone="subtle">›</Text>
+            <Chevron direction="right" tone="subtle" />
           </View>
         </Card>
       )}

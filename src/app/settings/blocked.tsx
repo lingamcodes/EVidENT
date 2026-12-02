@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Icon, IconButton, PersonListSkeleton, PersonRow, Screen, Text } from '@/components';
+import { Button, Chevron, Icon, IconButton, PersonListSkeleton, PersonRow, Screen, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { loadBlocked, unblockUser, type BlockedPerson } from '@/lib/safety';
 import { spacing } from '@/theme/tokens';
@@ -38,7 +38,7 @@ export default function BlockedScreen() {
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <IconButton
-          icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+          icon={<Chevron direction="left" />}
           onPress={() => router.back()}
           accessibilityLabel="Back"
           variant="ghost"

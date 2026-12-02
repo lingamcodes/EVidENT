@@ -2,7 +2,19 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { AnswerPreview, Button, Card, ChoiceRow, Dialog, FormSkeleton, IconButton, Input, Screen, Text } from '@/components';
+import {
+  AnswerPreview,
+  Button,
+  Card,
+  Chevron,
+  ChoiceRow,
+  Dialog,
+  FormSkeleton,
+  IconButton,
+  Input,
+  Screen,
+  Text,
+} from '@/components';
 import { isAllergyOption } from '@/components/questionnaire/types';
 import { useAuth } from '@/lib/auth';
 import { directionsUrl, loadEventPage, type EventPage } from '@/lib/events';
@@ -114,7 +126,7 @@ export default function RsvpScreen() {
   if (!page || !social) {
     return (
       <Screen>
-        <IconButton icon={<Text variant="heading">‹</Text>} onPress={back} accessibilityLabel="Back" variant="ghost" />
+        <IconButton icon={<Chevron direction="left" />} onPress={back} accessibilityLabel="Back" variant="ghost" />
         {error || loaded ? (
           <Text variant="body" tone={error ? 'danger' : 'muted'}>{error ?? 'This event is not available.'}</Text>
         ) : (
@@ -151,7 +163,7 @@ export default function RsvpScreen() {
         </View>
       }
     >
-      <IconButton icon={<Text variant="heading">‹</Text>} onPress={back} accessibilityLabel="Back" variant="ghost" />
+      <IconButton icon={<Chevron direction="left" />} onPress={back} accessibilityLabel="Back" variant="ghost" />
 
       <View style={{ gap: spacing.xs }}>
         <Text variant="display">{heading}</Text>

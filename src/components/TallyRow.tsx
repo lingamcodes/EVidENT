@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, radii, sizes, spacing } from '@/theme/tokens';
+import { Chevron } from './Chevron';
 import { Text } from './Text';
 
 type Props = {
@@ -34,7 +35,7 @@ export function TallyRow({ label, count, total, onPress, expanded = false, child
             <Text variant="bodyStrong" numberOfLines={2}>{label}</Text>
           </View>
           <Text variant="label" tone={count ? 'default' : 'subtle'}>{count}</Text>
-          {!!onPress && !!count && <Text variant="label" tone="subtle">{expanded ? '⌃' : '⌄'}</Text>}
+          {!!onPress && !!count && <Chevron direction={expanded ? 'up' : 'down'} tone="subtle" size="sm" />}
         </View>
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${Math.round(share * 100)}%` }]} />

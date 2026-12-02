@@ -2,7 +2,17 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, View } from 'react-native';
 
-import { ArchivePost, Divider, EditMemoryDialog, Icon, IconButton, ProfileSkeleton, Screen, Text } from '@/components';
+import {
+  ArchivePost,
+  Chevron,
+  Divider,
+  EditMemoryDialog,
+  Icon,
+  IconButton,
+  ProfileSkeleton,
+  Screen,
+  Text,
+} from '@/components';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { deleteFromArchive } from '@/lib/memories';
@@ -100,7 +110,7 @@ export default function ArchiveScreen() {
     <Screen scroll={false}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <IconButton
-          icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+          icon={<Chevron direction="left" />}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           accessibilityLabel="Back"
           variant="ghost"

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Divider, IconButton, Input, Screen, Text } from '@/components';
+import { Button, Chevron, Divider, IconButton, Input, Screen, Text } from '@/components';
 import { checkAccount, resendConfirmation, signInWithEmail, useGoogleSignIn } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
 
@@ -62,7 +62,7 @@ export default function LogInScreen() {
 
   return (
     <Screen>
-      <IconButton icon={<Text variant="heading">‹</Text>} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
+      <IconButton icon={<Chevron direction="left" />} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
 
       <View style={{ gap: spacing.xs }}>
         <Text variant="title">Welcome back</Text>

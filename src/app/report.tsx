@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ChoiceRow, Icon, IconButton, Input, Screen, Text } from '@/components';
+import { Button, Chevron, ChoiceRow, Icon, IconButton, Input, Screen, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { REPORT_REASONS, sendReport, type ReportReason } from '@/lib/safety';
 import { spacing } from '@/theme/tokens';
@@ -44,7 +44,7 @@ export default function ReportScreen() {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <IconButton
-          icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+          icon={<Chevron direction="left" />}
           onPress={() => router.back()}
           accessibilityLabel="Back"
           variant="ghost"

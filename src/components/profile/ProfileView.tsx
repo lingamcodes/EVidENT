@@ -34,6 +34,7 @@ import { useOnScrollEnd } from '../Screen';
 import { ProfileSkeleton } from '../Skeletons';
 import { StatBlock } from '../StatBlock';
 import { Tabs } from '../Tabs';
+import { Chevron } from '../Chevron';
 import { Text } from '../Text';
 
 type Props = {
@@ -196,7 +197,7 @@ export function ProfileView({
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
       {showBack ? (
         <IconButton
-          icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+          icon={<Chevron direction="left" />}
           onPress={back}
           accessibilityLabel="Back"
           variant="ghost"

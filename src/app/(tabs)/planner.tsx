@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Icon, IconButton, MonthCalendar, PlannerEventRow, Screen, Text } from '@/components';
+import { Button, Card, Chevron, Icon, IconButton, MonthCalendar, PlannerEventRow, Screen, Text } from '@/components';
 import { formatTime } from '@/lib/format';
 import { loadPlannerMonth, onDay, sameDay, type PlannerEvent } from '@/lib/planner';
 import { spacing } from '@/theme/tokens';
@@ -50,7 +50,7 @@ export default function PlannerScreen() {
       <View style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
           <IconButton
-            icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} />}
+            icon={<Chevron direction="left" />}
             onPress={() => changeMonth(-1)}
             accessibilityLabel="Previous month"
             variant="ghost"
@@ -60,7 +60,7 @@ export default function PlannerScreen() {
             <Text variant="heading">{monthLabel}</Text>
           </View>
           <IconButton
-            icon={<Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} />}
+            icon={<Chevron direction="right" />}
             onPress={() => changeMonth(1)}
             accessibilityLabel="Next month"
             variant="ghost"

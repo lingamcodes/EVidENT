@@ -33,6 +33,7 @@ import { OptionCard } from '../OptionCard';
 import { PersonChip } from '../PersonChip';
 import { QuestionnaireSection } from '../questionnaire/QuestionnaireSection';
 import { Screen } from '../Screen';
+import { Chevron } from '../Chevron';
 import { Text } from '../Text';
 import { Toggle } from '../Toggle';
 
@@ -179,7 +180,7 @@ export function EventForm({ initial }: Props) {
     >
       {/* Header */}
       <View style={styles.header}>
-        <IconButton icon={<Text variant="heading">‹</Text>} onPress={close} accessibilityLabel="Back" variant="ghost" />
+        <IconButton icon={<Chevron direction="left" />} onPress={close} accessibilityLabel="Back" variant="ghost" />
         <Text variant="label" tone="muted">{editing ? 'Edit event' : 'New event'}</Text>
         {/* Keeps the title centred now that there's no close button. */}
         <View style={styles.headerSpacer} />

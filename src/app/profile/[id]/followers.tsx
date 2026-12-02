@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
-import { Button, Icon, IconButton, PersonListSkeleton, PersonRow, Screen, Text } from '@/components';
+import { Button, Chevron, Icon, IconButton, PersonListSkeleton, PersonRow, Screen, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
 import {
   follow,
@@ -65,7 +65,7 @@ export default function FollowersScreen() {
     <Screen scroll={false}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <IconButton
-          icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+          icon={<Chevron direction="left" />}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           accessibilityLabel="Back"
           variant="ghost"

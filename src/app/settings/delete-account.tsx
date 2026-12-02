@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Icon, IconButton, Input, Screen, Text } from '@/components';
+import { Button, Card, Chevron, Icon, IconButton, Input, Screen, Text } from '@/components';
 import { deleteMyAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
@@ -33,7 +33,7 @@ export default function DeleteAccountScreen() {
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <IconButton
-          icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+          icon={<Chevron direction="left" />}
           onPress={() => router.back()}
           accessibilityLabel="Back"
           variant="ghost"

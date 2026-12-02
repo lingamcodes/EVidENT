@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { borders, colors, sizes, spacing } from '@/theme/tokens';
+import { Chevron } from './Chevron';
 import { CountBadge } from './CountBadge';
 import { Text } from './Text';
 
@@ -14,7 +15,7 @@ type Props = {
 };
 
 /**
- * Thin full-width bar ("⌃ Your events · 3 upcoming" / "⌄ See Friends · Invites") that jumps
+ * Thin full-width bar (up chevron + "Your events · 3 upcoming" / down chevron + "See Friends · Invites") that jumps
  * between sections. The 'up' one has a hairline under it; the 'down' one has no line.
  */
 export function PeekStrip({ label, onPress, direction = 'up', badge = 0 }: Props) {
@@ -26,7 +27,8 @@ export function PeekStrip({ label, onPress, direction = 'up', badge = 0 }: Props
       style={({ pressed }) => [styles.strip, direction === 'up' && styles.up, pressed && styles.pressed]}
     >
       <View style={styles.row}>
-        <Text variant="label" tone="muted">{`${direction === 'up' ? '⌃' : '⌄'}  ${label}`}</Text>
+        <Chevron direction={direction} tone="muted" size="sm" />
+        <Text variant="label" tone="muted">{label}</Text>
         <CountBadge count={badge} />
       </View>
     </Pressable>

@@ -6,6 +6,7 @@ export { Avatar } from './Avatar';
 export { AvatarStack } from './AvatarStack';
 export { Button } from './Button';
 export { Card } from './Card';
+export { Chevron } from './Chevron';
 export { Chip } from './Chip';
 export { ChoiceMarker } from './ChoiceMarker';
 export { ChoiceRow } from './ChoiceRow';

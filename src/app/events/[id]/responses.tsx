@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import {
   Button,
   Card,
+  Chevron,
   Dialog,
   Divider,
   Icon,
@@ -13,8 +14,8 @@ import {
   ResponsesSkeleton,
   Screen,
   SegmentedControl,
-  TallyRow,
   Tag,
+  TallyRow,
   Text,
 } from '@/components';
 import { useAuth } from '@/lib/auth';
@@ -74,7 +75,7 @@ export default function ResponsesScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const backButton = (
     <IconButton
-      icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+      icon={<Chevron direction="left" />}
       onPress={back}
       accessibilityLabel="Back"
       variant="ghost"
@@ -224,7 +225,7 @@ export default function ResponsesScreen() {
                 name={g.person.name}
                 avatarUrl={g.person.avatar_url}
                 subtitle={g.waitlisted ? 'Waitlist' : g.person.username ? `@${g.person.username}` : undefined}
-                action={g.flags.length ? <Tag label="Needs attention" variant="danger" /> : <Text variant="label" tone="subtle">›</Text>}
+                action={g.flags.length ? <Tag label="Needs attention" variant="danger" /> : <Chevron direction="right" tone="subtle" />}
               />
             </Pressable>
           ))}

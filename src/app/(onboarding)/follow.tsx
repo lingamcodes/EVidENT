@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, IconButton, PersonRow, Screen, StepProgress, Text } from '@/components';
+import { Button, Chevron, IconButton, PersonRow, Screen, StepProgress, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { follow, unfollow } from '@/lib/profiles';
 import { supabase } from '@/lib/supabase';
@@ -75,7 +75,7 @@ export default function FollowStep() {
 
   return (
     <Screen>
-      <IconButton icon={<Text variant="heading">‹</Text>} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
+      <IconButton icon={<Chevron direction="left" />} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
       <StepProgress total={3} current={3} />
       <View style={{ gap: spacing.xs }}>
         <Text variant="eyebrow">Step 3 of 3</Text>

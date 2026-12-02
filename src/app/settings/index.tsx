@@ -4,7 +4,7 @@ import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Icon, IconButton, ListRow, Screen, SectionHeader, Text, Toggle } from '@/components';
+import { Chevron, Icon, IconButton, ListRow, Screen, SectionHeader, Text, Toggle } from '@/components';
 import { signOut, useAuth } from '@/lib/auth';
 import { markDataChanged } from '@/lib/freshness';
 import { emailSupport, siteUrl } from '@/lib/links';
@@ -50,7 +50,7 @@ export default function SettingsScreen() {
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <IconButton
-          icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+          icon={<Chevron direction="left" />}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           accessibilityLabel="Back"
           variant="ghost"

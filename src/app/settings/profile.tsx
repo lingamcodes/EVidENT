@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Avatar, Button, Icon, IconButton, Input, Screen, Text } from '@/components';
+import { Avatar, Button, Chevron, Icon, IconButton, Input, Screen, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { pickAndUploadAvatar } from '@/lib/avatar';
 import { markDataChanged } from '@/lib/freshness';
@@ -93,7 +93,7 @@ export default function EditProfileScreen() {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <IconButton
-          icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+          icon={<Chevron direction="left" />}
           onPress={() => router.back()}
           accessibilityLabel="Back"
           variant="ghost"

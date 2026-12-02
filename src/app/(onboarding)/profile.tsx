@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Avatar, Button, IconButton, Input, Screen, StepProgress, Text } from '@/components';
+import { Avatar, Button, Chevron, IconButton, Input, Screen, StepProgress, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { pickAndUploadAvatar } from '@/lib/avatar';
 import { supabase } from '@/lib/supabase';
@@ -57,7 +57,7 @@ export default function ProfileStep() {
 
   return (
     <Screen>
-      <IconButton icon={<Text variant="heading">‹</Text>} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
+      <IconButton icon={<Chevron direction="left" />} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
       <StepProgress total={3} current={2} />
       <View style={{ gap: spacing.xs }}>
         <Text variant="eyebrow">Step 2 of 3</Text>
