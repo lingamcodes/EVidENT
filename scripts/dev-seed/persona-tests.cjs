@@ -663,6 +663,10 @@ const JPEG = Buffer.from(
     check("A photo must be a file in the uploader's own folder", !!wrongFolder, errMsg(wrongFolder));
     const { error: offsite } = await photo(dev, ID.dev, EV.past, 'https://evil.example/x.jpg');
     check('…not an outside link', !!offsite, errMsg(offsite));
+    const sneaky = `https://evil.example/pixel.gif?x=/storage/v1/object/public/event-media/${ID.dev}/a.jpg`;
+    const { error: sneakyAlbum } = await photo(dev, ID.dev, EV.past, sneaky);
+    const { error: sneakyPost } = await dev.rpc('add_memory_photo', { p_event: EV.past, p_url: sneaky });
+    check("…not an outside link dressed up with a storage path", !!sneakyAlbum && !!sneakyPost, errMsg(sneakyAlbum) + ' / ' + errMsg(sneakyPost));
     const { error: early } = await photo(rachel, ID.rachel, EV.fiveK);
     check('Guests going can add photos before the event too', !early, errMsg(early));
     await rachel.from('media').delete().eq('uploader_id', ID.rachel).eq('url', fileOf(ID.rachel));

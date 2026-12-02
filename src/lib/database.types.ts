@@ -862,6 +862,7 @@ export type Database = {
       }
       is_blocked_between: { Args: { a: string; b: string }; Returns: boolean }
       is_event_host: { Args: { target_event_id: string }; Returns: boolean }
+      is_my_event_media_url: { Args: { p_url: string }; Returns: boolean }
       join_event_by_code: { Args: { code: string }; Returns: string }
       keep_event_photos: {
         Args: { p_event: string; p_ids?: string[] }
