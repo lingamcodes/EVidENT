@@ -159,14 +159,20 @@ media
   --   the host. Shows on attendees' Archive posts by default (memories).
 
 memories                   -- "Edit memory" (··· on your own Archive posts, hosted or went)
-  user_id, event_id, hidden, photos (text[] of chosen URLs in order; null = default),
-  updated_at
+  user_id, event_id, hidden, deleted, photos (text[] of chosen URLs in order;
+  null = default), updated_at
+  -- deleted ("Delete from my archive" / host Delete once started, via
+  --   delete_from_archive): gone from YOUR profile, Archive and counts; the event,
+  --   album and others' memories stay. Events can't be deleted for everyone once started.
+  -- photos per person per event: album + post-only ≤ 50 (my_event_photo_count);
+  --   a post shows ≤ 60. Leaving an event deletes your album photos (trigger).
   -- hidden: others don't see the post or count it; the owner sees it tagged.
   -- writes only via save_memory(event, hidden, photos); popup data via get_memory(event)
   -- choices = cover + your memory_photos + shared album (private.memory_choices)
 
 memory_photos              -- your OWN photos of an event: only on your post, never the
-  id, user_id, event_id, url, created_at   -- shared album. Max 30/event.
+  id, user_id, event_id, url, created_at   -- shared album.
+  -- removed via delete_memory_photo(event, url) (app deletes the file)
   -- added via add_memory_photo(event, url) after uploading to Storage bucket
   --   'event-media' at <user_id>/<event_id>-<ts>-<n>.jpg (1600px JPEG)
 

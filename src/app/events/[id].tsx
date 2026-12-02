@@ -38,7 +38,14 @@ import {
   type Person,
 } from '@/lib/events';
 import { formatEventWhen } from '@/lib/format';
-import { addEventPhotos, deleteEventPhoto, loadEventPhotos, MAX_EVENT_PHOTOS, type EventPhoto } from '@/lib/media';
+import {
+  addEventPhotos,
+  deleteEventPhoto,
+  loadEventPhotos,
+  MAX_EVENT_PHOTOS,
+  removeMyEventPhotoFiles,
+  type EventPhoto,
+} from '@/lib/media';
 import { PREVIEW_COUNT } from '@/lib/lists';
 import { profileHref } from '@/lib/profiles';
 import { reportHref } from '@/lib/safety';
@@ -68,7 +75,8 @@ export default function EventScreen() {
   // Shared album (photos), the open photo in the viewer, and an upload in progress.
   const [photos, setPhotos] = useState<EventPhoto[] | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  const [addingPhotos, setAddingPhotos] = useState(false);
+  // Upload progress ("Adding 2 of 5…"); null when not adding.
+  const [addingPhotos, setAddingPhotos] = useState<{ done: number; total: number } | null>(null);
   // Who you follow (individuals) — they come right after you in the participants row.
   const [friendIds, setFriendIds] = useState<Set<string>>(new Set());
 
@@ -131,8 +139,10 @@ export default function EventScreen() {
   const leave = async () => {
     setConfirmLeave(false);
     setReplying(true);
+    const mine = (photos ?? []).filter((p) => p.uploaderId === userId && !page?.isHost).map((p) => p.url);
     try {
       await setRsvp(id, 'no');
+      removeMyEventPhotoFiles(mine).catch(() => {});
       showNotice(`You left ${page?.title ?? 'the event'}.`);
       back();
     } catch (e) {
@@ -157,17 +167,18 @@ export default function EventScreen() {
   const canAddPhotos = published && wentOrHosting && myPhotoCount < MAX_EVENT_PHOTOS;
   const addPhotos = async () => {
     if (!userId) return;
-    setAddingPhotos(true);
+    setAddingPhotos({ done: 0, total: 0 });
     try {
-      const added = await addEventPhotos(userId, id, MAX_EVENT_PHOTOS - myPhotoCount);
-      if (added) {
-        setPhotos(await loadEventPhotos(id));
-        showNotice(`Added ${added} ${added === 1 ? 'photo' : 'photos'}.`);
-      }
+      const added = await addEventPhotos(userId, id, MAX_EVENT_PHOTOS - myPhotoCount, (done, total) =>
+        setAddingPhotos({ done, total }),
+      );
+      if (added) showNotice(`Added ${added} ${added === 1 ? 'photo' : 'photos'}.`);
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not add those photos.');
     } finally {
-      setAddingPhotos(false);
+      // Show whatever made it up, even if one failed partway.
+      loadEventPhotos(id).then(setPhotos).catch(() => {});
+      setAddingPhotos(null);
     }
   };
   const removePhoto = async (photo: EventPhoto) => {
@@ -398,7 +409,18 @@ export default function EventScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
               <Text variant="eyebrow">{`Photos · ${photos?.length ?? 0}`}</Text>
               {canAddPhotos && (
-                <Button label="Add photos" variant="secondary" size="sm" onPress={addPhotos} loading={addingPhotos} />
+                <Button
+                  label={
+                    addingPhotos?.total
+                      ? `Adding ${Math.min(addingPhotos.done + 1, addingPhotos.total)} of ${addingPhotos.total}…`
+                      : 'Add photos'
+                  }
+                  variant="secondary"
+                  size="sm"
+                  onPress={addPhotos}
+                  loading={!!addingPhotos && !addingPhotos.total}
+                  disabled={!!addingPhotos}
+                />
               )}
             </View>
             {photos?.length ? (
@@ -446,11 +468,16 @@ export default function EventScreen() {
         visible={confirmLeave}
         onClose={() => setConfirmLeave(false)}
         title="Leave this event?"
-        message={
+        message={[
           social?.waitlist_count
             ? 'Your spot goes to the next person on the waitlist.'
-            : "The host will see that you can't make it."
-        }
+            : "The host will see that you can't make it.",
+          myPhotoCount
+            ? `The ${myPhotoCount === 1 ? 'photo' : `${myPhotoCount} photos`} you added to the event will be deleted.`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         actions={
           <>
             <Button label="Stay" variant="secondary" size="sm" onPress={() => setConfirmLeave(false)} />

@@ -37,7 +37,7 @@ export function EventTile({ title, when, where, coverUrl, album, host, going = [
       accessibilityLabel={[title, host && `By ${host.name}`, when, where].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <CoverImage uri={coverUrl ?? null} album={album} rounded={false}>
+      <CoverImage uri={coverUrl ?? null} album={album} rounded={false} title={title}>
         <View style={styles.overlay} pointerEvents="none">
           {host && (
             <View style={styles.hostRow}>
@@ -47,7 +47,8 @@ export function EventTile({ title, when, where, coverUrl, album, host, going = [
               </View>
             </View>
           )}
-          <Text variant="heading" tone="onOverlay" numberOfLines={2}>{title}</Text>
+          {/* With no photo the cover already is the title. */}
+          {!!coverUrl && <Text variant="heading" tone="onOverlay" numberOfLines={2}>{title}</Text>}
           {shown.length > 0 && (
             <AvatarStack people={shown} size="xs" label={more > 0 ? `+${more}` : undefined} tone="onPhoto" />
           )}

@@ -1,5 +1,6 @@
 import { markDataChanged } from './freshness';
 import { pickAndUploadImages } from './images';
+import { storagePath } from './media';
 import { supabase } from './supabase';
 
 /**
@@ -32,20 +33,45 @@ export async function saveMemory(eventId: string, hidden: boolean, photos: strin
   markDataChanged();
 }
 
-/** Pick photos from the phone and add them to your memory. Returns their URLs. */
-export async function addMemoryPhotos(userId: string, eventId: string, max: number): Promise<string[]> {
+/** Pick photos from the phone and add them to your memory, one by one. Returns their URLs. */
+export async function addMemoryPhotos(
+  userId: string,
+  eventId: string,
+  max: number,
+  onProgress?: (done: number, total: number) => void,
+): Promise<string[]> {
   const stamp = Date.now();
-  const urls = await pickAndUploadImages({
+  return pickAndUploadImages({
     bucket: 'event-media',
-    pathFor: (i) => `${userId}/${eventId}-${stamp}-${i}.jpg`,
-    max,
+    pathFor: (i) => `${userId}/${eventId}-m${stamp}-${i}.jpg`,
+    max: Math.min(max, 30),
     width: 1600,
     quality: 0.75,
-  });
-  for (const url of urls) {
-    const { error } = await supabase.rpc('add_memory_photo', { p_event: eventId, p_url: url });
-    if (error) throw error;
-  }
-  if (urls.length) markDataChanged();
-  return urls;
+    onUploaded: async (url) => {
+      const { error } = await supabase.rpc('add_memory_photo', { p_event: eventId, p_url: url });
+      if (error) throw error;
+    },
+    onProgress,
+  }).finally(() => markDataChanged());
+}
+
+/** Remove one of your own (post-only) photos, file included. */
+export async function deleteMemoryPhoto(eventId: string, url: string) {
+  const { error } = await supabase.rpc('delete_memory_photo', { p_event: eventId, p_url: url });
+  if (error) throw error;
+  const path = storagePath(url);
+  if (path) await supabase.storage.from('event-media').remove([path]);
+  markDataChanged();
+}
+
+/**
+ * Delete a past event for yourself: it leaves your profile and Archive (and your
+ * post-only photos go); the event and everyone else's memories stay.
+ */
+export async function deleteFromArchive(eventId: string) {
+  const { data, error } = await supabase.rpc('delete_from_archive', { p_event: eventId });
+  if (error) throw error;
+  const paths = (data ?? []).map(storagePath).filter((p): p is string => !!p);
+  if (paths.length) await supabase.storage.from('event-media').remove(paths);
+  markDataChanged();
 }

@@ -34,6 +34,8 @@ export const REPORT_REASONS = [
   { key: 'spam', label: 'Spam or scam' },
   { key: 'harassment', label: 'Harassment or bullying' },
   { key: 'inappropriate', label: 'Inappropriate content' },
+  // Events only: a photo in the event's album.
+  { key: 'photo', label: 'Inappropriate photo' },
   { key: 'impersonation', label: 'Pretending to be someone else' },
   { key: 'safety', label: 'Safety concern' },
   { key: 'other', label: 'Something else' },

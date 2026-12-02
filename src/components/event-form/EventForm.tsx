@@ -5,6 +5,7 @@ import { Linking, Share, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import {
   deleteEvent,
+  hasStarted,
   googleMapsSearchUrl,
   inviteLink,
   pickAndUploadCover,
@@ -14,6 +15,7 @@ import {
   type EventForm as Form,
   type FormErrors,
 } from '@/lib/events';
+import { deleteFromArchive } from '@/lib/memories';
 import { formatDate } from '@/lib/format';
 import { sizes, spacing } from '@/theme/tokens';
 import { AddTile } from '../AddTile';
@@ -43,6 +45,8 @@ export function EventForm({ initial }: Props) {
   const { session, showNotice } = useAuth();
   const userId = session?.user.id;
   const editing = !!initial.id;
+  // A started event is only deleted for you (it stays for guests); judged on the saved times.
+  const started = editing && hasStarted(initial);
 
   const [form, setForm] = useState<Form>(initial);
   const [attempted, setAttempted] = useState(false);
@@ -107,9 +111,10 @@ export function EventForm({ initial }: Props) {
   const remove = async () => {
     if (!form.id) return;
     try {
-      await deleteEvent(form.id);
+      if (started) await deleteFromArchive(form.id);
+      else await deleteEvent(form.id);
       setConfirmDelete(false);
-      showNotice('Event deleted.');
+      showNotice(started ? 'Deleted from your archive.' : 'Event deleted.');
       // The event page this was opened from no longer exists: go all the way back to the tabs.
       if (router.canDismiss()) router.dismissAll();
       else router.replace('/');
@@ -416,12 +421,16 @@ export function EventForm({ initial }: Props) {
       <Dialog
         visible={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title="Delete this event?"
-        message="Its questionnaire answers and invites go too. This can't be undone."
+        title={started ? 'Delete it for yourself?' : 'Delete this event?'}
+        message={
+          started
+            ? "It's already started, so it stays for your guests, with its photos and their memories. It leaves your profile and archive. This can't be undone."
+            : "Its questionnaire answers and invites go too. This can't be undone."
+        }
         actions={
           <>
             <Button label="Keep it" variant="secondary" size="sm" onPress={() => setConfirmDelete(false)} />
-            <Button label="Delete event" variant="danger" size="sm" onPress={remove} />
+            <Button label={started ? 'Delete for me' : 'Delete event'} variant="danger" size="sm" onPress={remove} />
           </>
         }
       />

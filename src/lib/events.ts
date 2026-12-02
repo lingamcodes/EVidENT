@@ -64,7 +64,7 @@ export const emptyEventForm = (): EventForm => ({
 
 /* ── Form ⇄ database ─────────────────────────────────────────────────── */
 
-function startsAt(form: EventForm) {
+export function startsAt(form: EventForm) {
   return form.startDate && form.startTime ? combineDateAndTime(form.startDate, form.startTime) : form.startDate;
 }
 
@@ -441,6 +441,15 @@ async function syncInvites(eventId: string, invitees: Person[], userId: string) 
       .in('invitee_id', toRemove);
     if (removeError) throw removeError;
   }
+}
+
+/**
+ * Once a published event has started it can't be deleted for everyone: "Delete" then
+ * removes it from your own profile and Archive (delete_from_archive) instead.
+ */
+export function hasStarted(form: EventForm) {
+  const start = startsAt(form);
+  return form.status === 'published' && !!start && start <= new Date();
 }
 
 export async function deleteEvent(id: string) {

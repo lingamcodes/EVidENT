@@ -8,8 +8,8 @@ import { supabase } from './supabase';
  */
 export type EventPhoto = { id: string; url: string; uploaderId: string; createdAt: string };
 
-/** Per person per event (matches the insert policy). */
-export const MAX_EVENT_PHOTOS = 100;
+/** Per person per event, album uploads + post-only photos together (matches the database). */
+export const MAX_EVENT_PHOTOS = 50;
 const BUCKET = 'event-media';
 
 export async function loadEventPhotos(eventId: string): Promise<EventPhoto[]> {
@@ -23,8 +23,13 @@ export async function loadEventPhotos(eventId: string): Promise<EventPhoto[]> {
   return data.map((m) => ({ id: m.id, url: m.url, uploaderId: m.uploader_id, createdAt: m.created_at }));
 }
 
-/** Pick photos from the phone and add them to the album. Returns how many were added. */
-export async function addEventPhotos(userId: string, eventId: string, max: number): Promise<number> {
+/** Pick photos from the phone and add them to the album, one by one. Returns how many were added. */
+export async function addEventPhotos(
+  userId: string,
+  eventId: string,
+  max: number,
+  onProgress?: (done: number, total: number) => void,
+): Promise<number> {
   const stamp = Date.now();
   const urls = await pickAndUploadImages({
     bucket: BUCKET,
@@ -32,17 +37,21 @@ export async function addEventPhotos(userId: string, eventId: string, max: numbe
     max: Math.min(max, 30),
     width: 1600,
     quality: 0.75,
-  });
-  if (!urls.length) return 0;
-  const { error } = await supabase
-    .from('media')
-    .insert(urls.map((url) => ({ event_id: eventId, uploader_id: userId, type: 'photo' as const, url })));
-  if (error) {
-    await supabase.storage.from(BUCKET).remove(urls.map(storagePath).filter((p): p is string => !!p));
-    throw error;
-  }
-  markDataChanged();
+    onUploaded: async (url) => {
+      const { error } = await supabase
+        .from('media')
+        .insert({ event_id: eventId, uploader_id: userId, type: 'photo', url });
+      if (error) throw error;
+    },
+    onProgress,
+  }).finally(() => markDataChanged());
   return urls.length;
+}
+
+/** After leaving an event (the database removes your album photos), delete their files. */
+export async function removeMyEventPhotoFiles(urls: string[]) {
+  const paths = urls.map(storagePath).filter((p): p is string => !!p);
+  if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
 }
 
 /** Remove a photo (yours, or any on your event as host). Your own file is deleted too. */
@@ -55,7 +64,7 @@ export async function deleteEventPhoto(photo: EventPhoto, userId: string) {
 }
 
 /** "…/object/public/event-media/<user>/<file>.jpg?v=1" → "<user>/<file>.jpg". */
-function storagePath(url: string) {
+export function storagePath(url: string) {
   const marker = `/object/public/${BUCKET}/`;
   const i = url.indexOf(marker);
   return i < 0 ? null : url.slice(i + marker.length).split('?')[0];

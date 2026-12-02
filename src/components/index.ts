@@ -25,7 +25,7 @@ export { PhotoViewer } from './PhotoViewer';
 export { PersonChip } from './PersonChip';
 export { PeekStrip } from './PeekStrip';
 export { PersonRow } from './PersonRow';
-export { Screen } from './Screen';
+export { Screen, useOnScrollEnd } from './Screen';
 export { ScrollPanel, usePanelHeight } from './ScrollPanel';
 export { SectionHeader } from './SectionHeader';
 export { SegmentedControl } from './SegmentedControl';

@@ -376,6 +376,7 @@ export type Database = {
       }
       memories: {
         Row: {
+          deleted: boolean
           event_id: string
           hidden: boolean
           photos: string[] | null
@@ -384,6 +385,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          deleted?: boolean
           event_id: string
           hidden?: boolean
           photos?: string[] | null
@@ -391,6 +393,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          deleted?: boolean
           event_id?: string
           hidden?: boolean
           photos?: string[] | null
@@ -752,6 +755,11 @@ export type Database = {
       }
       can_view_event: { Args: { target_event_id: string }; Returns: boolean }
       check_account: { Args: { lookup_email: string }; Returns: Json }
+      delete_from_archive: { Args: { p_event: string }; Returns: string[] }
+      delete_memory_photo: {
+        Args: { p_event: string; p_url: string }
+        Returns: undefined
+      }
       delete_my_account: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -801,7 +809,12 @@ export type Database = {
       }
       get_profile: { Args: { p_user: string }; Returns: Json }
       get_profile_events: {
-        Args: { p_limit?: number; p_user: string; p_when: string }
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_user: string
+          p_when: string
+        }
         Returns: Json
       }
       is_blocked_between: { Args: { a: string; b: string }; Returns: boolean }

@@ -71,7 +71,13 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] **Upgrade prod to Supabase Pro** before real users: free projects pause after ~1 week
       idle and have no restorable backups
 - [ ] Event times: app uses the phone's time zone, web invite page uses Singapore time — pick one rule
-- [ ] Deleted events leave cover photos in storage — add cleanup
+- [ ] **Storage cleanup job** — files left behind with nothing pointing at them: covers of
+      deleted events; event photos a host removed (only the uploader can delete the file);
+      photos of guests who left / were removed; failed uploads. A scheduled job (Edge
+      Function + cron) that deletes `event-media` / `event-covers` files no row refers to
+- [ ] **Photo links are public** — anyone with a photo's URL can open it (album, post-only
+      and private-profile photos). Instagram uses expiring signed links; Supabase can do the
+      same (private buckets + `createSignedUrls`) at some cost in loading/caching
 - [ ] Testing moves off Expo Go to a development build (no more LAN-IP Site URL changes)
 
 ## Device testing

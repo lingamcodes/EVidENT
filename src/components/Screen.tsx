@@ -21,6 +21,21 @@ type Props = {
 const KeyboardRevealContext = createContext<((field: ComponentRef<typeof View>) => void) | null>(null);
 export const useRevealAboveKeyboard = () => useContext(KeyboardRevealContext);
 
+/** Lets content load more when the screen is scrolled near its bottom ("load more as you scroll"). */
+const ScrollEndContext = createContext<((listener: (() => void) | null) => void) | null>(null);
+/** Calls `onEnd` whenever the scrolling screen nears its bottom. */
+export function useOnScrollEnd(onEnd: () => void) {
+  const register = useContext(ScrollEndContext);
+  const latest = useRef(onEnd);
+  latest.current = onEnd;
+  useEffect(() => {
+    register?.(() => latest.current());
+    return () => register?.(null);
+  }, [register]);
+}
+/** How close to the bottom (px) counts as the end. */
+const END_THRESHOLD = 600;
+
 /** Gap kept between a focused field and the top of the keyboard. */
 const KEYBOARD_GAP = spacing.xl;
 
@@ -39,6 +54,10 @@ export function Screen({ children, scroll = true, footer, collapsingHeader }: Pr
   const offsetY = useRef(0);
   const keyboardHeight = useRef(0);
   const pendingField = useRef<ComponentRef<typeof View> | null>(null);
+  const endListener = useRef<(() => void) | null>(null);
+  const registerEnd = useCallback((listener: (() => void) | null) => {
+    endListener.current = listener;
+  }, []);
 
   const reveal = useCallback((field: ComponentRef<typeof View>) => {
     field.measureInWindow((_x, y, _w, height) => {
@@ -78,35 +97,41 @@ export function Screen({ children, scroll = true, footer, collapsingHeader }: Pr
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       {scroll ? (
-        <KeyboardRevealContext.Provider value={requestReveal}>
-          {/* Starts below the status bar and clips the header as it slides up. */}
-          <View style={styles.scrollArea}>
-            <Animated.ScrollView
-              ref={scrollRef}
-              contentContainerStyle={[styles.content, collapsingHeader ? { paddingTop: headerHeight + spacing.lg } : null]}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-              automaticallyAdjustKeyboardInsets
-              onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-                useNativeDriver: true,
-                listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-                  offsetY.current = e.nativeEvent.contentOffset.y;
-                },
-              })}
-              scrollEventThrottle={16}
-            >
-              {children}
-            </Animated.ScrollView>
-            {collapsingHeader && (
-              <Animated.View
-                style={[styles.collapsingHeader, { transform: [{ translateY: headerOffset }] }]}
-                onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+        <ScrollEndContext.Provider value={registerEnd}>
+          <KeyboardRevealContext.Provider value={requestReveal}>
+            {/* Starts below the status bar and clips the header as it slides up. */}
+            <View style={styles.scrollArea}>
+              <Animated.ScrollView
+                ref={scrollRef}
+                contentContainerStyle={[styles.content, collapsingHeader ? { paddingTop: headerHeight + spacing.lg } : null]}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="interactive"
+                automaticallyAdjustKeyboardInsets
+                onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+                  useNativeDriver: true,
+                  listener: (e: {
+                    nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } };
+                  }) => {
+                    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+                    offsetY.current = contentOffset.y;
+                    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - END_THRESHOLD) endListener.current?.();
+                  },
+                })}
+                scrollEventThrottle={16}
               >
-                {collapsingHeader}
-              </Animated.View>
-            )}
-          </View>
-        </KeyboardRevealContext.Provider>
+                {children}
+              </Animated.ScrollView>
+              {collapsingHeader && (
+                <Animated.View
+                  style={[styles.collapsingHeader, { transform: [{ translateY: headerOffset }] }]}
+                  onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+                >
+                  {collapsingHeader}
+                </Animated.View>
+              )}
+            </View>
+          </KeyboardRevealContext.Provider>
+        </ScrollEndContext.Provider>
       ) : (
         <View style={[styles.content, styles.fill]}>{children}</View>
       )}

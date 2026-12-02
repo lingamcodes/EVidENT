@@ -10,6 +10,7 @@ import {
   followersLabel,
   loadProfile,
   loadProfileEvents,
+  PROFILE_EVENTS_PAGE,
   profileHref,
   relationButton,
   respondToRequest,
@@ -29,6 +30,7 @@ import { EventTile } from '../EventTile';
 import { FaceRow } from '../FaceRow';
 import { Icon } from '../Icon';
 import { IconButton } from '../IconButton';
+import { useOnScrollEnd } from '../Screen';
 import { ProfileSkeleton } from '../Skeletons';
 import { StatBlock } from '../StatBlock';
 import { Tabs } from '../Tabs';
@@ -65,6 +67,19 @@ export function ProfileView({
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
   const [upcoming, setUpcoming] = useState<ProfileEvent[] | null>(null);
   const [past, setPast] = useState<ProfileEvent[] | null>(null);
+  // Archive loads a page at a time as you scroll; done = no more pages.
+  const [pastDone, setPastDone] = useState(false);
+  const loadingMore = useRef(false);
+  const loadPast = useCallback(
+    () =>
+      loadProfileEvents(userId, 'past')
+        .then((page) => {
+          setPast(page);
+          setPastDone(page.length < PROFILE_EVENTS_PAGE);
+        })
+        .catch(() => setPast((p) => p ?? [])),
+    [userId],
+  );
   const [tab, setTab] = useState<Tab>('upcoming');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -87,10 +102,25 @@ export function ProfileView({
       loadProfile(userId)
         .then(setProfile)
         .catch((e) => setError(e instanceof Error ? e.message : 'Could not load this profile.'));
-      loadProfileEvents(userId, 'upcoming').then(setUpcoming).catch(() => setUpcoming([]));
-      loadProfileEvents(userId, 'past').then(setPast).catch(() => setPast([]));
-    }, [userId]),
+      loadProfileEvents(userId, 'upcoming', 100).then(setUpcoming).catch(() => setUpcoming([]));
+      loadPast();
+    }, [userId, loadPast]),
   );
+
+  // Scrolled near the bottom of the Archive: fetch the next page.
+  useOnScrollEnd(() => {
+    if (tab !== 'past' || !past || pastDone || loadingMore.current) return;
+    loadingMore.current = true;
+    loadProfileEvents(userId, 'past', PROFILE_EVENTS_PAGE, past.length)
+      .then((page) => {
+        setPast((p) => [...(p ?? []), ...page.filter((e) => !p?.some((x) => x.id === e.id))]);
+        setPastDone(page.length < PROFILE_EVENTS_PAGE);
+      })
+      .catch(() => {})
+      .finally(() => {
+        loadingMore.current = false;
+      });
+  });
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const openEvent = (id: string) => router.push({ pathname: '/events/[id]', params: { id } });
@@ -103,8 +133,8 @@ export function ProfileView({
       await change();
       if (notice) showNotice(notice);
       reload();
-      loadProfileEvents(userId, 'upcoming').then(setUpcoming).catch(() => {});
-      loadProfileEvents(userId, 'past').then(setPast).catch(() => {});
+      loadProfileEvents(userId, 'upcoming', 100).then(setUpcoming).catch(() => {});
+      loadPast();
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not update.');
     } finally {
@@ -151,8 +181,8 @@ export function ProfileView({
       await unblockUser(myId, profile.id);
       showNotice(`Unblocked ${profile.name}.`);
       reload();
-      loadProfileEvents(userId, 'upcoming').then(setUpcoming).catch(() => {});
-      loadProfileEvents(userId, 'past').then(setPast).catch(() => {});
+      loadProfileEvents(userId, 'upcoming', 100).then(setUpcoming).catch(() => {});
+      loadPast();
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not unblock.');
     } finally {
@@ -378,8 +408,8 @@ export function ProfileView({
       <View style={{ marginHorizontal: -layout.screenGutter }}>
         <Tabs
           tabs={[
-            { key: 'upcoming', label: `Upcoming · ${profile.upcoming_count}` },
-            { key: 'past', label: `Archive · ${profile.past_count}` },
+            { key: 'upcoming', label: 'Upcoming' },
+            { key: 'past', label: 'Archive' },
           ]}
           value={tab}
           onChange={setTab}

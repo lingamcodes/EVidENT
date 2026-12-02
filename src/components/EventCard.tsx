@@ -33,7 +33,7 @@ export function EventCard({ title, meta, imageUrl, badge, actionLabel, onAction,
       style={({ pressed }) => [styles.card, width !== undefined && { width }, pressed && styles.pressed]}
     >
       {/* Standard square cover so carousels line up. */}
-      <CoverImage uri={imageUrl ?? null} rounded={false}>
+      <CoverImage uri={imageUrl ?? null} rounded={false} title={title} titleSize="sm">
         {dimmed && <View style={styles.dimPhoto} />}
         {badge && (
           <View style={styles.badge}>

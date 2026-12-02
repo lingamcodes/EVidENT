@@ -59,7 +59,7 @@ export function InviteCard({
   const deadline = rsvpBy ? rsvpDeadline(rsvpBy) : null;
 
   // Everything flush left: inviter (face the size of the text), title, friends' faces.
-  const heading = (onPhoto: boolean) => (
+  const heading = (onPhoto: boolean, showTitle = true) => (
     <View style={styles.heading}>
       <View style={styles.inviterRow}>
         <Avatar name={inviterName} uri={inviterAvatarUrl} size="inline" />
@@ -69,9 +69,11 @@ export function InviteCard({
           </Text>
         </View>
       </View>
-      <Text variant="heading" tone={onPhoto ? 'onOverlay' : 'default'} numberOfLines={2}>
-        {title}
-      </Text>
+      {showTitle && (
+        <Text variant="heading" tone={onPhoto ? 'onOverlay' : 'default'} numberOfLines={2}>
+          {title}
+        </Text>
+      )}
       {friendsGoing.length > 0 && (
         <AvatarStack
           people={friendsGoing}
@@ -93,13 +95,10 @@ export function InviteCard({
         </View>
       )}
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${inviterName} invites you to ${title}`}>
-        {coverUrl ? (
-          <CoverImage uri={coverUrl} rounded={false}>
-            <View style={styles.overlay}>{heading(true)}</View>
-          </CoverImage>
-        ) : (
-          <View style={styles.plainHeading}>{heading(false)}</View>
-        )}
+        {/* No cover photo: the title is the cover, so the band skips it. */}
+        <CoverImage uri={coverUrl ?? null} rounded={false} title={title}>
+          <View style={styles.overlay}>{heading(true, !!coverUrl)}</View>
+        </CoverImage>
         <View style={styles.details}>
           <View style={styles.flex}>
             <Text variant="eyebrow">When</Text>
@@ -169,7 +168,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md + 2,
     backgroundColor: colors.overlay,
   },
-  plainHeading: { paddingTop: spacing.md + 2, paddingHorizontal: spacing.md + 2 },
   heading: { alignItems: 'flex-start', gap: spacing.xs },
   inviterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   shrink: { flexShrink: 1 },

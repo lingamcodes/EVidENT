@@ -85,7 +85,7 @@ export function ArchivePost({ title, date, where, coverUrl, album, went = [], we
         <DropdownMenu visible={menuOpen} onClose={() => setMenuOpen(false)} anchor={anchor} align="right" items={menuItems} />
       )}
       <View style={styles.bleed}>
-        <CoverImage uri={coverUrl ?? null} album={album} rounded={false} dots accessibilityLabel={title} />
+        <CoverImage uri={coverUrl ?? null} album={album} rounded={false} dots title={title} accessibilityLabel={title} />
       </View>
       {wentCount > 0 && (
         <Pressable

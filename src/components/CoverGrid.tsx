@@ -9,7 +9,7 @@ type Item = { id: string; title: string; coverUrl?: string | null };
 
 const COLUMNS = 3;
 
-/** 3-across square covers touching each other, Instagram-style (profile Archive). Events without a cover show their title. */
+/** 3-across square covers touching each other, Instagram-style (profile Archive). Events without a cover show a title cover. */
 export function CoverGrid({ items, onPress }: { items: Item[]; onPress: (id: string) => void }) {
   const [width, setWidth] = useState(0);
   // Exact cell size from the measured width, so it's always three per row.
@@ -30,7 +30,7 @@ export function CoverGrid({ items, onPress }: { items: Item[]; onPress: (id: str
               <Image source={{ uri: item.coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
             ) : (
               <View style={styles.placeholder}>
-                <Text variant="small" tone="muted" align="center" numberOfLines={3}>{item.title}</Text>
+                <Text variant="cardTitle" tone="onAccent" align="center" numberOfLines={4}>{item.title}</Text>
               </View>
             )}
           </Pressable>
@@ -43,5 +43,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { overflow: 'hidden', backgroundColor: colors.surfaceSunken },
   pressed: { opacity: opacity.pressed },
-  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
+  // No cover: the title is the cover (as on event cards).
+  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.sm, backgroundColor: colors.accent },
 });

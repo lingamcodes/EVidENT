@@ -60,7 +60,7 @@ export default function ReportScreen() {
       </View>
 
       <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
-        {REPORT_REASONS.map((r) => (
+        {REPORT_REASONS.filter((r) => r.key !== 'photo' || what === 'event').map((r) => (
           <ChoiceRow key={r.key} selected={reason === r.key} onPress={() => setReason(r.key)} accessibilityLabel={r.label}>
             <Text variant="bodyStrong">{r.label}</Text>
           </ChoiceRow>

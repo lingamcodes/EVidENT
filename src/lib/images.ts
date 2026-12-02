@@ -54,8 +54,10 @@ export async function pickAndUploadImage({ bucket, path, aspect, width, quality 
 
 /**
  * Lets the user pick up to `max` photos at once, shrinks each to at most `width` px
- * wide (any shape, no cropping) as JPEG, uploads them to `pathFor(i)` and returns
- * their public URLs in the order picked. Empty if the user cancels.
+ * wide (any shape, no cropping: square spots crop when shown, the full photo opens
+ * full screen) as JPEG, and uploads them one by one to `pathFor(i)`. After each upload
+ * `onUploaded(url)` saves it (so a dropped connection keeps what's done) and
+ * `onProgress(done, total)` reports. Returns the saved URLs; empty if cancelled.
  */
 export async function pickAndUploadImages({
   bucket,
@@ -63,7 +65,14 @@ export async function pickAndUploadImages({
   max,
   width,
   quality,
-}: Omit<Options, 'path' | 'aspect'> & { pathFor: (i: number) => string; max: number }): Promise<string[]> {
+  onUploaded,
+  onProgress,
+}: Omit<Options, 'path' | 'aspect'> & {
+  pathFor: (i: number) => string;
+  max: number;
+  onUploaded: (url: string) => Promise<void>;
+  onProgress?: (done: number, total: number) => void;
+}): Promise<string[]> {
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: 'images',
     allowsMultipleSelection: true,
@@ -74,7 +83,9 @@ export async function pickAndUploadImages({
   if (picked.canceled) return [];
 
   const urls: string[] = [];
-  for (const [i, asset] of picked.assets.slice(0, max).entries()) {
+  const assets = picked.assets.slice(0, max);
+  onProgress?.(0, assets.length);
+  for (const [i, asset] of assets.entries()) {
     const rendered = await ImageManipulator.manipulate(asset.uri)
       .resize(asset.width > width ? { width } : { width: asset.width })
       .renderAsync();
@@ -83,7 +94,15 @@ export async function pickAndUploadImages({
     const path = pathFor(i);
     const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg' });
     if (error) throw error;
-    urls.push(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl);
+    const url = supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    try {
+      await onUploaded(url);
+    } catch (e) {
+      await supabase.storage.from(bucket).remove([path]);
+      throw e;
+    }
+    urls.push(url);
+    onProgress?.(i + 1, assets.length);
   }
   return urls;
 }

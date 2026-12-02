@@ -98,8 +98,21 @@ export type ProfileEvent = {
  * Events someone hosts or goes to: upcoming soonest first, past newest first.
  * Public profiles show what you can see; private ones only events you share.
  */
-export async function loadProfileEvents(userId: string, when: 'upcoming' | 'past', limit = 60): Promise<ProfileEvent[]> {
-  const { data, error } = await supabase.rpc('get_profile_events', { p_user: userId, p_when: when, p_limit: limit });
+/** Archive / Upcoming pages: newest past first, soonest upcoming first. */
+export const PROFILE_EVENTS_PAGE = 30;
+
+export async function loadProfileEvents(
+  userId: string,
+  when: 'upcoming' | 'past',
+  limit = PROFILE_EVENTS_PAGE,
+  offset = 0,
+): Promise<ProfileEvent[]> {
+  const { data, error } = await supabase.rpc('get_profile_events', {
+    p_user: userId,
+    p_when: when,
+    p_limit: limit,
+    p_offset: offset,
+  });
   if (error) throw error;
   return (data as unknown as ProfileEvent[]) ?? [];
 }

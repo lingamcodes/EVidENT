@@ -1,12 +1,15 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { addMemoryPhotos, loadMemory, saveMemory, type Memory } from '@/lib/memories';
+import { MAX_EVENT_PHOTOS } from '@/lib/media';
+import { addMemoryPhotos, deleteMemoryPhoto, loadMemory, saveMemory, type Memory } from '@/lib/memories';
 import { colors, opacity, radii, sizes, spacing } from '@/theme/tokens';
 import { AddTile } from './AddTile';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
+import { Icon } from './Icon';
+import { IconButton } from './IconButton';
 import { Bone, Skeleton } from './Skeleton';
 import { Tag } from './Tag';
 import { Text } from './Text';
@@ -22,20 +25,21 @@ type Props = {
 };
 
 const COLUMNS = 3;
-/** Your own photos per memory (matches add_memory_photo). */
-const MAX_OWN = 30;
+/** Photos one post can show (matches save_memory). */
+const MAX_SHOWN = 60;
 
 /**
  * "Edit memory" on your own Archive post: hide it from your profile, add your own
- * photos (only on your post, not the event's shared album), and tap photos to choose
- * which show and in what order.
+ * photos (only on your post, not the event's shared album) or remove them, and tap
+ * photos to choose which show and in what order.
  */
 export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged }: Props) {
   const [memory, setMemory] = useState<Memory | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [hidden, setHidden] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
-  const [adding, setAdding] = useState(false);
+  // Upload progress while adding ("Adding 2 of 5…"); null when not adding.
+  const [adding, setAdding] = useState<{ done: number; total: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -62,27 +66,58 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged 
     if (memory) setHidden(memory.hidden);
   }, [memory?.hidden]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggle = (url: string) =>
-    setPicked(picked.includes(url) ? picked.filter((u) => u !== url) : [...picked, url]);
+  const toggle = (url: string) => {
+    if (picked.includes(url)) return setPicked(picked.filter((u) => u !== url));
+    if (picked.length >= MAX_SHOWN) return setError(`A post can show up to ${MAX_SHOWN} photos.`);
+    setError(undefined);
+    setPicked([...picked, url]);
+  };
 
   const ownCount = memory?.choices.filter((c) => c.mine).length ?? 0;
 
   const addPhotos = async () => {
-    if (!userId || !eventId) return;
-    setAdding(true);
+    if (!userId || !eventId || !memory) return;
+    const before = new Set(memory.choices.map((c) => c.url));
+    setAdding({ done: 0, total: 0 });
     setError(undefined);
     try {
-      const urls = await addMemoryPhotos(userId, eventId, MAX_OWN - ownCount);
-      if (urls.length) {
-        await load([...picked, ...urls]);
-        onChanged();
-      }
+      await addMemoryPhotos(userId, eventId, MAX_EVENT_PHOTOS - ownCount, (done, total) => setAdding({ done, total }));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not add those photos.');
     } finally {
-      setAdding(false);
+      // Keep whatever made it up (even if one failed), chosen after the current picks.
+      const m = await loadMemory(eventId).catch(() => null);
+      if (m) {
+        const added = m.choices.filter((c) => c.mine && !before.has(c.url)).map((c) => c.url);
+        if (added.length) {
+          setMemory(m);
+          setPicked([...picked, ...added].slice(0, MAX_SHOWN));
+          onChanged();
+        }
+      }
+      setAdding(null);
     }
   };
+
+  /** Remove one of your own photos (asks first; a second popup can't open over this one on iOS). */
+  const removeOwn = (url: string) =>
+    Alert.alert('Remove this photo?', 'It comes off your post and is deleted.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          if (!eventId) return;
+          try {
+            await deleteMemoryPhoto(eventId, url);
+            await load(picked.filter((u) => u !== url));
+            onChanged();
+          } catch (e) {
+            setError(e instanceof Error ? e.message : 'Could not remove the photo.');
+          }
+        },
+      },
+    ]);
 
   const save = async () => {
     if (!eventId || !memory) return;
@@ -117,7 +152,7 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged 
             size="sm"
             onPress={save}
             loading={saving}
-            disabled={!memory || adding || (memory.choices.length > 0 && picked.length === 0)}
+            disabled={!memory || !!adding || (memory.choices.length > 0 && picked.length === 0)}
           />
         </>
       }
@@ -167,14 +202,25 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged 
                         <Tag label="Yours" variant="overlay" />
                       </View>
                     )}
+                    {mine && (
+                      <View style={styles.remove}>
+                        <IconButton
+                          icon={<Icon name={{ ios: 'xmark', android: 'close' }} size="sm" tone="onAccent" />}
+                          onPress={() => removeOwn(url)}
+                          accessibilityLabel="Remove this photo"
+                          variant="overlay"
+                          size="xs"
+                        />
+                      </View>
+                    )}
                   </Pressable>
                 );
               })
           )}
         </View>
-        {memory !== null && ownCount < MAX_OWN && (
+        {memory !== null && ownCount < MAX_EVENT_PHOTOS && (
           <AddTile
-            title={adding ? 'Adding…' : '+ Add photos'}
+            title={adding ? (adding.total ? `Adding ${Math.min(adding.done + 1, adding.total)} of ${adding.total}…` : 'Adding…') : '+ Add photos'}
             subtitle="Only on your post"
             onPress={adding ? () => {} : addPhotos}
           />
@@ -204,4 +250,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   mine: { position: 'absolute', left: spacing.xs, bottom: spacing.xs },
+  remove: { position: 'absolute', left: spacing.xs, top: spacing.xs },
 });

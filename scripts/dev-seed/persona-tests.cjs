@@ -660,10 +660,11 @@ const JPEG = Buffer.from(
     await rachel.from('media').delete().eq('uploader_id', ID.rachel).eq('url', fileOf(ID.rachel));
 
     // Blocking hides each other's photos; the host can remove any photo.
-    await mei.from('blocks').insert({ blocker_id: ID.mei, blocked_id: ID.dev });
-    const { data: meiSees } = await mei.from('media').select('id').eq('event_id', EV.past).eq('uploader_id', ID.dev);
-    await mei.from('blocks').delete().eq('blocker_id', ID.mei).eq('blocked_id', ID.dev);
-    check("A blocked person's photos are hidden from you", !meiSees?.length, JSON.stringify(meiSees));
+    // (A guest blocks, not the host: a host blocking someone also removes them from the event.)
+    await rachel.from('blocks').insert({ blocker_id: ID.rachel, blocked_id: ID.dev });
+    const { data: rachelSees } = await rachel.from('media').select('id').eq('event_id', EV.past).eq('uploader_id', ID.dev);
+    await rachel.from('blocks').delete().eq('blocker_id', ID.rachel).eq('blocked_id', ID.dev);
+    check("A blocked person's photos are hidden from you", !rachelSees?.length, JSON.stringify(rachelSees));
     const { data: rachelDel } = await rachel.from('media').delete().eq('event_id', EV.past).eq('uploader_id', ID.dev).eq('url', fileOf(ID.dev)).select('id');
     check("Guests can't remove other guests' photos", !rachelDel?.length);
     const { data: hostDel } = await mei.from('media').delete().eq('event_id', EV.past).eq('uploader_id', ID.dev).eq('url', fileOf(ID.dev)).select('id');
@@ -796,6 +797,68 @@ const JPEG = Buffer.from(
     check("…and he can't sign in any more", !!relogin, errMsg(relogin));
     const { data: rachelStill } = await rachel.rpc('get_profile', { p_user: ID.rachel });
     check('Nobody else is affected', rachelStill?.is_me === true);
+  }
+
+  // ── Archive & photo rules (late: changes RSVPs and archives) ─────────
+  section = 'Archive & photo rules';
+  {
+    const pastIds = async (who, owner) =>
+      ((await who.rpc('get_profile_events', { p_user: owner, p_when: 'past', p_limit: 100 })).data ?? []).map((e) => e.id);
+    const fileOf = (uploader, name) => `${URL}/storage/v1/object/public/event-media/${uploader}/${name}.jpg`;
+
+    // Paging.
+    const all = await pastIds(rachel, ID.rachel);
+    const { data: p1 } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past', p_limit: 1, p_offset: 0 });
+    const { data: p2 } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past', p_limit: 100, p_offset: 1 });
+    check('Archive pages join up into the whole list', JSON.stringify([...(p1 ?? []), ...(p2 ?? [])].map((e) => e.id)) === JSON.stringify(all),
+      JSON.stringify({ all: all.length, p1: p1?.length, p2: p2?.length }));
+
+    // Combined limit: album uploads + post-only photos ≤ 50 per person per event.
+    const { data: startCount } = await dev.rpc('my_event_photo_count', { p_event: EV.past });
+    let added = 0;
+    for (let i = 0; i < 52; i++) {
+      const { error } = await dev.rpc('add_memory_photo', { p_event: EV.past, p_url: fileOf(ID.dev, `lim-${i}`) });
+      if (error) break;
+      added++;
+    }
+    const { error: overAlbum } = await dev.from('media').insert({ event_id: EV.past, uploader_id: ID.dev, type: 'photo', url: fileOf(ID.dev, 'over') });
+    check('At most 50 photos per person per event, post-only and album together', added + startCount === 50 && !!overAlbum,
+      `${startCount} + ${added} ${errMsg(overAlbum)}`);
+
+    // Remove one of your post-only photos.
+    const { error: notMine } = await rachel.rpc('delete_memory_photo', { p_event: EV.past, p_url: fileOf(ID.dev, 'lim-0') });
+    check("Can't remove someone else's post-only photo", !!notMine, errMsg(notMine));
+    const { error: rmErr } = await dev.rpc('delete_memory_photo', { p_event: EV.past, p_url: fileOf(ID.dev, 'lim-0') });
+    const { data: devMem } = await dev.rpc('get_memory', { p_event: EV.past });
+    check('You can remove your own post-only photo', !rmErr && !devMem?.choices?.some((c) => c.url === fileOf(ID.dev, 'lim-0')), errMsg(rmErr));
+
+    // Delete for yourself.
+    const { data: hostDel } = await mei.from('events').delete().eq('id', EV.past).select('id');
+    check("A host can't delete an event for everyone once it has started", !hostDel?.length);
+    const { error: early } = await rachel.rpc('delete_from_archive', { p_event: EV.fiveK });
+    check("…and \"delete for me\" waits until it has started", !!early, errMsg(early));
+    const { data: before } = await rachel.rpc('get_profile', { p_user: ID.rachel });
+    const { error: delErr } = await rachel.rpc('delete_from_archive', { p_event: EV.past });
+    const { data: after } = await rachel.rpc('get_profile', { p_user: ID.rachel });
+    check('Deleting from your archive removes it for you (and from your counts)', !delErr
+      && !(await pastIds(rachel, ID.rachel)).includes(EV.past) && !(await pastIds(hall, ID.rachel)).includes(EV.past)
+      && after?.attended_count === before?.attended_count - 1, errMsg(delErr));
+    const { data: stillThere } = await dev.from('events').select('id').eq('id', EV.past);
+    check('…but the event stays for everyone else', stillThere?.length === 1 && (await pastIds(dev, ID.dev)).includes(EV.past)
+      && (await pastIds(mei, ID.mei)).includes(EV.past));
+
+    // Leaving (here: the host removes the guest) removes their album photos.
+    const { error: addErr } = await dev.from('media').delete().eq('uploader_id', ID.dev).eq('event_id', EV.past);
+    await dev.rpc('delete_memory_photo', { p_event: EV.past, p_url: fileOf(ID.dev, 'lim-1') });
+    const { error: upErr } = await dev.from('media').insert({ event_id: EV.past, uploader_id: ID.dev, type: 'photo', url: fileOf(ID.dev, 'leave') });
+    const { error: kickErr } = await mei.from('rsvps').delete().eq('event_id', EV.past).eq('user_id', ID.dev);
+    const { data: left } = await mei.from('media').select('id').eq('event_id', EV.past).eq('uploader_id', ID.dev);
+    check('When a guest stops going, the photos they added to the event go too', !addErr && !upErr && !kickErr && !left?.length,
+      errMsg(upErr) || errMsg(kickErr) || JSON.stringify(left));
+
+    // Reports: inappropriate photo (events).
+    const { error: photoReport } = await hall.from('reports').insert({ reporter_id: ID.hall, target_event_id: EV.past, reason: 'photo' });
+    check('Events can be reported for an inappropriate photo', !photoReport, errMsg(photoReport));
   }
 
   // ── Report ───────────────────────────────────────────────────────────
