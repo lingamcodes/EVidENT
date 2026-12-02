@@ -129,6 +129,9 @@ export const layout = {
 
 /* ── Radii ── */
 export const radii = {
+  /** Planner calendar chips / day cells. */
+  chip: 5,
+  cell: 10,
   sm: 8,
   thumb: 14,
   md: 16,
@@ -157,6 +160,10 @@ export const sizes = {
   coverRatio: [1, 1] as [number, number],
   /** Edit memory popup: the photo grid scrolls past this height. */
   memoryGridHeight: 320,
+  /** Planner: smallest height of a day in the month grid, and the colour bar on list rows. */
+  calendarCell: 52,
+  calendarChipPadding: 2,
+  statusBar: 4,
   /** Photo carousel page dots (Archive posts). */
   carouselDot: 6,
   dialogListMax: 238,
@@ -259,6 +266,12 @@ export const typography = {
   tabLarge: { fontFamily: fonts.bodyBold, fontSize: 16 },
   badgeCount: { fontFamily: fonts.bodyBold, fontSize: 11 },
   label: { fontFamily: fonts.bodyBold, fontSize: 14 },
+  /** Planner: list row titles, calendar day numbers (today in bold) and the chips under them. */
+  listTitle: { fontFamily: fonts.heading, fontSize: 17, lineHeight: 18 },
+  calendarDay: { fontFamily: fonts.body, fontSize: 11 },
+  calendarToday: { fontFamily: fonts.bodyBold, fontSize: 11 },
+  calendarChip: { fontFamily: fonts.bodyBold, fontSize: 8.5 },
+  statusTag: { fontFamily: fonts.bodyBold, fontSize: 8.5, letterSpacing: 0.7, textTransform: 'uppercase' },
   small: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
   caption: { fontFamily: fonts.body, fontSize: 11, lineHeight: 15 },
   meta: { fontFamily: fonts.body, fontSize: 10.5, lineHeight: 14 },

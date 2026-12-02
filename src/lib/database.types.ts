@@ -810,6 +810,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_planner: { Args: { p_from: string; p_to: string }; Returns: Json }
       get_profile: { Args: { p_user: string }; Returns: Json }
       get_profile_events: {
         Args: {

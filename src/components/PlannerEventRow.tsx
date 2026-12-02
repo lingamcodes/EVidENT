@@ -1,0 +1,60 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { isFirm, plannerStatusLabel, type PlannerStatus } from '@/lib/planner';
+import { borders, colors, opacity, radii, sizes, spacing } from '@/theme/tokens';
+import { Text } from './Text';
+
+type Props = {
+  title: string;
+  /** "Sat 22 Nov · 7pm · Bishan Stadium" */
+  meta: string;
+  status: PlannerStatus;
+  onPress: () => void;
+};
+
+/**
+ * One event in the Planner's day list (design 7a): a colour bar, the title and
+ * when / where, and a status tag. Undecided / waitlisted rows are faded and dashed.
+ */
+export function PlannerEventRow({ title, meta, status, onPress }: Props) {
+  const firm = isFirm(status);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${meta}. ${plannerStatusLabel[status]}`}
+      style={({ pressed }) => [styles.row, firm ? styles.firm : styles.maybe, pressed && styles.pressed]}
+    >
+      <View style={[styles.bar, firm ? styles.barFirm : styles.barMaybe]} />
+      <View style={styles.text}>
+        <Text variant="listTitle" numberOfLines={1}>{title}</Text>
+        <Text variant="small" tone="muted" numberOfLines={1}>{meta}</Text>
+      </View>
+      <View style={[styles.tag, firm ? styles.tagFirm : styles.tagMaybe]}>
+        <Text variant="statusTag" tone={firm ? 'success' : 'muted'}>{plannerStatusLabel[status]}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: borders.hairline,
+  },
+  firm: { backgroundColor: colors.background, borderColor: colors.border },
+  maybe: { borderColor: colors.neutralMuted, opacity: opacity.dimmed },
+  pressed: { backgroundColor: colors.surfaceSunken },
+  bar: { width: sizes.statusBar, alignSelf: 'stretch', borderRadius: radii.pill },
+  barFirm: { backgroundColor: colors.accent },
+  barMaybe: { backgroundColor: colors.markerBorder },
+  text: { flex: 1, minWidth: 0, gap: spacing.xs },
+  tag: { paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, borderRadius: radii.pill, borderWidth: borders.hairline },
+  tagFirm: { backgroundColor: colors.secondarySoft, borderColor: colors.secondaryMuted },
+  tagMaybe: { borderColor: colors.markerBorder, borderStyle: 'dashed' },
+});

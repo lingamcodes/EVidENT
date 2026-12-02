@@ -804,6 +804,26 @@ const JPEG = Buffer.from(
     check('Nobody else is affected', rachelStill?.is_me === true);
   }
 
+  // ── Planner ──────────────────────────────────────────────────────────
+  section = 'Planner';
+  {
+    const range = { p_from: new Date(Date.now() - 60 * 86400e3).toISOString(), p_to: new Date(Date.now() + 60 * 86400e3).toISOString() };
+    const plan = async (who) => ((await who.rpc('get_planner', range)).data ?? []);
+    const statusOf = (list, id) => list.find((e) => e.id === id)?.status;
+    const rachelPlan = await plan(rachel);
+    const meiPlan = await plan(mei);
+    check("Your planner has events you're going to (past and upcoming)",
+      statusOf(rachelPlan, EV.past) === 'going' && statusOf(rachelPlan, EV.fiveK) === 'going', JSON.stringify(rachelPlan.map((e) => [e.title, e.status])));
+    check('…and the ones you host', statusOf(meiPlan, EV.past) === 'hosting');
+    const { data: hallInvites } = await hall.from('event_invites').select('event_id').eq('invitee_id', ID.hall);
+    const hallPlan = await plan(hall);
+    const { data: hallRsvps } = await hall.from('rsvps').select('event_id, status').eq('user_id', ID.hall);
+    const mineIds = new Set([...(hallInvites ?? []).map((i) => i.event_id), ...(hallRsvps ?? []).map((r) => r.event_id)]);
+    check("Nobody else's events show up in your planner", hallPlan.every((e) => mineIds.has(e.id) || e.status === 'hosting'),
+      JSON.stringify(hallPlan.map((e) => e.title)));
+    check('Declined events are left out', hallPlan.every((e) => !(hallRsvps ?? []).some((r) => r.event_id === e.id && r.status === 'no')));
+  }
+
   // ── Photo review (host is told about guests' photos) ─────────────────
   section = 'Photo review';
   {
