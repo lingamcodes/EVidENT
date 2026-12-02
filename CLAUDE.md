@@ -45,7 +45,10 @@ copy or onboarding with it.
 - Web app (mobile only)
 - Analytics dashboard for organisers
 - AI-generated event suggestions or photo curation
-- Third-party calendar sync
+- Third-party calendar sync. (Brought in on 2026-12-02: "Add to calendar" — the phone's
+  own add-event sheet, a one-off copy — and an on-device clash warning before "I'm
+  going"; src/lib/calendar.ts, nothing uploaded. Planned for v2: friends see when you're
+  free — opt-in, busy blocks only, no titles — and live calendar feeds.)
 
 ## Stack
 

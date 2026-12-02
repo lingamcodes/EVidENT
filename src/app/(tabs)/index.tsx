@@ -40,6 +40,7 @@ import {
   type FeedItem,
   type SeenKind,
 } from '@/lib/feed';
+import { confirmNoClash } from '@/lib/calendar';
 import { formatLongDate, formatWhen, relativeUntil, timeAgo } from '@/lib/format';
 import { loadMyGoing, loadMyInvites, rsvpHref, setRsvp, type FriendGoing, type GoingEvent, type MyInvite, type RsvpStatus } from '@/lib/rsvp';
 import { sizes, spacing } from '@/theme/tokens';
@@ -195,6 +196,11 @@ export default function HomeScreen() {
   const openEvent = (id: string) => router.push({ pathname: '/events/[id]', params: { id } });
 
   const reply = async (invite: MyInvite, status: RsvpStatus | null) => {
+    // Something else in the phone's calendar then? Ask before accepting.
+    if (status === 'yes' && invite.date_time) {
+      const ok = await confirmNoClash({ title: invite.title, start: new Date(invite.date_time) });
+      if (!ok) return;
+    }
     // With a questionnaire, Accept only opens the questions: you're going once you submit them.
     if (status === 'yes' && invite.has_questions) {
       router.push(rsvpHref(invite.event_id));

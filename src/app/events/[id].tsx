@@ -37,6 +37,7 @@ import {
   type EventPage,
   type Person,
 } from '@/lib/events';
+import { addToCalendar, confirmNoClash } from '@/lib/calendar';
 import { formatEventWhen } from '@/lib/format';
 import {
   addEventPhotos,
@@ -111,6 +112,15 @@ export default function EventScreen() {
   /** Guest RSVP. "I'm going" on an event with questions opens the questionnaire instead. */
   const respond = async (status: RsvpStatus | null) => {
     const wasGoing = social?.my_status === 'yes';
+    // Something else in the phone's calendar then? Ask before saying yes.
+    if (status === 'yes' && !wasGoing && page?.dateTime) {
+      const ok = await confirmNoClash({
+        title: page.title,
+        start: new Date(page.dateTime),
+        end: page.endsAt ? new Date(page.endsAt) : null,
+      });
+      if (!ok) return;
+    }
     // With a questionnaire you're only going once the answers are submitted.
     if (status === 'yes' && !wasGoing && social?.has_questions) {
       openAnswers();
@@ -324,6 +334,23 @@ export default function EventScreen() {
         <Text variant="eyebrow">When</Text>
         <Text variant="heading">{when.date}</Text>
         {!!when.time && <Text variant="body" tone="muted">{when.time}</Text>}
+        {published && !!page.dateTime && (
+          <View style={{ alignItems: 'flex-start', marginTop: spacing.sm }}>
+            <Button
+              label="Add to calendar"
+              variant="secondary"
+              size="sm"
+              onPress={() =>
+                addToCalendar({
+                  title: page.title,
+                  start: new Date(page.dateTime!),
+                  end: page.endsAt ? new Date(page.endsAt) : null,
+                  location: page.location,
+                }).catch(() => showNotice('Could not open your calendar.'))
+              }
+            />
+          </View>
+        )}
       </View>
 
       <Divider fullBleed />
