@@ -185,13 +185,8 @@ export function PlannerMap({ events, onOpenEvent }: Props) {
                   variant="table"
                   number={numbered ? i + 1 : undefined}
                   title={e.title}
-                  meta={[
-                    formatTime(new Date(e.date_time)),
-                    e.location,
-                    e.lat === null ? 'not on the map' : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  meta={[formatTime(new Date(e.date_time)), e.location || 'No location set'].join(' · ')}
+                  note={e.lat === null ? 'Not on map' : undefined}
                   status={e.status}
                   onPress={() => showOnMap(e)}
                   onOpen={() => onOpenEvent(e.id)}

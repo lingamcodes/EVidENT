@@ -4,6 +4,7 @@ import { isFirm, plannerStatusLabel, type PlannerStatus } from '@/lib/planner';
 import { borders, colors, opacity, radii, sizes, spacing } from '@/theme/tokens';
 import { Chevron } from './Chevron';
 import { IconButton } from './IconButton';
+import { Tag } from './Tag';
 import { Text } from './Text';
 
 type Props = {
@@ -20,13 +21,15 @@ type Props = {
   onOpen?: () => void;
   /** The Going / Undecided tag; off where a legend explains the colours instead. */
   showStatus?: boolean;
+  /** A small neutral note tag, e.g. "Not on map". */
+  note?: string;
 };
 
 /**
  * One event in the Planner's day list (design 7a): a colour bar, the title and
  * when / where, and a status tag. As cards, undecided / waitlisted rows are faded and dashed.
  */
-export function PlannerEventRow({ title, meta, status, onPress, variant = 'card', number, onOpen, showStatus = true }: Props) {
+export function PlannerEventRow({ title, meta, status, onPress, variant = 'card', number, onOpen, showStatus = true, note }: Props) {
   const firm = isFirm(status);
   return (
     <Pressable
@@ -50,6 +53,7 @@ export function PlannerEventRow({ title, meta, status, onPress, variant = 'card'
         <Text variant="listTitle" numberOfLines={1}>{title}</Text>
         <Text variant="small" tone="muted" numberOfLines={1}>{meta}</Text>
       </View>
+      {!!note && <Tag label={note} />}
       {showStatus && (
         <View style={[styles.tag, firm ? styles.tagFirm : styles.tagMaybe]}>
           <Text variant="statusTag" tone={firm ? 'success' : 'muted'}>{plannerStatusLabel[status]}</Text>
