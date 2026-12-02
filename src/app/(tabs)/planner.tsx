@@ -57,9 +57,9 @@ export default function PlannerScreen() {
   const count = events?.length ?? 0;
   const openEvent = (id: string) => router.push({ pathname: '/events/[id]', params: { id } });
 
+  // The Calendar / Map switch leads the screen (no page title).
   const header = (
     <>
-      <Text variant="title">Planner</Text>
       <SegmentedControl
         options={[
           { key: 'calendar', label: 'Calendar' },

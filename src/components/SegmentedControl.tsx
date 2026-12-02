@@ -10,7 +10,7 @@ type Props<K extends string> = {
   onChange: (key: K) => void;
   /**
    * 'joined' = bordered pill, accent on the chosen option ("Public / Private").
-   * 'track' = full-width sunken track, the chosen option lifted out (Planner "Calendar / Map", design 7a).
+   * 'track' = full-width sunken track, the chosen option filled in the accent colour (Planner "Calendar / Map").
    */
   variant?: 'joined' | 'track';
 };
@@ -30,7 +30,7 @@ export function SegmentedControl<K extends string>({ options, value, onChange, v
               accessibilityState={{ checked: active }}
               style={[styles.trackOption, active && styles.trackActive]}
             >
-              <Text style={[typography.tab, { color: active ? colors.text : colors.textMuted }]}>{opt.label}</Text>
+              <Text style={[typography.tabLarge, { color: active ? colors.textOnAccent : colors.textMuted }]}>{opt.label}</Text>
             </Pressable>
           );
         })}
@@ -82,6 +82,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.surfaceSunken,
   },
-  trackOption: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radii.pill },
-  trackActive: { backgroundColor: colors.background, boxShadow: shadows.sm },
+  trackOption: { flex: 1, alignItems: 'center', paddingVertical: spacing.md, borderRadius: radii.pill },
+  trackActive: { backgroundColor: colors.accent, boxShadow: shadows.sm },
 });
