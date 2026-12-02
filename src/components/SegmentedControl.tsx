@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { borders, colors, radii, spacing, typography } from '@/theme/tokens';
+import { borders, colors, radii, shadows, spacing, typography } from '@/theme/tokens';
 
 type Option<K extends string> = { key: K; label: string };
 
@@ -8,10 +8,35 @@ type Props<K extends string> = {
   options: Option<K>[];
   value: K;
   onChange: (key: K) => void;
+  /**
+   * 'joined' = bordered pill, accent on the chosen option ("Public / Private").
+   * 'track' = full-width sunken track, the chosen option lifted out (Planner "Calendar / Map", design 7a).
+   */
+  variant?: 'joined' | 'track';
 };
 
-/** Joined pill of options — "Public / Private", "Calendar / List". */
-export function SegmentedControl<K extends string>({ options, value, onChange }: Props<K>) {
+/** A choice of options in a pill — "Public / Private", "Calendar / Map". */
+export function SegmentedControl<K extends string>({ options, value, onChange, variant = 'joined' }: Props<K>) {
+  if (variant === 'track') {
+    return (
+      <View style={styles.track} accessibilityRole="radiogroup">
+        {options.map((opt) => {
+          const active = opt.key === value;
+          return (
+            <Pressable
+              key={opt.key}
+              onPress={() => onChange(opt.key)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              style={[styles.trackOption, active && styles.trackActive]}
+            >
+              <Text style={[typography.tab, { color: active ? colors.text : colors.textMuted }]}>{opt.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
   return (
     <View style={styles.row} accessibilityRole="radiogroup">
       {options.map((opt, i) => {
@@ -50,4 +75,13 @@ const styles = StyleSheet.create({
   divider: { borderLeftWidth: borders.hairline, borderLeftColor: colors.border },
   active: { backgroundColor: colors.accent },
   pressed: { backgroundColor: colors.pressedTint },
+  track: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    padding: spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceSunken,
+  },
+  trackOption: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radii.pill },
+  trackActive: { backgroundColor: colors.background, boxShadow: shadows.sm },
 });

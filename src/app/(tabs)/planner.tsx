@@ -67,29 +67,32 @@ export default function PlannerScreen() {
         ]}
         value={view}
         onChange={setView}
+        variant="track"
       />
     </>
   );
 
+  // Like 7a: the month on the left, how many events on the right; ‹ › change month.
   const monthBar = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+      <Text variant="heading">{monthLabel}</Text>
       <IconButton
-        icon={<Chevron direction="left" />}
+        icon={<Chevron direction="left" size="sm" />}
         onPress={() => changeMonth(-1)}
         accessibilityLabel="Previous month"
         variant="ghost"
-        size="sm"
+        size="xs"
       />
-      <View style={{ flex: 1, alignItems: 'center' }}>
-        <Text variant="heading">{monthLabel}</Text>
-      </View>
       <IconButton
-        icon={<Chevron direction="right" />}
+        icon={<Chevron direction="right" size="sm" />}
         onPress={() => changeMonth(1)}
         accessibilityLabel="Next month"
         variant="ghost"
-        size="sm"
+        size="xs"
       />
+      <View style={{ flex: 1, alignItems: 'flex-end' }}>
+        <Text variant="small" tone="subtle">{events === null ? ' ' : `${count} ${count === 1 ? 'event' : 'events'}`}</Text>
+      </View>
     </View>
   );
 
@@ -112,9 +115,6 @@ export default function PlannerScreen() {
 
       <View style={{ gap: spacing.md }}>
         {monthBar}
-        <Text variant="small" tone="subtle" align="center">
-          {events === null ? ' ' : `${count} ${count === 1 ? 'event' : 'events'}`}
-        </Text>
         <MonthCalendar month={month} events={events ?? []} selected={selected} onSelect={setSelected} />
       </View>
 

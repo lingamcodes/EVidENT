@@ -104,6 +104,8 @@ export const colors = {
 
   overlay: 'rgba(32, 30, 29, 0.72)',
   scrim: 'rgba(46, 43, 37, 0.5)',
+  /** Planner map: the date bar / date list floating over the map (sand, slightly see-through). */
+  backgroundFrosted: 'rgba(245, 234, 216, 0.94)',
   /** Full-screen photo viewer background. */
   viewer: 'rgb(18, 17, 16)',
   pressedTint: 'rgba(32, 30, 29, 0.14)',
