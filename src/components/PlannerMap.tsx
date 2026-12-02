@@ -167,6 +167,17 @@ export function PlannerMap({ events, onOpenEvent }: Props) {
       {/* The day's events */}
       {dayEvents.length > 0 && !pickerOpen && (
         <View style={styles.bottom}>
+          {/* Legend: what the pin / row colours mean. */}
+          <View style={styles.legend}>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.pinFirm]} />
+              <Text variant="caption" tone="muted">Going / hosting</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.pinMaybe]} />
+              <Text variant="caption" tone="muted">Undecided / waitlist</Text>
+            </View>
+          </View>
           <ScrollView>
             {dayEvents.map((e, i) => (
               <View key={e.id} style={i > 0 && styles.divided}>
@@ -184,6 +195,7 @@ export function PlannerMap({ events, onOpenEvent }: Props) {
                   status={e.status}
                   onPress={() => showOnMap(e)}
                   onOpen={() => onOpenEvent(e.id)}
+                  showStatus={false}
                 />
               </View>
             ))}
@@ -243,5 +255,15 @@ const styles = StyleSheet.create({
     boxShadow: shadows.sm,
   },
   pinFirm: { backgroundColor: colors.accent },
+  legend: {
+    flexDirection: 'row',
+    gap: spacing.lg,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderBottomWidth: borders.hairline,
+    borderBottomColor: colors.border,
+  },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  legendDot: { width: sizes.legendDot, height: sizes.legendDot, borderRadius: radii.pill },
   pinMaybe: { backgroundColor: colors.markerBorder },
 });

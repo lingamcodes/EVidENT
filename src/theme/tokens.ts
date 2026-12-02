@@ -171,6 +171,8 @@ export const sizes = {
   mapEdgePadding: 60,
   /** Numbered map pins, and the matching number badge on the event row. */
   mapPin: 26,
+  /** Planner map legend: the colour dots. */
+  legendDot: 8,
   mapDatePicker: 280,
   statusBar: 4,
   /** Photo carousel page dots (Archive posts). */
