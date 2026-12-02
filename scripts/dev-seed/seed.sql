@@ -74,14 +74,9 @@ begin
       where id = f.id;
   end loop;
 
-  -- ── Profile photos: Rachel has a slideshow (3 photos), Dev has one ─────
-  insert into public.profile_photos (user_id, url, created_at) values
-    (rachel, 'https://picsum.photos/seed/evident-rachel-1/1080/1080', now() - interval '20 days'),
-    (rachel, 'https://picsum.photos/seed/evident-rachel-2/1080/1080', now() - interval '10 days'),
-    (rachel, 'https://picsum.photos/seed/evident-rachel-3/1080/1080', now() - interval '1 day'),
-    (dev, 'https://picsum.photos/seed/evident-dev-1/1080/1080', now() - interval '5 days');
-  update public.users set avatar_url = 'https://picsum.photos/seed/evident-rachel-3/1080/1080' where id = rachel;
-  update public.users set avatar_url = 'https://picsum.photos/seed/evident-dev-1/1080/1080' where id = dev;
+  -- ── Profile photos: Rachel and Dev have one ──────────────────────────
+  update public.users set avatar_url = 'https://picsum.photos/seed/evident-rachel-3/512/512' where id = rachel;
+  update public.users set avatar_url = 'https://picsum.photos/seed/evident-dev-1/512/512' where id = dev;
 
   -- ── Events ─────────────────────────────────────────────────────────────
   insert into public.events (id, host_id, title, description, date_time, ends_at, location, map_link,

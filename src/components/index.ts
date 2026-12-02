@@ -57,6 +57,4 @@ export { CoverGrid } from './CoverGrid';
 export { EventTile } from './EventTile';
 export { FaceRow } from './FaceRow';
 export { StatBlock } from './StatBlock';
-export { InfoRow } from './InfoRow';
 export { ListRow } from './ListRow';
-export { PhotoSlideshow } from './PhotoSlideshow';

@@ -533,32 +533,9 @@ const JPEG = Buffer.from(
     await rachel.from('users').update({ is_private: false }).eq('id', ID.rachel);
   }
 
-  // ── Profile photos & albums ──────────────────────────────────────────
-  section = 'Profile photos & albums';
+  // ── Archive albums ───────────────────────────────────────────────────
+  section = 'Archive albums';
   {
-    const { data: rp } = await hall.rpc('get_profile', { p_user: ID.rachel });
-    check('Profile has a photo slideshow, main photo first', rp?.photos?.length === 3 && rp.photos[0].url === rp.avatar_url,
-      JSON.stringify(rp?.photos));
-    const newUrl = 'https://picsum.photos/seed/evident-test-photo/1080/1080';
-    const { error: setErr } = await rachel.from('users').update({ avatar_url: newUrl }).eq('id', ID.rachel);
-    const { data: rp2 } = await hall.rpc('get_profile', { p_user: ID.rachel });
-    check('A new profile photo joins the slideshow as the main one', !setErr && rp2?.photos?.length === 4 && rp2.photos[0].url === newUrl,
-      errMsg(setErr) || JSON.stringify(rp2?.photos?.map((x) => x.url)));
-    const { data: hallRows } = await hall.from('profile_photos').select('id').eq('user_id', ID.rachel);
-    check("Photo rows can't be read directly by others (only via get_profile)", !hallRows?.length);
-    const { error: forgeIns } = await hall.from('profile_photos').insert({ user_id: ID.rachel, url: 'https://x' });
-    check("Can't add photos to someone else's profile", !!forgeIns, errMsg(forgeIns));
-    const newId = rp2.photos[0].id;
-    const { error: forgeDel } = await hall.rpc('delete_profile_photo', { p_photo: newId });
-    check("Can't delete someone else's photo", !!forgeDel, errMsg(forgeDel));
-    const { data: delUrl, error: delErr } = await rachel.rpc('delete_profile_photo', { p_photo: newId });
-    const { data: rp3 } = await hall.rpc('get_profile', { p_user: ID.rachel });
-    check('Deleting the main photo makes the newest other one main', !delErr && delUrl === newUrl && rp3?.photos?.length === 3
-      && rp3.avatar_url === rp3.photos[0].url && rp3.avatar_url !== newUrl, errMsg(delErr) || JSON.stringify(rp3?.avatar_url));
-    for (let i = 0; i < 7; i++) await rachel.from('users').update({ avatar_url: `${newUrl}?n=${i}` }).eq('id', ID.rachel);
-    const { error: limitErr } = await rachel.from('users').update({ avatar_url: `${newUrl}?n=extra` }).eq('id', ID.rachel);
-    check('At most 10 photos', /up to 10/i.test(errMsg(limitErr)), errMsg(limitErr));
-
     // Albums on profile events (Archive)
     const { data: past } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past' });
     const track = past?.find((e) => e.id === EV.past);

@@ -417,36 +417,6 @@ export type Database = {
           },
         ]
       }
-      profile_photos: {
-        Row: {
-          created_at: string
-          id: string
-          url: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          url: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          url?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "profile_photos_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       reports: {
         Row: {
           created_at: string
@@ -696,7 +666,6 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
-      delete_profile_photo: { Args: { p_photo: string }; Returns: string }
       follow_user: { Args: { p_target: string }; Returns: string }
       generate_invite_code: {
         Args: Record<PropertyKey, never>

@@ -17,7 +17,6 @@ import {
   type Profile,
   type ProfileEvent,
 } from '@/lib/profiles';
-import { addProfilePhoto, deleteProfilePhoto, setMainPhoto, type ProfilePhoto } from '@/lib/photos';
 import { blockUser, reportHref, unblockUser } from '@/lib/safety';
 import { spacing } from '@/theme/tokens';
 import { Avatar } from '../Avatar';
@@ -28,8 +27,6 @@ import { EventTile } from '../EventTile';
 import { FaceRow } from '../FaceRow';
 import { Icon } from '../Icon';
 import { IconButton } from '../IconButton';
-import { InfoRow } from '../InfoRow';
-import { PhotoSlideshow } from '../PhotoSlideshow';
 import { ProfileSkeleton } from '../Skeletons';
 import { StatBlock } from '../StatBlock';
 import { Tabs } from '../Tabs';
@@ -60,7 +57,7 @@ export function ProfileView({
   onSettings = () => router.push('/settings' as Href),
   onEdit = () => router.push('/settings/profile' as Href),
 }: Props) {
-  const { session, showNotice, refreshProfile } = useAuth();
+  const { session, showNotice } = useAuth();
   const myId = session?.user.id;
 
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
@@ -74,8 +71,6 @@ export function ProfileView({
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
-  // Long-press on one of your photos: set as main / delete.
-  const [photoMenu, setPhotoMenu] = useState<{ photo: ProfilePhoto; index: number } | null>(null);
   // Removing a friend or cancelling a request asks first.
   const [confirmUnfriend, setConfirmUnfriend] = useState<'remove' | 'cancel' | null>(null);
 
@@ -163,98 +158,61 @@ export function ProfileView({
     }
   };
 
-  // ‹ back and ··· sit on the photo (overlay) or, while loading / blocked, in a plain top bar.
-  const backButton = (overlay: boolean) =>
-    showBack ? (
-      <IconButton
-        icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" tone={overlay ? 'onAccent' : 'default'} />}
-        onPress={back}
-        accessibilityLabel="Back"
-        variant={overlay ? 'overlay' : 'ghost'}
-      />
-    ) : undefined;
-  const moreButton = (overlay: boolean) =>
-    profile && !profile.is_me ? (
-      <View ref={moreRef} collapsable={false}>
-        <IconButton
-          icon={<Text variant="heading" tone={overlay ? 'onOverlay' : undefined}>···</Text>}
-          onPress={openMenu}
-          accessibilityLabel="More options"
-          variant={overlay ? 'overlay' : 'ghost'}
-        />
-      </View>
-    ) : undefined;
-  const menus = (
-    <>
-      {profile && !profile.is_me && (
-      <>
-        <DropdownMenu
-          visible={menuOpen}
-          onClose={() => setMenuOpen(false)}
-          anchor={menuAnchor}
-          align="right"
-          items={[
-            { label: `Report ${profile.name.split(' ')[0]}`, onPress: () => router.push(reportHref({ userId: profile.id, name: profile.name })) },
-            profile.blocked_by_me
-              ? { label: 'Unblock', onPress: unblock }
-              : { label: 'Block', onPress: () => setConfirmBlock(true), tone: 'danger' },
-            { label: 'Cancel', onPress: () => {} },
-          ]}
-        />
-        <Dialog
-          visible={confirmBlock}
-          onClose={() => setConfirmBlock(false)}
-          title={`Block ${profile.name}?`}
-          message="You won't see each other's profiles, events or activity, and you'll stop being friends or following each other. They'll be removed from your events. They aren't told."
-          actions={
-            <>
-              <Button label="Cancel" variant="secondary" size="sm" onPress={() => setConfirmBlock(false)} />
-              <Button label="Block" variant="danger" size="sm" onPress={block} />
-            </>
-          }
-        />
-      </>
-    )}
-    </>
-  );
-
-  // Your own profile on the You tab has no top bar, so the photo starts at the top.
+  // Your own profile on the You tab has no top bar (Settings sits beside Edit
+  // profile), so the photo starts at the top.
   const header = (showBack || (profile && !profile.is_me)) && (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-      {backButton(false) ?? <View />}
-      {moreButton(false)}
-      {menus}
+      {showBack ? (
+        <IconButton
+          icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+          onPress={back}
+          accessibilityLabel="Back"
+          variant="ghost"
+        />
+      ) : (
+        <View />
+      )}
+      {profile && !profile.is_me && (
+        <View ref={moreRef} collapsable={false}>
+          <IconButton
+            icon={<Text variant="heading">···</Text>}
+            onPress={openMenu}
+            accessibilityLabel="More options"
+            variant="ghost"
+          />
+        </View>
+      )}
+      {profile && !profile.is_me && (
+        <>
+          <DropdownMenu
+            visible={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            anchor={menuAnchor}
+            align="right"
+            items={[
+              { label: `Report ${profile.name.split(' ')[0]}`, onPress: () => router.push(reportHref({ userId: profile.id, name: profile.name })) },
+              profile.blocked_by_me
+                ? { label: 'Unblock', onPress: unblock }
+                : { label: 'Block', onPress: () => setConfirmBlock(true), tone: 'danger' },
+              { label: 'Cancel', onPress: () => {} },
+            ]}
+          />
+          <Dialog
+            visible={confirmBlock}
+            onClose={() => setConfirmBlock(false)}
+            title={`Block ${profile.name}?`}
+            message="You won't see each other's profiles, events or activity, and you'll stop being friends or following each other. They'll be removed from your events. They aren't told."
+            actions={
+              <>
+                <Button label="Cancel" variant="secondary" size="sm" onPress={() => setConfirmBlock(false)} />
+                <Button label="Block" variant="danger" size="sm" onPress={block} />
+              </>
+            }
+          />
+        </>
+      )}
     </View>
   );
-
-  const addPhoto = async () => {
-    if (!myId) return;
-    setBusy(true);
-    try {
-      if (await addProfilePhoto(myId)) {
-        reload();
-        refreshProfile();
-      }
-    } catch (e) {
-      showNotice(e instanceof Error ? e.message : 'Could not add the photo.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const photoAction = async (action: 'main' | 'delete') => {
-    if (!photoMenu || !myId) return;
-    const { photo } = photoMenu;
-    setPhotoMenu(null);
-    try {
-      if (action === 'main') await setMainPhoto(myId, photo.url);
-      else await deleteProfilePhoto(photo.id);
-      reload();
-      refreshProfile();
-    } catch (e) {
-      showNotice(e instanceof Error ? e.message : 'Could not update the photo.');
-    }
-  };
 
   if (profile === undefined || profile === null) {
     return (
@@ -289,70 +247,26 @@ export function ProfileView({
     );
   }
 
-  // Older accounts may have a profile picture that isn't in the photo list yet.
-  const photos = profile.photos.length
-    ? profile.photos
-    : profile.avatar_url
-      ? [{ id: 'avatar', url: profile.avatar_url }]
-      : [];
-  const info = [
-    profile.bio && { value: profile.bio, label: 'Bio' },
-    profile.username && { value: `@${profile.username}`, label: 'Username' },
-    profile.city && { value: profile.city, label: 'City' },
-  ].filter((row): row is { value: string; label: string } => !!row);
-
   return (
     <>
-      <PhotoSlideshow
-        photos={photos}
-        name={profile.name}
-        subtitle={profile.account_type === 'org' ? 'Organisation' : undefined}
-        topLeft={backButton(true)}
-        topRight={moreButton(true)}
-        bottomRight={
-          profile.is_me && (
-            <IconButton
-              icon={<Icon name={{ ios: 'plus', android: 'add' }} tone="accent" />}
-              onPress={addPhoto}
-              disabled={busy}
-              accessibilityLabel="Add a photo"
-            />
-          )
-        }
-        onLongPressPhoto={
-          profile.is_me && profile.photos.length ? (photo, index) => setPhotoMenu({ photo, index }) : undefined
-        }
-      />
-      {menus}
-      <Dialog
-        visible={photoMenu !== null}
-        onClose={() => setPhotoMenu(null)}
-        title="This photo"
-        message={photoMenu?.index === 0 ? 'This is your main photo, shown next to your name everywhere.' : undefined}
-        actions={
-          <>
-            <Button label="Cancel" variant="secondary" size="sm" onPress={() => setPhotoMenu(null)} />
-            {photoMenu?.index !== 0 && <Button label="Set as main" variant="secondary" size="sm" onPress={() => photoAction('main')} />}
-            <Button label="Delete" variant="danger" size="sm" onPress={() => photoAction('delete')} />
-          </>
-        }
-      />
+      {header}
 
-      {(info.length > 0 || profile.is_private) && (
-        <View>
-          {info.map((row, i) => (
-            <InfoRow key={row.label} value={row.value} label={row.label} divided={i > 0} />
-          ))}
-          {profile.is_private && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm }}>
-              <Icon name={{ ios: 'lock.fill', android: 'lock' }} size="sm" tone="muted" />
-              <Text variant="small" tone="muted">
-                {profile.is_me ? 'Private profile' : 'Private · showing only friends and events you share'}
-              </Text>
-            </View>
-          )}
+      <View style={{ alignItems: 'center', gap: spacing.sm }}>
+        <Avatar name={profile.name} uri={profile.avatar_url} size="xxl" />
+        <View style={{ alignItems: 'center', gap: spacing.xxs, marginTop: spacing.md }}>
+          <Text variant="title" align="center">{profile.name}</Text>
+          {!!profile.username && <Text variant="small" tone="muted">@{profile.username}</Text>}
         </View>
-      )}
+        {!!profile.bio && <Text variant="body" tone="muted" align="center">{profile.bio}</Text>}
+        {profile.is_private && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <Icon name={{ ios: 'lock.fill', android: 'lock' }} size="sm" />
+            <Text variant="small" tone="muted" align="center">
+              {profile.is_me ? 'Private profile' : 'Private · showing only friends and events you share'}
+            </Text>
+          </View>
+        )}
+      </View>
 
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <StatBlock value={profile.attended_count} label="Events attended" />
