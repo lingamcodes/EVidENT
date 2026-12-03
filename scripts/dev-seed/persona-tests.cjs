@@ -960,6 +960,13 @@ const JPEG = Buffer.from(
     // Delete for yourself.
     const { data: hostDel } = await mei.from('events').delete().eq('id', EV.past).select('id');
     check("A host can't delete an event for everyone once it has started", !hostDel?.length);
+    const later = new Date(Date.now() + 30 * 86400e3).toISOString();
+    const { error: moveErr } = await mei.from('events').update({ date_time: later }).eq('id', EV.past);
+    check("…nor move its start into the future to get round that", !!moveErr, errMsg(moveErr));
+    const { error: draftErr } = await mei.from('events').update({ status: 'draft' }).eq('id', EV.past);
+    check('…nor turn it back into a draft', !!draftErr, errMsg(draftErr));
+    const { error: endErr } = await mei.from('events').update({ ends_at: new Date().toISOString() }).eq('id', EV.past);
+    check('…but its end time can still change', !endErr, errMsg(endErr));
     const { error: early } = await rachel.rpc('delete_from_archive', { p_event: EV.fiveK });
     check("…and \"delete for me\" waits until it has started", !!early, errMsg(early));
     const { data: before } = await rachel.rpc('get_profile', { p_user: ID.rachel });

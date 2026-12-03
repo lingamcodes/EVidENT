@@ -4,7 +4,7 @@ import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatDate, formatTime } from '@/lib/format';
-import { colors, radii, shadows, spacing } from '@/theme/tokens';
+import { colors, opacity, radii, shadows, spacing } from '@/theme/tokens';
 import { Button } from './Button';
 import { Input } from './Input';
 
@@ -21,6 +21,8 @@ type Props = {
   minimumDate?: Date;
   /** Latest selectable day (date mode) or time of day (time mode). */
   maximumDate?: Date;
+  /** Shown but can't be changed (e.g. a started event's start). */
+  disabled?: boolean;
 };
 
 const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
@@ -32,7 +34,7 @@ const onDay = (day: Date, time: Date) => {
 };
 
 /** Input-looking field that opens the phone's native date or time picker. */
-export function DateTimeField({ mode, value, onChange, label, placeholder, error, hint, size, minimumDate, maximumDate }: Props) {
+export function DateTimeField({ mode, value, onChange, label, placeholder, error, hint, size, minimumDate, maximumDate, disabled = false }: Props) {
   const [iosOpen, setIosOpen] = useState(false);
   const [draft, setDraft] = useState<Date>(value ?? new Date());
   const insets = useSafeAreaInsets();
@@ -71,7 +73,14 @@ export function DateTimeField({ mode, value, onChange, label, placeholder, error
 
   return (
     <>
-      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={label ?? placeholder}>
+      <Pressable
+        onPress={open}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label ?? placeholder}
+        accessibilityState={{ disabled }}
+        style={disabled && styles.disabled}
+      >
         <Input
           label={label}
           value={text}
@@ -113,6 +122,7 @@ export function DateTimeField({ mode, value, onChange, label, placeholder, error
 }
 
 const styles = StyleSheet.create({
+  disabled: { opacity: opacity.disabled },
   scrim: { flex: 1, backgroundColor: colors.scrim },
   sheet: {
     gap: spacing.md,

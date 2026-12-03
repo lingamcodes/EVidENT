@@ -184,6 +184,8 @@ memories                   -- "Edit memory" (··· on your own Archive posts, h
   -- deleted ("Delete from my archive" / host Delete once started, via
   --   delete_from_archive): gone from YOUR profile, Archive and counts; the event,
   --   album and others' memories stay. Events can't be deleted for everyone once started.
+  --   Once started, a published event's start is locked and it can't go back to draft
+  --   (trigger lock_started_event); its end time can still change.
   -- photos per person per event: album + post-only ≤ 50 (my_event_photo_count);
   --   a post shows ≤ 60. Leaving an event deletes your album photos (trigger).
   -- hidden: others don't see the post or count it; the owner sees it tagged.

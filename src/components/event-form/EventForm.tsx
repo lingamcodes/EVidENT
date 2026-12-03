@@ -176,7 +176,10 @@ export function EventForm({ initial }: Props) {
           <View style={styles.flex}>
             <Button label="Publish" onPress={() => save('published')} loading={saving === 'published'} disabled={!!saving} fullWidth />
           </View>
-          <Button label="Save draft" variant="secondary" onPress={() => save('draft')} loading={saving === 'draft'} disabled={!!saving} />
+          {/* A started event can't go back to being a draft. */}
+          {!started && (
+            <Button label="Save draft" variant="secondary" onPress={() => save('draft')} loading={saving === 'draft'} disabled={!!saving} />
+          )}
           {editing && <Button label="Delete" variant="dangerSoft" onPress={() => setConfirmDelete(true)} disabled={!!saving} />}
         </>
       }
@@ -221,10 +224,11 @@ export function EventForm({ initial }: Props) {
           <Text variant="eyebrow">When</Text>
           <Toggle label="Multiple days" value={form.multiDay} onChange={(v) => set('multiDay', v)} />
         </View>
+        {started && <Text variant="small" tone="muted">It has started, so the start can't change. You can still change when it ends.</Text>}
         {form.multiDay ? (
           <View style={styles.row}>
             <View style={styles.flex}>
-              <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Start date" size="sm" />
+              <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Start date" size="sm" disabled={started} />
             </View>
             <Text variant="label" tone="subtle">—</Text>
             <View style={styles.flex}>
@@ -232,11 +236,11 @@ export function EventForm({ initial }: Props) {
             </View>
           </View>
         ) : (
-          <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Date" />
+          <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Date" disabled={started} />
         )}
         <View style={styles.row}>
           <View style={styles.flex}>
-            <DateTimeField mode="time" value={form.startTime} onChange={(d) => set('startTime', d)} placeholder="Starts" />
+            <DateTimeField mode="time" value={form.startTime} onChange={(d) => set('startTime', d)} placeholder="Starts" disabled={started} />
           </View>
           <Text variant="label" tone="subtle">—</Text>
           <View style={styles.flex}>
