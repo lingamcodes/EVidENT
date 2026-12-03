@@ -791,6 +791,37 @@ const JPEG = Buffer.from(
     await rachel.storage.from('avatars').remove([own]);
   }
 
+  // ── Full-branch review fixes (2026-12-04) ───────────────────────────
+  section = 'Review fixes';
+  {
+    // An org can't turn a follower into a "friend" by following back.
+    await rachel.rpc('follow_user', { p_target: ID.kopi });
+    const { data: kopiBack, error: kopiErr } = await kopi.rpc('follow_user', { p_target: ID.rachel });
+    const { data: rel } = await rachel.rpc('get_profile', { p_user: ID.kopi });
+    check("An org following a person back doesn't make them friends", !kopiErr && kopiBack === 'requested' && rel?.relation === 'following',
+      errMsg(kopiErr) || JSON.stringify({ kopiBack, rel: rel?.relation }));
+    await kopi.rpc('unfollow_user', { p_target: ID.rachel });
+
+    // Events attended on a private profile counts only what the viewer is shown.
+    await mei.from('users').update({ is_private: true }).eq('id', ID.mei);
+    const { data: meiByHall } = await hall.rpc('get_profile', { p_user: ID.mei });
+    const { data: hallSees } = await hall.rpc('get_profile_events', { p_user: ID.mei, p_when: 'past', p_limit: 100 });
+    check("A private profile's Events attended counts only events you share", meiByHall?.attended_count === (hallSees ?? []).length,
+      JSON.stringify({ count: meiByHall?.attended_count, shown: (hallSees ?? []).length }));
+    // …and a hidden post isn't counted for others.
+    const { data: meiPast } = await mei.rpc('get_profile_events', { p_user: ID.mei, p_when: 'past', p_limit: 100 });
+    const hideOne = (meiPast ?? []).find((e) => (hallSees ?? []).some((x) => x.id === e.id)) ?? (meiPast ?? [])[0];
+    await mei.from('users').update({ is_private: false }).eq('id', ID.mei);
+    const { data: before } = await hall.rpc('get_profile', { p_user: ID.mei });
+    if (hideOne) await mei.rpc('save_memory', { p_event: hideOne.id, p_hidden: true, p_photos: null });
+    const { data: after } = await hall.rpc('get_profile', { p_user: ID.mei });
+    const { data: own } = await mei.rpc('get_profile', { p_user: ID.mei });
+    check('A hidden post leaves the Events attended others see (not your own)', !!hideOne
+      && after?.attended_count === before?.attended_count - 1 && own?.attended_count >= before?.attended_count,
+      JSON.stringify({ before: before?.attended_count, after: after?.attended_count, own: own?.attended_count }));
+    if (hideOne) await mei.rpc('save_memory', { p_event: hideOne.id, p_hidden: false, p_photos: null });
+  }
+
   // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──
   section = 'Delete account';
   {
@@ -800,8 +831,21 @@ const JPEG = Buffer.from(
     await mei.from('reports').insert({ reporter_id: ID.mei, target_user_id: ID.arjun, reason: 'spam' });
     const { error: noTarget } = await mei.from('reports').insert({ reporter_id: ID.mei, reason: 'spam' });
     check('A report needs a person or event', !!noTarget, errMsg(noTarget));
+    const day = 86400e3;
+    const { data: fullId } = await hall.rpc('save_event', {
+      p_event: { title: 'Capacity 1', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), capacity: '1' },
+      p_questions: [],
+    });
+    await arjun.rpc('set_rsvp', { p_event_id: fullId, p_status: 'yes' });
+    await dev.rpc('set_rsvp', { p_event_id: fullId, p_status: 'yes' });
+    const { data: devBefore } = await dev.rpc('get_event_social', { p_event_id: fullId });
     const { error: delErr } = await arjun.rpc('delete_my_account');
     check('Arjun deletes his own account (even though he was reported)', !delErr, errMsg(delErr));
+    const { data: devAfter } = await dev.rpc('get_event_social', { p_event_id: fullId });
+    check('…and his spot at a full event goes to the next on the waitlist', devBefore?.my_waitlist_rank === 1 && devAfter?.my_waitlist_rank === 0,
+      JSON.stringify({ before: devBefore?.my_waitlist_rank, after: devAfter?.my_waitlist_rank }));
+    await hall.from('events').delete().eq('id', fullId);
     const { data: gone } = await rachel.rpc('get_profile', { p_user: ID.arjun });
     check('…his profile is gone', gone === null);
     const { data: draft } = await rachel.from('events').select('id').eq('host_id', ID.arjun);

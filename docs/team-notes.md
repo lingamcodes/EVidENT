@@ -10,10 +10,9 @@ and current state that grew out of building it. Update it when something here ch
   block/report, social links, Archive (collage → posts), Edit memory, event photos + host
   review, Planner (calendar, map, Sync to the phone calendar), Add to calendar + clash
   warning, place / online events, hosts inviting from the event page, started events locked.
-  It adds 26 database migrations that so far exist **only on dev**.
+  It adds 27 database migrations that so far exist **only on dev**.
 - Plan before merging: phone test → ~~replay every migration on a freshly reset dev
-  database~~ (done 2026-12-03: all 45 applied cleanly, 252/252 tests) → an independent review
-  of the whole branch → merge (this updates **prod**, so both of us agree first).
+  database~~ (done 2026-12-03: all 45 applied cleanly, 252/252 tests) → ~~an independent review of the whole branch~~ (done 2026-12-04, fixes in) → merge (this updates **prod**, so both of us agree first).
 - Dev was reset on 2026-12-03: everyone signs up again on dev; the test accounts are back.
   (A dev reset keeps Storage, so the buckets must be emptied and deleted first, or the
   migrations that create them fail.)

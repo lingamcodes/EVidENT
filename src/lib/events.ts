@@ -133,7 +133,14 @@ function capacity(form: EventForm) {
 
 export type FormErrors = Partial<Record<'title' | 'start' | 'end' | 'rsvpBy' | 'location' | 'capacity' | 'questions', string>>;
 
-/** Checks run before Publish. Save draft only needs a title. */
+/** An online event's meeting link that isn't a usable link (checked for drafts too). */
+export function onlineLinkProblem(form: EventForm) {
+  return form.locationType === 'online' && form.onlineLink.trim() && !/^https:\/\/\S+$/.test(normaliseLink(form.onlineLink))
+    ? 'Paste the full meeting link (https://…)'
+    : undefined;
+}
+
+/** Checks run before Publish. Save draft only needs a title (and a usable link if any). */
 export function validateForPublish(form: EventForm): FormErrors {
   const errors: FormErrors = {};
   const start = startsAt(form);
@@ -148,9 +155,8 @@ export function validateForPublish(form: EventForm): FormErrors {
   if (rsvpConflict) errors.rsvpBy = rsvpConflict;
   // A place needs its name; online and "to be confirmed" never block publishing.
   if (form.locationType === 'place' && !form.location.trim()) errors.location = 'Where is it? (Not sure yet? Type TBC.)';
-  if (form.locationType === 'online' && form.onlineLink.trim() && !/^https:\/\/\S+$/.test(normaliseLink(form.onlineLink))) {
-    errors.location = 'Paste the full meeting link (https://…)';
-  }
+  const linkProblem = onlineLinkProblem(form);
+  if (linkProblem) errors.location = linkProblem;
 
   const cap = capacity(form);
   const wantsCap = form.visibility === 'public' ? form.capacityMode === 'limit' : form.allowGuestInvites;
@@ -446,6 +452,7 @@ export const coordsOf = (lat: number | null, lng: number | null): Coords | null 
  */
 export function directionsUrl(page: Pick<EventPage, 'mapLink' | 'location' | 'coords' | 'locationType'>) {
   if (page.locationType !== 'place') return null;
+  if (isPlaceTbc(page.location) && !page.mapLink) return null;
   if (page.mapLink) return /^https?:\/\//.test(page.mapLink) ? page.mapLink : `https://${page.mapLink}`;
   if (page.coords) {
     return `https://www.google.com/maps/dir/?api=1&destination=${page.coords.latitude},${page.coords.longitude}`;
@@ -515,8 +522,10 @@ export function hasStarted(form: EventForm) {
 }
 
 export async function deleteEvent(id: string) {
-  const { error } = await supabase.from('events').delete().eq('id', id);
+  const { data, error } = await supabase.from('events').delete().eq('id', id).select('id');
   if (error) throw error;
+  // The rules refuse silently (e.g. it started while the form was open).
+  if (!data.length) throw new Error("This event couldn't be deleted. It may have just started.");
   markDataChanged();
 }
 

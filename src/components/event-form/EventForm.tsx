@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import {
   deleteEvent,
   hasStarted,
+  onlineLinkProblem,
   googleMapsSearchUrl,
   isPlaceTbc,
   inviteLink,
@@ -100,6 +101,10 @@ export function EventForm({ initial }: Props) {
       setAttempted(true);
       setError('A draft needs at least a title.');
       return;
+    } else if (onlineLinkProblem(form)) {
+      setAttempted(true);
+      setError(onlineLinkProblem(form));
+      return;
     }
     setSaving(status);
     try {
@@ -114,11 +119,13 @@ export function EventForm({ initial }: Props) {
 
   const remove = async () => {
     if (!form.id) return;
+    // Checked now, not when the form opened: it may have started in the meantime.
+    const startedNow = hasStarted(initial);
     try {
-      if (started) await deleteFromArchive(form.id);
+      if (startedNow) await deleteFromArchive(form.id);
       else await deleteEvent(form.id);
       setConfirmDelete(false);
-      showNotice(started ? 'Deleted from your archive.' : 'Event deleted.');
+      showNotice(startedNow ? 'Deleted from your archive.' : 'Event deleted.');
       // The event page this was opened from no longer exists: go all the way back to the tabs.
       if (router.canDismiss()) router.dismissAll();
       else router.replace('/');

@@ -38,6 +38,9 @@ export function LocationPicker({ place, coords, onChange }: Props) {
       setStatus('idle');
       return;
     }
+    // The old pin belongs to the old place: drop it now, so saving early or offline
+    // can't keep a pin for the wrong place.
+    if (coords) onChange(null);
     setStatus('finding');
     let stale = false;
     const timer = setTimeout(async () => {
@@ -55,7 +58,10 @@ export function LocationPicker({ place, coords, onChange }: Props) {
           setStatus('notFound');
         }
       } catch {
-        if (!stale) setStatus('notFound');
+        if (stale) return;
+        pinnedFor.current = query;
+        onChange(null);
+        setStatus('notFound');
       }
     }, DEBOUNCE_MS);
     return () => {

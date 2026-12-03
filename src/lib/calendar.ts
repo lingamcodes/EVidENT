@@ -82,7 +82,8 @@ const storageKey = (userId: string) => `evident.calendarSync.${userId}`;
 const SYNC_PAST_MS = 30 * 24 * 60 * 60 * 1000;
 const SYNC_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
 
-type SyncState = { calendarId?: string; events: Record<string, string> };
+/** Evident event → its phone event, and when it ends (so old ones aren't treated as removed). */
+type SyncState = { calendarId?: string; events: Record<string, string>; ends?: Record<string, string> };
 
 async function readState(userId: string): Promise<SyncState> {
   try {
@@ -134,13 +135,15 @@ export async function syncToPhoneCalendar(userId: string): Promise<number | null
 
   const state = await readState(userId);
   const calendarId = await evidentCalendar(state);
-  const next: SyncState = { calendarId, events: {} };
+  const next: SyncState = { calendarId, events: {}, ends: {} };
+  const windowStart = new Date(now - SYNC_PAST_MS);
 
   // Keep what's done even if one event fails, so the next sync doesn't duplicate.
   let failed = 0;
   try {
     for (const e of mine) {
       const start = new Date(e.date_time);
+      next.ends![e.id] = e.ends_at ?? e.date_time;
       const details = {
         title: e.title,
         startDate: start,
@@ -168,9 +171,12 @@ export async function syncToPhoneCalendar(userId: string): Promise<number | null
     // No longer hosting / going (or deleted): take them off the phone.
     if (state.calendarId === calendarId) {
       for (const [eventId, deviceId] of Object.entries(state.events)) {
-        if (!next.events[eventId] && mine.every((e) => e.id !== eventId)) {
-          await Calendar.deleteEventAsync(deviceId).catch(() => {});
-        }
+        if (next.events[eventId] || mine.some((e) => e.id === eventId)) continue;
+        // Ended before the synced window: it just isn't fetched any more — keep it on the
+        // phone (and stop tracking it). Otherwise you left it, or it was deleted: remove.
+        const ended = state.ends?.[eventId];
+        if (ended && new Date(ended) < windowStart) continue;
+        await Calendar.deleteEventAsync(deviceId).catch(() => {});
       }
     }
   } finally {
