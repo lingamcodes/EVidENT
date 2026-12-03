@@ -1,0 +1,67 @@
+# Team notes
+
+Shared context for everyone working on Evident, and their Claude Code. `CLAUDE.md` holds
+the locked product and technical rules; this file holds the decisions, working agreements
+and current state that grew out of building it. Update it when something here changes.
+
+## Current state (2026-12-03)
+- `main` = everything through Home / RSVP / responses / Expo SDK 58. **Prod matches `main`.**
+- `profiles` = all newer work, **not merged yet**: profiles, friends + private profiles,
+  block/report, social links, Archive (collage → posts), Edit memory, event photos + host
+  review, Planner (calendar, map, Sync to the phone calendar), Add to calendar + clash
+  warning, place / online events, hosts inviting from the event page, started events locked.
+  It adds 26 database migrations that so far exist **only on dev**.
+- Plan before merging: phone test → a replay of every migration on a freshly reset dev
+  database (wipes dev; the seed restores the test accounts) → an independent review of the
+  whole branch → merge (this updates **prod**, so both of us agree first).
+
+## Working together
+- **Branches:** do new work on your own branch off `profiles` (e.g. `danzel/<feature>`),
+  then merge it into `profiles`. Don't commit straight to `main`.
+- **Database changes:** both of us share one dev database. Before writing a migration, say
+  so, so two don't land with clashing changes. Name it with the current timestamp
+  (`YYYYMMDDHHMMSS_name.sql`), run `npm run db:push-dev`, then `npm run db:types`, and commit
+  both. Never edit a migration that's already on `main`.
+- **Shared dev data:** `npm run test:dev` resets the test accounts' data, and a dev reset
+  wipes everything. Warn the other person first.
+- **Merging to `main`** applies migrations to prod immediately. Only with both of us agreeing.
+- **Never** run Supabase CLI commands against prod, or change tables in the dashboard.
+- **Every night after coding:** a security re-check (Supabase advisors + an audit of access
+  rules for what changed) and an independent code review of the day's changes — not the
+  same Claude grading its own work.
+
+## Decisions (and why)
+- **Light mode only** for the MVP. No dark variants or theme switching.
+- **Design source:** the Claude Design deck "Gen Z Event Management Design" (Isaac has the
+  link). Fonts Caprasimo (headings) + Figtree (body); sand / clay / sage palette.
+- **Scope additions** (all noted in `CLAUDE.md`): friends + private profiles, the Planner
+  map of your own events, Add to calendar, the clash warning and calendar Sync. Kept for
+  **v2**: friends seeing when you're free (opt-in, busy blocks only, no titles) and live
+  calendar feeds.
+- **Photos:** stay in Supabase Storage for now. Move event photos to **Cloudflare R2** (no
+  download fees) once download overage reaches ~$100–200/month. Thumbnails, a storage
+  clean-up job and private (expiring) photo links are on the pre-launch checklist.
+- **Supabase free plan** (both projects): 1 GB storage, 5 GB downloads/month, a few auth
+  emails an hour, pauses after a week idle, no backups. Raise the relevant limit when
+  starting a feature that hits it; move to Pro before launch.
+- **Crash reporting** (EAS Observe) is added when we move from Expo Go to development builds.
+- **Expo:** the project is `@meanddanzel/evIDent` on expo.dev (org `meanddanzel`).
+
+## Quirks worth knowing
+- **Don't run `npx expo lint`** — it installs ESLint into `package.json`.
+- **Sign-in links on dev** (Google, email confirmation, password reset) return to the
+  address in dev's Supabase **Site URL**, which is set to Isaac's laptop
+  (`exp://<his-LAN-IP>:8081`). On another laptop, use email + password. The lasting fix is a
+  development build with the `evident://` scheme.
+- **Expo Go "accounts need to match":** the Expo account in Expo Go must match the one the
+  dev server runs under. Run the server from your own laptop, logged in as yourself.
+- **Test accounts:** `<username>@example.com` / `TestPass123!` — e.g. `racheltan`,
+  `meiling` (hosts Bishan track night), `devkumar`, `hallensemble`, `kopiclub`,
+  `sundownrunners`, `arjunrao`.
+
+## Where things live
+- `CLAUDE.md` — product scope, data model, styling rules (read first).
+- `docs/dev-setup.md` — running the app on your own laptop.
+- `docs/backlog.md` — deferred pieces, grouped by the feature that unlocks them.
+- `docs/pre-launch-checklist.md` — everything to do before real users.
+- `scripts/dev-seed/` — test data and the regression test (`npm run test:dev`).

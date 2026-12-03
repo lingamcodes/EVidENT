@@ -3,6 +3,9 @@
 Read this file at the start of every session. It reflects locked product and
 technical decisions — do not deviate from scope without asking first.
 
+**Two people build Evident.** Also read `docs/team-notes.md` (current state, working
+agreements, past decisions and quirks) and, for a fresh laptop, `docs/dev-setup.md`.
+
 ## Product
 
 Community-organiser event platform. Primary users for GO-TO-MARKET are
