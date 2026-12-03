@@ -254,10 +254,19 @@ export default function EventScreen() {
     spotsLeft === null
       ? 'No Limit'
       : `Max ${page.capacity} people · ${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left. Anyone past that joins the waitlist.`;
-  const locked: Record<string, string> = {
-    ...Object.fromEntries(sentInvites.map((p) => [p.id, 'Invited'])),
-    ...Object.fromEntries(participants.map((p) => [p.id, 'Going'])),
-  };
+  // People who can't be picked again in "Invite friends", with why. The host sees everyone's reply.
+  const locked: Record<string, string> = page.isHost
+    ? {
+        ...Object.fromEntries(page.pending.map((p) => [p.id, 'Invited'])),
+        ...Object.fromEntries(page.notGoing.map((p) => [p.id, "Can't go"])),
+        ...Object.fromEntries(page.maybe.map((p) => [p.id, 'Maybe'])),
+        ...Object.fromEntries(page.waitlist.map((p) => [p.id, 'Waitlist'])),
+        ...Object.fromEntries(page.going.map((p) => [p.id, 'Going'])),
+      }
+    : {
+        ...Object.fromEntries(sentInvites.map((p) => [p.id, 'Invited'])),
+        ...Object.fromEntries(participants.map((p) => [p.id, 'Going'])),
+      };
 
   // Participants row: [Invite + people you invited] · You · friends · everyone else. People you
   // invited sit in the box (greyed until they're going), not again in the row.
@@ -422,6 +431,16 @@ export default function EventScreen() {
           </View>
         </Card>
       )}
+      {/* Hosts invite friends straight from the event page, like guests can. */}
+      {page.isHost && published && (
+        <Button
+          label="Invite friends"
+          icon={<Icon name={{ ios: 'person.badge.plus', android: 'person_add' }} size="sm" tone="accent" />}
+          variant="secondary"
+          onPress={openInvites}
+          fullWidth
+        />
+      )}
 
       {page.isHost && !!responses?.questions.length && (
         <Card onPress={() => router.push(responsesHref(id))} accessibilityLabel="Questionnaire responses">
@@ -567,6 +586,8 @@ export default function EventScreen() {
           try {
             await inviteToEvent(id, userId, ids);
             loadMySentInvites(id, userId).then(setSentInvites).catch(() => {});
+            // The host's Guests card counts them as pending straight away.
+            if (page.isHost) loadEventPage(id, userId).then(setPage).catch(() => {});
             showNotice(`Invited ${ids.length} ${ids.length === 1 ? 'person' : 'people'}.`);
           } catch (e) {
             showNotice(e instanceof Error ? e.message : 'Could not send the invites.');
