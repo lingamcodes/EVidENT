@@ -5,10 +5,14 @@
 --
 -- All fake logins: <username>@example.com / TestPass123!
 -- example.com is reserved for testing, so no real email is ever sent.
+-- Real accounts already on dev (sign up in the app first) get friends, invites and a past
+-- event with the fake ones; Isaac's account gets the fullest set.
 
 do $$
 declare
   me uuid := (select id from auth.users where email = 'serjanling03@gmail.com');
+  -- Other real accounts on dev (e.g. a cofounder): they get the basics too (see below).
+  other uuid;
   pw text := extensions.crypt('TestPass123!', extensions.gen_salt('bf'));
 
   sundown uuid := 'f0000000-0000-4000-8000-000000000001';
@@ -287,6 +291,35 @@ begin
       where r.event_id = my_event and r.status = 'yes';
     end if;
   end if;
+
+  -- ── Every other real account (e.g. a cofounder): friends, follows, a pending
+  --    request and a few invites, so their Home isn't empty. Real↔real friendships
+  --    are left as they are (fake accounts are the only ones deleted above).
+  for other in
+    select id from public.users
+    where id::text not like 'f0000000-0000-4000-8000-%' and id is distinct from me and onboarded_at is not null
+  loop
+    insert into public.follows (follower_id, target_id, created_at) values
+      (other, sundown, now() - interval '7 days'),
+      (other, kopi, now() - interval '7 days'),
+      (other, rachel, now() - interval '6 days'),
+      (other, mei, now() - interval '6 days'),
+      (rachel, other, now() - interval '6 days'),
+      (mei, other, now() - interval '5 days'),
+      -- Dev has asked them to be friends (Home → Friends: Accept / Decline)
+      (dev, other, now() - interval '2 hours')
+    on conflict do nothing;
+    insert into public.event_invites (event_id, invitee_id, invited_by)
+    select v.event_id, other, v.invited_by
+    from (values (e_kopi, kopi), (e_supper, rachel), (e_concert, hall), (e_5k, rachel),
+                 (e_hike, rachel), (e_kallang, arjun), (e_pottery, mei), (e_hawker, dev),
+                 (e_cleanup, sundown), (e_quiz, hall)) v(event_id, invited_by)
+    where exists (select 1 from public.events e where e.id = v.event_id)
+    on conflict do nothing;
+    insert into public.rsvps (event_id, user_id, status, created_at, updated_at)
+    values (e_past, other, 'yes', now() - interval '8 days', now() - interval '8 days')
+    on conflict do nothing;
+  end loop;
 
   -- ── Map spots for the Planner map (approximate real places) ───────────
   update public.events e set location_lat = v.lat, location_lng = v.lng
