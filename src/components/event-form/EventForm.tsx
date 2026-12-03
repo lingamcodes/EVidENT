@@ -7,6 +7,7 @@ import {
   deleteEvent,
   hasStarted,
   googleMapsSearchUrl,
+  isPlaceTbc,
   inviteLink,
   pickAndUploadCover,
   rsvpByConflict,
@@ -301,15 +302,22 @@ export function EventForm({ initial }: Props) {
           options={[
             { key: 'place', label: 'Place' },
             { key: 'online', label: 'Online' },
-            { key: 'tbc', label: 'To be confirmed' },
           ]}
           value={form.locationType}
           onChange={(v) => set('locationType', v)}
         />
         {form.locationType === 'place' && (
           <>
-            <Input value={form.location} onChangeText={(v) => set('location', v)} placeholder="Address or place" error={errors.location} />
-            <LocationPicker place={form.location} coords={form.coords} onChange={(c) => set('coords', c)} />
+            <Input
+              value={form.location}
+              onChangeText={(v) => set('location', v)}
+              placeholder="Address or place (or TBC)"
+              error={errors.location}
+            />
+            {/* "TBC": nothing to find on the map yet. */}
+            {!isPlaceTbc(form.location) && (
+              <LocationPicker place={form.location} coords={form.coords} onChange={(c) => set('coords', c)} />
+            )}
             <View style={styles.row}>
               <View style={styles.flex}>
                 <Input
@@ -342,11 +350,6 @@ export function EventForm({ initial }: Props) {
             error={errors.location}
             hint="Only you and guests who are going can see the link."
           />
-        )}
-        {form.locationType === 'tbc' && (
-          <Text variant="small" tone="muted">
-            Guests see "Place to be confirmed". We'll remind you to add it before the day.
-          </Text>
         )}
       </View>
 

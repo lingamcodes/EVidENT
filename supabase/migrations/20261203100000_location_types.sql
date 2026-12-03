@@ -1,6 +1,6 @@
 -- WHERE: a place, online, or to be confirmed.
---   • events.location_type 'place' (as before) | 'online' | 'tbc'. Publishing never
---     insists on a place; the app reminds hosts of 'tbc' events instead.
+--   • events.location_type 'place' (as before) | 'online'. A place not known yet is
+--     typed as "TBC" (the app spots it: no map pin, and it reminds the host).
 --     Online events store location = 'Online' so every card reads naturally.
 --   • event_links: the online event's link (https only). Readable only by the host
 --     and confirmed-going guests (a meeting link shouldn't leak to everyone who can
@@ -9,10 +9,10 @@
 --     pin (trigger) or online link (save_event) changes, so guests see "Updated".
 
 alter table public.events
-  add column location_type text not null default 'place' check (location_type in ('place', 'online', 'tbc')),
+  add column location_type text not null default 'place' check (location_type in ('place', 'online')),
   add column location_updated_at timestamptz;
 
--- Publishing needs a date, and a place only when "Where" is a place.
+-- Publishing needs a date, and a place unless it's online.
 alter table public.events drop constraint events_published_complete;
 alter table public.events add constraint events_published_complete
   check (status = 'draft' or (date_time is not null and (location_type <> 'place' or coalesce(location, '') <> '')));

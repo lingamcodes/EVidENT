@@ -853,9 +853,12 @@ const JPEG = Buffer.from(
     const soon = new Date(Date.now() + 3 * 86400e3).toISOString();
     const save = (who, ev) => who.rpc('save_event', { p_event: { status: 'published', visibility: 'public', date_time: soon, ...ev }, p_questions: [] });
 
-    const { data: tbcId, error: tbcErr } = await save(hall, { title: 'TBC test', location_type: 'tbc' });
-    const { data: tbc } = await hall.from('events').select('location, location_type').eq('id', tbcId).single();
-    check('An event can be published with the place to be confirmed', !tbcErr && tbc?.location === null && tbc.location_type === 'tbc', errMsg(tbcErr));
+    const { data: tbcId, error: tbcErr } = await save(hall, { title: 'TBC test', location_type: 'place', location: 'TBC' });
+    check('An event can be published with the place as "TBC"', !tbcErr, errMsg(tbcErr));
+    const { error: noPlace } = await save(hall, { title: 'No place', location_type: 'place' });
+    check('…but not with no place at all (unless it is online)', !!noPlace, errMsg(noPlace));
+    const { error: oldTbc } = await save(hall, { title: 'Old TBC', location_type: 'tbc' });
+    check('"To be confirmed" is no longer a separate option', !!oldTbc, errMsg(oldTbc));
 
     const link = 'https://zoom.us/j/123456789';
     const { data: onId, error: onErr } = await save(hall, { title: 'Online test', location_type: 'online', location: 'Online', online_link: link });
@@ -877,7 +880,7 @@ const JPEG = Buffer.from(
 
     // "Place updated": only for published events, when the place actually changes.
     const { data: before } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();
-    await save(hall, { id: tbcId, title: 'TBC test', location_type: 'tbc' });
+    await save(hall, { id: tbcId, title: 'TBC test', location_type: 'place', location: 'TBC' });
     const { data: same } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();
     await save(hall, { id: tbcId, title: 'TBC test', location_type: 'place', location: 'UTown Green' });
     const { data: after } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();

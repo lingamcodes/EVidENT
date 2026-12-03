@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import MapView, { Marker, type MapMarker } from 'react-native-maps';
 
+import { isPlaceTbc } from '@/lib/events';
 import { formatTime } from '@/lib/format';
 import { SINGAPORE_REGION, singleSpotRegion } from '@/lib/maps';
 import { isFirm, onDay, plannerStatusLabel, sameDay, type PlannerEvent } from '@/lib/planner';
@@ -187,11 +188,13 @@ export function PlannerMap({ month, events, onOpenEvent }: Props) {
                   variant="table"
                   number={numbered ? i + 1 : undefined}
                   title={e.title}
-                  meta={[formatTime(new Date(e.date_time)), e.location_type === 'place' ? e.location : null].filter(Boolean).join(' · ')}
+                  meta={[formatTime(new Date(e.date_time)), e.location_type === 'place' && !isPlaceTbc(e.location) ? e.location : null]
+                    .filter(Boolean)
+                    .join(' · ')}
                   note={
                     e.location_type === 'online'
                       ? 'Online'
-                      : e.location_type === 'tbc' || !e.location
+                      : !e.location || isPlaceTbc(e.location)
                         ? 'Place TBC'
                         : e.lat === null
                           ? 'Not on map'

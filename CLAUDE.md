@@ -127,8 +127,9 @@ events
   ends_at, rsvp_by, map_link, status ('draft' | 'published'),
   allow_guest_invites, invite_code (unique), updated_at
   -- MVP uses 'public' and 'private' only; 'followers' reserved for v2
-  -- location_type 'place' | 'online' | 'tbc': only 'place' needs a location to publish
-  --   (online stores location = 'Online'; tbc = null + host reminders). Online links live
+  -- location_type 'place' | 'online': a place needs a location to publish; "TBC"/"TBA"
+  --   typed as the place = not known yet (isPlaceTbc: no pin, host reminders). Online
+  --   stores location = 'Online'. Online links live
   --   in event_links (readable by host + confirmed guests only). location_updated_at is
   --   set when a published event's place changes ("Updated" for guests).
   -- location_lat / location_lng: exact spot (both or neither), found by the phone's

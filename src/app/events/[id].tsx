@@ -32,6 +32,7 @@ import {
   directionsUrl,
   inviteLink,
   inviteToEvent,
+  isPlaceTbc,
   loadEventPage,
   loadFriends,
   loadMySentInvites,
@@ -393,7 +394,7 @@ export default function EventScreen() {
             </Text>
           ))}
         {/* Hosts: a nudge (never a block) to set the place, louder in the last 3 days. */}
-        {page.isHost && published && page.locationType === 'tbc' && !started && (
+        {page.isHost && published && page.locationType === 'place' && isPlaceTbc(page.location) && !started && (
           <Card tone={startsSoon ? 'sunken' : 'surface'}>
             <View style={{ gap: spacing.sm }}>
               <Text variant="bodyStrong">

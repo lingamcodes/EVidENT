@@ -11,12 +11,16 @@ export type Person = { id: string; name: string; username: string | null; avatar
 
 export type Coords = { latitude: number; longitude: number };
 
-/** Where an event happens: a place (with a map pin), online (a link), or to be confirmed. */
-export type LocationType = 'place' | 'online' | 'tbc';
+/** Where an event happens: a place (with a map pin) or online (a link). */
+export type LocationType = 'place' | 'online';
+
+/** A place typed as not known yet: "TBC", "TBA", "To be confirmed / announced". */
+export const isPlaceTbc = (location: string | null | undefined) =>
+  !!location && /^\s*(tbc|tba|to be (confirmed|announced|decided))\.?\s*$/i.test(location);
 
 /** What to show for "where" anywhere: the place, "Online", or "Place to be confirmed". */
 export const placeLabel = (type: LocationType | string | null | undefined, location: string | null | undefined) =>
-  type === 'online' ? 'Online' : type === 'tbc' || !location ? 'Place to be confirmed' : location;
+  type === 'online' ? 'Online' : !location || isPlaceTbc(location) ? 'Place to be confirmed' : location;
 
 /** Everything the create/edit form holds. Dates are split into day + time like the design. */
 export type EventForm = {
@@ -143,7 +147,7 @@ export function validateForPublish(form: EventForm): FormErrors {
   const rsvpConflict = rsvpByConflict(form);
   if (rsvpConflict) errors.rsvpBy = rsvpConflict;
   // A place needs its name; online and "to be confirmed" never block publishing.
-  if (form.locationType === 'place' && !form.location.trim()) errors.location = 'Where is it? Or choose "To be confirmed".';
+  if (form.locationType === 'place' && !form.location.trim()) errors.location = 'Where is it? (Not sure yet? Type TBC.)';
   if (form.locationType === 'online' && form.onlineLink.trim() && !/^https:\/\/\S+$/.test(normaliseLink(form.onlineLink))) {
     errors.location = 'Paste the full meeting link (https://…)';
   }
@@ -168,11 +172,11 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
     ends_at: endsAt(form)?.toISOString() ?? '',
     rsvp_by: rsvpBy(form)?.toISOString() ?? '',
     location_type: form.locationType,
-    location: form.locationType === 'online' ? 'Online' : form.locationType === 'tbc' ? '' : form.location.trim(),
+    location: form.locationType === 'online' ? 'Online' : form.location.trim(),
     map_link: form.locationType === 'place' ? form.mapLink.trim() : '',
     // Only with a place typed; a pin without a place isn't saved.
-    location_lat: form.locationType === 'place' && form.location.trim() && form.coords ? String(form.coords.latitude) : '',
-    location_lng: form.locationType === 'place' && form.location.trim() && form.coords ? String(form.coords.longitude) : '',
+    location_lat: form.locationType === 'place' && form.location.trim() && !isPlaceTbc(form.location) && form.coords ? String(form.coords.latitude) : '',
+    location_lng: form.locationType === 'place' && form.location.trim() && !isPlaceTbc(form.location) && form.coords ? String(form.coords.longitude) : '',
     online_link: form.locationType === 'online' ? normaliseLink(form.onlineLink) : '',
     cover_image: form.coverUrl ?? '',
     capacity: capacity(form)?.toString() ?? '',
@@ -256,7 +260,6 @@ export type MyEvent = {
   title: string;
   date_time: string | null;
   location: string | null;
-  /** 'tbc' = the host still needs to add the place (Home shows a reminder). */
   location_type: string;
   cover_image: string | null;
   status: string;

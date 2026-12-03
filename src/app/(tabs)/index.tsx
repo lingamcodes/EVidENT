@@ -25,7 +25,7 @@ import {
   Text,
 } from '@/components';
 import { useAuth } from '@/lib/auth';
-import { loadMyEvents, parseInviteCode, type MyEvent } from '@/lib/events';
+import { isPlaceTbc, loadMyEvents, parseInviteCode, type MyEvent } from '@/lib/events';
 import { needsReload } from '@/lib/freshness';
 import { profileHref, respondToRequest } from '@/lib/profiles';
 import {
@@ -343,7 +343,7 @@ export default function HomeScreen() {
                                 `${e.goingCount} going`,
                                 e.pendingCount ? `${e.pendingCount} pending` : null,
                                 // Reminder: the place still needs adding.
-                                e.location_type === 'tbc' ? 'Place TBC' : null,
+                                isPlaceTbc(e.location) ? 'Place TBC' : null,
                               ]
                                 .filter(Boolean)
                                 .join(' · ')
