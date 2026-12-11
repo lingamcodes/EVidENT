@@ -244,7 +244,7 @@ export default function EventScreen() {
   const when = formatEventWhen(page.dateTime, page.endsAt);
   const directions = directionsUrl(page);
   const share = () =>
-    Share.share({ message: `You're invited to ${page.title} on Evident: ${inviteLink(page.inviteCode)}` });
+    Share.share({ message: `You're invited to ${page.title} on Evlore: ${inviteLink(page.inviteCode)}` });
 
   // Guests who are going can invite friends to public events, or to private ones the host opened up.
   const canInvite = published && (page.visibility === 'public' || page.allowGuestInvites);

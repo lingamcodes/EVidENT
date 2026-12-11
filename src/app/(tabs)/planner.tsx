@@ -37,7 +37,7 @@ export default function PlannerScreen() {
   const { session, showNotice } = useAuth();
   const [syncing, setSyncing] = useState(false);
 
-  /** Hosting / going → the phone's "Evident" calendar (one way; adds, updates, removes). */
+  /** Hosting / going → the phone's "Evlore" calendar (one way; adds, updates, removes). */
   const sync = async () => {
     if (!session) return;
     setSyncing(true);
@@ -46,7 +46,7 @@ export default function PlannerScreen() {
       showNotice(
         n === null
           ? 'Allow calendar access in Settings to sync.'
-          : `Synced ${n} ${n === 1 ? 'event' : 'events'} to the Evident calendar on your phone.`,
+          : `Synced ${n} ${n === 1 ? 'event' : 'events'} to the Evlore calendar on your phone.`,
       );
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not sync your calendar.');

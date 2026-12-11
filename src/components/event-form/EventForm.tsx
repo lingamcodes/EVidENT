@@ -131,7 +131,7 @@ export function EventForm({ initial }: Props) {
   const shareInvite = async () => {
     if (!form.inviteCode) return;
     await Share.share({
-      message: `You're invited to ${form.title.trim() || 'my event'} on Evident: ${inviteLink(form.inviteCode)}`,
+      message: `You're invited to ${form.title.trim() || 'my event'} on Evlore: ${inviteLink(form.inviteCode)}`,
     });
   };
   const canShare = !!form.inviteCode && initial.status === 'published';

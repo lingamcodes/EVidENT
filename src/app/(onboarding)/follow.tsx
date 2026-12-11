@@ -86,7 +86,7 @@ export default function FollowStep() {
       <View style={{ gap: spacing.lg }}>
         {orgs === null && <Text variant="small" tone="muted">Loading clubs…</Text>}
         {orgs?.length === 0 && (
-          <Text variant="body" tone="muted">No clubs on Evident yet. You can follow them later from their profiles.</Text>
+          <Text variant="body" tone="muted">No clubs on Evlore yet. You can follow them later from their profiles.</Text>
         )}
         {orgs?.map((org) => {
           const isFollowing = following.has(org.id);
