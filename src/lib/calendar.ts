@@ -82,7 +82,7 @@ const storageKey = (userId: string) => `evident.calendarSync.${userId}`;
 const SYNC_PAST_MS = 30 * 24 * 60 * 60 * 1000;
 const SYNC_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
 
-/** Evident event → its phone event, and when it ends (so old ones aren't treated as removed). */
+/** Evlore event → its phone event, and when it ends (so old ones aren't treated as removed). */
 type SyncState = { calendarId?: string; events: Record<string, string>; ends?: Record<string, string> };
 
 async function readState(userId: string): Promise<SyncState> {
