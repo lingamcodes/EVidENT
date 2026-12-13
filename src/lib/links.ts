@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
 
-/** The Evident website (Vercel, `web/`): invite pages, Privacy Policy, Terms. */
+/** The Evlore website (Vercel, `web/`): invite pages, Privacy Policy, Terms. */
 export const siteUrl = (path: string) => {
   const base = process.env.EXPO_PUBLIC_INVITE_BASE_URL?.replace(/\/$/, '');
   return base ? `${base}${path}` : null;

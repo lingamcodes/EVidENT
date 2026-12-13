@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "evIDent",
+    "name": "Evlore",
     "slug": "evIDent",
     "owner": "meanddanzel",
     "version": "1.0.0",
@@ -44,7 +44,7 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "Evident checks your calendar for anything on at the same time when you say you're going. Nothing leaves your phone.",
+          "calendarPermission": "Evlore checks your calendar for anything on at the same time when you say you're going. Nothing leaves your phone.",
           "remindersPermission": false
         }
       ]

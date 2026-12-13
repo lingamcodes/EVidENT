@@ -97,8 +97,8 @@ export default function SettingsScreen() {
       <View style={{ gap: spacing.xs }}>
         <SectionHeader title="Support" />
         <View>
-          <ListRow label="Contact us" onPress={() => contact('Evident: question')} />
-          <ListRow label="Report a problem" onPress={() => contact('Evident: problem report')} divided />
+          <ListRow label="Contact us" onPress={() => contact('Evlore: question')} />
+          <ListRow label="Report a problem" onPress={() => contact('Evlore: problem report')} divided />
         </View>
       </View>
 

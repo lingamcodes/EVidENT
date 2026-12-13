@@ -71,12 +71,12 @@ export async function confirmNoClash(e: EventTimes): Promise<boolean> {
 }
 
 /* ── Sync to the phone's calendar ──────────────────────────────────────
- * One-way: everything you're hosting or going to goes into an "Evident" calendar on
+ * One-way: everything you're hosting or going to goes into an "Evlore" calendar on
  * the phone. Each sync adds new events, updates changed ones and removes ones you're
- * no longer going to. Which phone event belongs to which Evident event is kept on the
+ * no longer going to. Which phone event belongs to which Evlore event is kept on the
  * phone (AsyncStorage) — nothing is uploaded. */
 
-const CALENDAR_TITLE = 'Evident';
+const CALENDAR_TITLE = 'Evlore';
 const storageKey = (userId: string) => `evident.calendarSync.${userId}`;
 /** Synced window: recent past (so a just-finished event isn't yanked) to a year ahead. */
 const SYNC_PAST_MS = 30 * 24 * 60 * 60 * 1000;
@@ -94,7 +94,7 @@ async function readState(userId: string): Promise<SyncState> {
   }
 }
 
-/** The phone's "Evident" calendar, made the first time. */
+/** The phone's "Evlore" calendar, made the first time. */
 async function evidentCalendar(state: SyncState): Promise<string> {
   const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
   const existing =
@@ -117,7 +117,7 @@ async function evidentCalendar(state: SyncState): Promise<string> {
 }
 
 /**
- * Sync your Evident events into the phone's "Evident" calendar. Asks for calendar
+ * Sync your Evlore events into the phone's "Evlore" calendar. Asks for calendar
  * access if needed; returns null if it was refused, else how many events are synced.
  */
 export async function syncToPhoneCalendar(userId: string): Promise<number | null> {
@@ -149,7 +149,7 @@ export async function syncToPhoneCalendar(userId: string): Promise<number | null
         startDate: start,
         endDate: e.ends_at ? new Date(e.ends_at) : new Date(start.getTime() + DEFAULT_LENGTH_MS),
         location: e.location ?? '',
-        notes: e.status === 'hosting' ? 'Hosting · from Evident' : 'Going · from Evident',
+        notes: e.status === 'hosting' ? 'Hosting · from Evlore' : 'Going · from Evlore',
       };
       const known = state.calendarId === calendarId ? state.events[e.id] : undefined;
       let deviceId: string | null = null;

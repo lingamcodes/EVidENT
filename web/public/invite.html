@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>You're invited · Evident</title>
-  <meta name="description" content="You've been invited to an event on Evident.">
+  <title>You're invited · Evlore</title>
+  <meta name="description" content="You've been invited to an event on Evlore.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
@@ -39,7 +39,7 @@
 </head>
 <body>
   <main>
-    <div class="brand">Evident</div>
+    <div class="brand">Evlore</div>
 
     <p id="loading" class="note">Loading your invite…</p>
 
@@ -58,7 +58,7 @@
         <div id="where-wrap"><div class="eyebrow">Where</div><div class="value" id="where"></div></div>
       </div>
 
-      <a id="open" class="btn btn-primary" href="#">Open in Evident</a>
+      <a id="open" class="btn btn-primary" href="#">Open in Evlore</a>
       <a class="btn btn-secondary" href="#" id="get" aria-disabled="true">Get the app — coming soon</a>
       <div class="card" style="align-items:center;text-align:center">
         <div class="eyebrow">Already have the app?</div>
@@ -98,7 +98,7 @@
           if (!e || !e.title) return show('invalid');
 
           // textContent everywhere: event text is user-written, never trusted as HTML.
-          document.title = e.title + ' · Evident';
+          document.title = e.title + ' · Evlore';
           $('title').textContent = e.title;
           $('when').textContent = formatWhen(e.date_time);
           if (e.location) $('where').textContent = e.location; else $('where-wrap').hidden = true;

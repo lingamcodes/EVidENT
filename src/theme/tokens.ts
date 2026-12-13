@@ -1,5 +1,5 @@
 /**
- * Design tokens — the single source of truth for how Evident looks.
+ * Design tokens — the single source of truth for how Evlore looks.
  * Values come from the "Gen Z Event Management Design" in Claude Design.
  *
  * Rules:

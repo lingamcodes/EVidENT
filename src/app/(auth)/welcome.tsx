@@ -11,7 +11,7 @@ export default function WelcomeScreen() {
   return (
     <Screen>
       <View style={{ gap: spacing.sm, paddingTop: spacing.xxxl }}>
-        <Text variant="display">Evident</Text>
+        <Text variant="display">Evlore</Text>
         <Text variant="body" tone="muted">
           Plans, in one place. Host, join and remember the things your people do together.
         </Text>
