@@ -79,6 +79,7 @@ function RootNavigator() {
           <Stack.Screen name="events/[id]/edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="events/[id]/rsvp" />
           <Stack.Screen name="events/[id]/responses" />
+          <Stack.Screen name="events/[id]/announce" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="profile/[id]/index" />
           <Stack.Screen name="profile/[id]/followers" />
