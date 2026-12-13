@@ -27,6 +27,7 @@ import {
   Text,
   type MenuAnchor,
 } from '@/components';
+import { announceHref, deleteAnnouncement, loadAnnouncements, type Announcement } from '@/lib/announcements';
 import { useAuth } from '@/lib/auth';
 import {
   directionsUrl,
@@ -89,6 +90,9 @@ export default function EventScreen() {
   const [myPhotoTotal, setMyPhotoTotal] = useState(0);
   // Who you follow (individuals) — they come right after you in the participants row.
   const [friendIds, setFriendIds] = useState<Set<string>>(new Set());
+  // Host updates (newest first) and the one the host is about to delete.
+  const [announcements, setAnnouncements] = useState<Announcement[] | null>(null);
+  const [deletingAnnouncement, setDeletingAnnouncement] = useState<Announcement | null>(null);
 
   // Reload on focus so edits made in the editor show up when coming back.
   useFocusEffect(
@@ -102,6 +106,7 @@ export default function EventScreen() {
         .catch((e) => setError(e instanceof Error ? e.message : 'Could not load this event.'));
       loadEventSocial(id).then(setSocial).catch(() => setSocial(null));
       loadEventPhotos(id).then(setPhotos).catch(() => setPhotos([]));
+      loadAnnouncements(id).then(setAnnouncements).catch(() => setAnnouncements([]));
       loadMyPhotoCount(id).then(setMyPhotoTotal).catch(() => {});
       loadParticipants(id).then(setParticipants).catch(() => setParticipants([]));
       loadMySentInvites(id, userId).then(setSentInvites).catch(() => setSentInvites([]));
@@ -110,6 +115,18 @@ export default function EventScreen() {
         .catch(() => {});
     }, [id, userId]),
   );
+
+  const removeAnnouncement = async () => {
+    const target = deletingAnnouncement;
+    setDeletingAnnouncement(null);
+    if (!target) return;
+    try {
+      await deleteAnnouncement(target.id);
+      setAnnouncements((list) => list?.filter((a) => a.id !== target.id) ?? null);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not delete the update.');
+    }
+  };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const edit = () => router.push({ pathname: '/events/[id]/edit', params: { id } });
@@ -508,6 +525,43 @@ export default function EventScreen() {
         </View>
       )}
 
+      {published && (page.isHost || !!announcements?.length) && (
+        <>
+          <Divider fullBleed />
+          <View style={{ gap: spacing.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+              <Text variant="eyebrow">{`Updates from the host${announcements?.length ? ` · ${announcements.length}` : ''}`}</Text>
+              {page.isHost && (
+                <Button label="Post update" variant="secondary" size="sm" onPress={() => router.push(announceHref(id))} />
+              )}
+            </View>
+            {announcements?.length ? (
+              announcements.map((a) => (
+                <Card key={a.id}>
+                  <View style={{ gap: spacing.sm }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                      <Avatar name={a.poster?.name ?? page.host.name} uri={a.poster?.avatar_url ?? page.host.avatar_url} size="sm" />
+                      <View style={{ flex: 1 }}>
+                        <Text variant="label" numberOfLines={1}>{a.poster?.name ?? page.host.name}</Text>
+                        <Text variant="small" tone="subtle">{timeAgo(a.created_at)}</Text>
+                      </View>
+                      {page.isHost && (
+                        <Button label="Delete" variant="ghost" size="xs" onPress={() => setDeletingAnnouncement(a)} />
+                      )}
+                    </View>
+                    <Text variant="body" tone="strong">{a.content}</Text>
+                  </View>
+                </Card>
+              ))
+            ) : (
+              <Text variant="small" tone="muted">
+                Post changes, reminders or what to bring. Everyone who can see the event sees them here.
+              </Text>
+            )}
+          </View>
+        </>
+      )}
+
       {!!page.notes && (
         <>
           <Divider fullBleed />
@@ -593,6 +647,19 @@ export default function EventScreen() {
             showNotice(e instanceof Error ? e.message : 'Could not send the invites.');
           }
         }}
+      />
+
+      <Dialog
+        visible={!!deletingAnnouncement}
+        onClose={() => setDeletingAnnouncement(null)}
+        title="Delete this update?"
+        message="Guests won't see it on the event page any more."
+        actions={
+          <>
+            <Button label="Keep" variant="secondary" size="sm" onPress={() => setDeletingAnnouncement(null)} />
+            <Button label="Delete" variant="danger" size="sm" onPress={removeAnnouncement} />
+          </>
+        }
       />
 
       <Dialog
