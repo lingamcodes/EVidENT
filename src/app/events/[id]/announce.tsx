@@ -77,7 +77,7 @@ export default function AnnounceScreen() {
       <View style={{ gap: spacing.xs }}>
         <Text variant="display">Post an update</Text>
         <Text variant="body" tone="muted">
-          {`Everyone who can see ${page.title} sees this on the event page. Guests can't reply here.`}
+          {`Everyone who can see ${page.title} sees this on the event page, and guests who are going get a notification. They can't reply here.`}
         </Text>
       </View>
 

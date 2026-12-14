@@ -196,7 +196,10 @@ memories                   -- "Edit memory" (··· on your own Archive posts, h
   --   Once started, a published event's start is locked and it can't go back to draft
   --   (trigger lock_started_event); its end time can still change.
   -- photos per person per event: album + post-only ≤ 50 (my_event_photo_count);
-  --   a post shows ≤ 60. Leaving an event deletes your album photos (trigger).
+  --   a post shows ≤ 20 (save_memory). Choices order (private.memory_choices): your own
+  --   photos newest first, then the cover, then others' newest first; a post never edited
+  --   shows the first 20; new uploads past 20 wait unticked in Edit memory.
+  --   Leaving an event deletes your album photos (trigger).
   -- hidden: others don't see the post or count it; the owner sees it tagged.
   -- writes only via save_memory(event, hidden, photos); popup data via get_memory(event)
   -- choices = cover + your memory_photos + shared album (private.memory_choices)
@@ -207,13 +210,19 @@ memory_photos              -- your OWN photos of an event: only on your post, ne
   -- added via add_memory_photo(event, url) after uploading to Storage bucket
   --   'event-media' at <user_id>/<event_id>-<ts>-<n>.jpg (1600px JPEG)
 
-announcements
+announcements              -- host updates on the event page (src/lib/announcements.ts)
   id, event_id (→events), posted_by (→users), content, created_at
+  -- readable by anyone who can see the event; only the host posts/deletes.
+  --   content 1–1000 chars (check), ≤ 50 per event (trigger); only content is updatable.
+  --   Posting notifies guests going / waitlisted / maybe ('announcement' notifications).
 
 notifications
   id, user_id (→users), type, related_event_id, read (boolean), created_at
-  -- written by triggers only so far: 'photos_added' (one unread row per hosted event
-  --   while guest photos await review). Push provider still undecided.
+  announcement_id (→announcements, cascade)
+  -- written by triggers only: 'photos_added' (one unread row per hosted event while guest
+  --   photos await review) and 'announcement' (a host's update). Shown on the
+  --   Notifications screen (bell on Home, dot when unread; src/lib/notifications.ts).
+  --   Users may only update `read`. Push provider still undecided.
 
 seen_items                 -- Home badges: items viewed since the watermark (own rows only)
   user_id (→users), kind ('friends' | 'invites'), item_key, seen_at

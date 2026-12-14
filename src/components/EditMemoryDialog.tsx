@@ -28,7 +28,7 @@ type Props = {
 
 const COLUMNS = 3;
 /** Photos one post can show (matches save_memory). */
-const MAX_SHOWN = 60;
+const MAX_SHOWN = 20;
 
 /**
  * "Edit memory" on your own Archive post: hide it from others, add your own photos
@@ -52,7 +52,8 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged,
         setMemory(m);
         if (!m) return;
         const all = m.choices.map((c) => c.url);
-        setPicked(keepPicked ?? m.photos?.filter((u) => all.includes(u)) ?? all);
+        // Never edited: the first 20 (your own photos come first, then the cover, then others').
+        setPicked(keepPicked ?? m.photos?.filter((u) => all.includes(u)).slice(0, MAX_SHOWN) ?? all.slice(0, MAX_SHOWN));
       })
       .catch((e) => setError(e instanceof Error ? e.message : 'Could not load this memory.'));
   };
@@ -93,7 +94,12 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged,
         const added = m.choices.filter((c) => c.mine && !before.has(c.url)).map((c) => c.url);
         if (added.length) {
           setMemory(m);
-          setPicked([...picked, ...added].slice(0, MAX_SHOWN));
+          // Ticked while there's room; past 20 they wait, unticked, until you untick others.
+          const room = Math.max(0, MAX_SHOWN - picked.length);
+          setPicked([...picked, ...added.slice(0, room)]);
+          if (added.length > room) {
+            setError(`Your post shows ${MAX_SHOWN} photos. Untick some to show ${added.length - room === 1 ? 'the new one' : 'the new ones'}.`);
+          }
           onChanged();
         }
       }
@@ -145,8 +151,9 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged,
   const save = async () => {
     if (!eventId || !memory) return;
     const all = memory.choices.map((c) => c.url);
-    // Everything in the default order = no choice, so new photos keep showing up.
-    const isDefault = picked.length === all.length && picked.every((u, i) => u === all[i]);
+    // Exactly the default (first 20, in order) = no choice, so new photos keep showing up.
+    const dflt = all.slice(0, MAX_SHOWN);
+    const isDefault = picked.length === dflt.length && picked.every((u, i) => u === dflt[i]);
     setSaving(true);
     setError(undefined);
     try {

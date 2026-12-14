@@ -602,9 +602,11 @@ const JPEG = Buffer.from(
     const devOwn = devChoices?.choices?.filter((c) => c.mine) ?? [];
     check('Edit memory marks photos you added to the album as yours (removable), others not',
       devOwn.length === 1 && devOwn[0].source === 'album' && mem.choices.filter((c) => c.mine).length === 2
-      && mem.choices[0].source === 'cover', JSON.stringify(devChoices?.choices));
-    const cover = mem.choices[0].url;
-    const second = mem.choices[2].url;
+      // Your own photos first, then the cover, then everyone else's.
+      && mem.choices.find((c) => !c.mine)?.source === 'cover'
+      && mem.choices.findIndex((c) => !c.mine) === mem.choices.filter((c) => c.mine).length, JSON.stringify(devChoices?.choices));
+    const cover = mem.choices.find((c) => c.source === 'cover').url;
+    const second = mem.choices.filter((c) => c.source === 'album')[1].url;
 
     // Choose photos → only Rachel's post changes.
     const { error: chooseErr } = await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: [second, cover] });
@@ -861,6 +863,57 @@ const JPEG = Buffer.from(
     const followed = new Set((mine ?? []).map((r) => r.target_id));
     check("Orgs to follow leaves out orgs you follow", !suggErr && (sugg ?? []).every((o) => o.account_type === 'org' && !followed.has(o.id)),
       errMsg(suggErr));
+  }
+
+  // ── Updates + 20-photo posts (2026-12-14) ───────────────────────────
+  section = 'Updates & 20-photo posts';
+  {
+    const day = 86400e3;
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { title: 'Updates test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 4 * day).toISOString() },
+      p_questions: [],
+    });
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { error: longErr } = await hall.from('announcements').insert({ event_id: evId, posted_by: ID.hall, content: 'x'.repeat(1001) });
+    check('An update over 1000 characters is refused by the database', !!longErr, errMsg(longErr));
+    const { data: ann, error: postErr } = await hall.from('announcements').insert({ event_id: evId, posted_by: ID.hall, content: 'Room changed' }).select('id').single();
+    const { data: devN } = await dev.from('notifications').select('id, type').eq('related_event_id', evId);
+    const { data: rachelN } = await rachel.from('notifications').select('id').eq('related_event_id', evId);
+    check('Guests going get a notification for a host update (others don\'t)', !postErr && devN?.length === 1 && devN[0].type === 'announcement' && rachelN?.length === 0,
+      errMsg(postErr) || JSON.stringify({ devN, rachelN }));
+    const { error: forgeErr } = await hall.from('announcements').update({ posted_by: ID.dev }).eq('id', ann?.id);
+    check("A host can't change who an update says posted it", !!forgeErr, errMsg(forgeErr));
+    const { error: rewriteErr } = await dev.from('notifications').update({ type: 'other' }).eq('related_event_id', evId);
+    const { error: readErr } = await dev.from('notifications').update({ read: true }).eq('related_event_id', evId);
+    check('People can mark notifications read but not rewrite them', !!rewriteErr && !readErr, errMsg(rewriteErr) + ' ' + errMsg(readErr));
+    await hall.from('announcements').delete().eq('id', ann?.id);
+    const { data: devN2 } = await dev.from('notifications').select('id').eq('related_event_id', evId);
+    check('Deleting the update removes its notifications', devN2?.length === 0, JSON.stringify(devN2));
+    const rows = Array.from({ length: 51 }, (_, i) => ({ event_id: evId, posted_by: ID.hall, content: `Update ${i}` }));
+    let capErr = null, posted = 0;
+    for (const row of rows) {
+      const { error } = await hall.from('announcements').insert(row);
+      if (error) { capErr = error; break; }
+      posted++;
+    }
+    check('At most 50 updates per event', posted === 50 && !!capErr, `${posted} ${errMsg(capErr)}`);
+    await hall.from('events').delete().eq('id', evId);
+
+    // A post shows at most 20 photos; your own photos come first.
+    const { data: mem } = await dev.rpc('get_memory', { p_event: EV.past });
+    const urls = (mem?.choices ?? []).map((c) => c.url);
+    const firstNotMine = (mem?.choices ?? []).findIndex((c) => !c.mine);
+    const mineAfter = (mem?.choices ?? []).slice(Math.max(firstNotMine, 0)).some((c) => c.mine);
+    check('Edit memory lists your own photos first', firstNotMine === -1 || !mineAfter, JSON.stringify(mem?.choices?.map((c) => c.mine)));
+    if (urls.length > 20) {
+      const { error: tooMany } = await dev.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: urls.slice(0, 21) });
+      check('A post can show at most 20 photos', !!tooMany, errMsg(tooMany));
+    }
+    const { data: devPast } = await dev.rpc('get_profile_events', { p_user: ID.dev, p_when: 'past', p_limit: 100 });
+    const post = (devPast ?? []).find((e) => e.id === EV.past);
+    check("A post never edited shows at most 20 photos", !!post && (post.album?.length ?? 0) + (post.cover_image ? 1 : 0) <= 20,
+      JSON.stringify({ album: post?.album?.length, cover: !!post?.cover_image }));
   }
 
   // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──

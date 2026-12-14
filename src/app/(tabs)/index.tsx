@@ -27,6 +27,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { isPlaceTbc, loadMyEvents, parseInviteCode, type MyEvent } from '@/lib/events';
 import { needsReload } from '@/lib/freshness';
+import { loadUnreadCount } from '@/lib/notifications';
 import { profileHref, respondToRequest } from '@/lib/profiles';
 import {
   addSeenKeys,
@@ -177,6 +178,8 @@ export default function HomeScreen() {
   // ── Data ───────────────────────────────────────────────────────────────
   // Skip reloading if Home loaded under 30 s ago for this account and nothing changed.
   const loaded = useRef<{ userId?: string; at: number }>({ at: 0 });
+  // Unread notifications (hosts' updates, photos to review): a dot on the bell.
+  const [unread, setUnread] = useState(0);
   const reload = useCallback(() => {
     if (!userId) return;
     if (loaded.current.userId === userId && !needsReload(loaded.current.at)) return;
@@ -185,6 +188,7 @@ export default function HomeScreen() {
     loadMyEvents(userId).then(setHosting).catch(() => setHosting([]));
     loadFeed(FEED_LIMIT).then(setFeed).catch(() => setFeed([]));
     loadMyInvites().then(setInvites).catch(() => setInvites([]));
+    loadUnreadCount().then(setUnread).catch(() => {});
     Promise.all([loadSeenKeys('friends'), loadSeenKeys('invites')])
       .then(([friends, invitesSeen]) => setSeenKeys({ friends, invites: invitesSeen }))
       .catch(() => setSeenKeys({ friends: new Set(), invites: new Set() }));
@@ -290,7 +294,8 @@ export default function HomeScreen() {
                 <IconButton
                   icon={<Icon name={{ ios: 'bell', android: 'notifications' }} />}
                   onPress={() => router.push('/notifications')}
-                  accessibilityLabel="Notifications"
+                  showBadge={unread > 0}
+                  accessibilityLabel={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'}
                 />
               </View>
 

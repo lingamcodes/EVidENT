@@ -501,6 +501,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          announcement_id: string | null
           created_at: string
           id: string
           read: boolean
@@ -510,6 +511,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          announcement_id?: string | null
           created_at?: string
           id?: string
           read?: boolean
@@ -518,6 +520,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          announcement_id?: string | null
           created_at?: string
           id?: string
           read?: boolean
@@ -526,6 +529,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "notifications_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "notifications_related_event_id_fkey"
             columns: ["related_event_id"]
