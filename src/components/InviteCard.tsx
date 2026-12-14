@@ -8,7 +8,7 @@ import { Button } from './Button';
 import { CoverImage } from './CoverImage';
 import { Text } from './Text';
 
-type Status = 'yes' | 'no' | null;
+type Status = 'yes' | 'no' | 'requested' | 'refused' | null;
 
 type Props = {
   inviterName: string;
@@ -34,6 +34,9 @@ type Props = {
 const resultText: Record<Exclude<Status, null>, string> = {
   yes: "You're going",
   no: 'You declined',
+  // Events where the host approves each guest.
+  requested: 'Requested · waiting for the host',
+  refused: "Your request wasn't accepted this time",
 };
 
 /** Home "Invites" card (design 6b): who invited you, when/where, Accept · Decline, then Undo. */
@@ -139,7 +142,9 @@ export function InviteCard({
       ) : (
         <View style={[styles.actions, styles.result]}>
           <Text variant="label" tone={status === 'yes' ? 'success' : 'muted'}>{resultText[status]}</Text>
-          <Button label="Undo" variant="ghost" size="sm" onPress={onUndo} disabled={busy} />
+          {status !== 'refused' && (
+            <Button label={status === 'requested' ? 'Cancel' : 'Undo'} variant="ghost" size="sm" onPress={onUndo} disabled={busy} />
+          )}
         </View>
       )}
     </View>

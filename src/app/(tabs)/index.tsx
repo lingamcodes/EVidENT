@@ -224,6 +224,7 @@ export default function HomeScreen() {
       setInvites((list) => list?.map((i) => (i.event_id === invite.event_id ? { ...i, my_status: result.status } : i)) ?? null);
       setJustAnswered((set) => new Set(set).add(invite.event_id));
       if (result.waitlisted) showNotice(`The event is full — you're #${result.waitlist_rank} on the waitlist.`);
+      if (result.status === 'requested' && status === 'yes') showNotice('Requested · waiting for the host');
       loadMyGoing().then(setGoing).catch(() => {});
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not save your reply.');

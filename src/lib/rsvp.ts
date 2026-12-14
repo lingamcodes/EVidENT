@@ -42,6 +42,8 @@ export type EventSocial = {
   my_waitlist_rank: number;
   rsvp_open: boolean;
   has_questions: boolean;
+  /** The host approves each guest (and didn't invite you directly): "Ask to join". */
+  needs_approval: boolean;
 };
 
 /** Counts, "people you follow going" and your own RSVP — null if you can't see the event. */
@@ -208,3 +210,13 @@ export function missingAnswers(questions: GuestQuestion[], answers: Answers) {
     return q.type === 'short' ? !a?.text.trim() : !a?.optionIds.length;
   }).length;
 }
+
+/** Host approval: accept (going, or the waitlist if full) or decline someone's request. */
+export async function respondToJoinRequest(eventId: string, userId: string, accept: boolean): Promise<void> {
+  const { error } = await supabase.rpc('respond_to_join_request', { p_event: eventId, p_user: userId, p_accept: accept });
+  if (error) throw error;
+  markDataChanged();
+}
+
+/** What a guest sees once a request was declined, or wasn't answered in time. */
+export const requestNotAcceptedText = (title: string) => `Your request for ${title} wasn't accepted this time`;

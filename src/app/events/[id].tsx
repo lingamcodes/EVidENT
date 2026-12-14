@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { FlatList, Linking, Pressable, ScrollView, Share, View } from 'react-native';
 
 import {
@@ -57,13 +57,25 @@ import { PREVIEW_COUNT } from '@/lib/lists';
 import { profileHref } from '@/lib/profiles';
 import { reportHref } from '@/lib/safety';
 import { loadResponses, responsesHref, type EventResponses } from '@/lib/responses';
-import { loadEventSocial, loadParticipants, rsvpHref, setRsvp, socialLine, type EventSocial, type FriendGoing, type RsvpStatus } from '@/lib/rsvp';
+import {
+  loadEventSocial,
+  loadParticipants,
+  requestNotAcceptedText,
+  respondToJoinRequest,
+  rsvpHref,
+  setRsvp,
+  socialLine,
+  type EventSocial,
+  type FriendGoing,
+  type RsvpStatus,
+} from '@/lib/rsvp';
 import { sizes, spacing } from '@/theme/tokens';
 
 /** Event page (design 11a). The host sees guests + Edit event; the editor opens from here. */
 export default function EventScreen() {
   // review=1: opened from "Review" on Home — open the first new photo.
-  const { id, review } = useLocalSearchParams<{ id: string; review?: string }>();
+  // requests=1: opened from a "people asked to join" notification — open the guest list.
+  const { id, review, requests } = useLocalSearchParams<{ id: string; review?: string; requests?: string }>();
   const { session, showNotice } = useAuth();
   const userId = session?.user.id;
 
@@ -84,6 +96,9 @@ export default function EventScreen() {
   const [photos, setPhotos] = useState<EventPhoto[] | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const reviewOpened = useRef(false);
+  const requestsOpened = useRef(false);
+  // The request being answered (Accept / Decline), so its buttons show as busy.
+  const [answering, setAnswering] = useState<string | null>(null);
   // Upload progress ("Adding 2 of 5…"); null when not adding.
   const [addingPhotos, setAddingPhotos] = useState<{ done: number; total: number } | null>(null);
   // Album + post-only photos you've added (the 50 limit counts both).
@@ -101,6 +116,10 @@ export default function EventScreen() {
       loadEventPage(id, userId)
         .then((p) => {
           setPage(p);
+          if (requests === '1' && p.isHost && p.requests.length && !requestsOpened.current) {
+            requestsOpened.current = true;
+            setGuestsOpen(true);
+          }
           if (p.isHost) loadResponses(id).then(setResponses).catch(() => setResponses(null));
         })
         .catch((e) => setError(e instanceof Error ? e.message : 'Could not load this event.'));
@@ -131,6 +150,21 @@ export default function EventScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const edit = () => router.push({ pathname: '/events/[id]/edit', params: { id } });
   const openAnswers = () => router.push(rsvpHref(id));
+
+  /** Host approval: Accept → going (or the waitlist if full); Decline → they're told. */
+  const answerRequest = async (person: Person, accept: boolean) => {
+    setAnswering(person.id);
+    try {
+      await respondToJoinRequest(id, person.id, accept);
+      if (userId) setPage(await loadEventPage(id, userId));
+      setSocial(await loadEventSocial(id));
+      showNotice(accept ? `${person.name.split(' ')[0]} is in.` : `Declined ${person.name.split(' ')[0]}'s request.`);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not answer that request.');
+    } finally {
+      setAnswering(null);
+    }
+  };
   const openProfile = (userId: string) => router.push(profileHref(userId));
 
   /** Guest RSVP. "I'm going" on an event with questions opens the questionnaire instead. */
@@ -156,6 +190,7 @@ export default function EventScreen() {
       setSocial(await loadEventSocial(id));
       loadParticipants(id).then(setParticipants).catch(() => setParticipants([]));
       if (result.waitlisted && !wasGoing) showNotice(`The event is full — you're #${result.waitlist_rank} on the waitlist.`);
+      if (result.status === 'requested' && status === 'yes') showNotice('Requested · waiting for the host');
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not save your RSVP.');
     } finally {
@@ -300,6 +335,7 @@ export default function EventScreen() {
   const guestSummary = [
     `${page.going.length} going`,
     page.pending.length ? `${page.pending.length} pending` : null,
+    page.requests.length ? `${page.requests.length} asked to join` : null,
   ].filter(Boolean).join(' · ');
   const guestDetail = page.going.length
     ? `${goingNames.join(', ')}${othersGoing > 0 ? ` + ${othersGoing} more` : ''} going`
@@ -336,6 +372,7 @@ export default function EventScreen() {
           </>
         ) : social ? (
           <GuestFooter
+            title={page.title}
             social={social}
             busy={replying}
             onRespond={respond}
@@ -736,11 +773,31 @@ export default function EventScreen() {
               {page.going.length} of {page.capacity} spots filled
             </Text>
           )}
+          {page.requests.length > 0 && (
+            <View style={{ gap: spacing.sm }}>
+              <GuestGroup
+                onOpen={(id) => { setGuestsOpen(false); openProfile(id); }}
+                title="Asked to join"
+                people={page.requests}
+                action={(p) => (
+                  <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+                    <Button label="Accept" size="sm" onPress={() => answerRequest(p, true)} disabled={answering === p.id} />
+                    <Button label="Decline" variant="secondary" size="sm" onPress={() => answerRequest(p, false)} disabled={answering === p.id} />
+                  </View>
+                )}
+              />
+              {social?.has_questions && (
+                <View style={{ alignItems: 'flex-start' }}>
+                  <Button label="See their answers" variant="ghost" size="sm" onPress={() => { setGuestsOpen(false); router.push(responsesHref(id)); }} />
+                </View>
+              )}
+            </View>
+          )}
           <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Going" people={page.going} />
           <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Waitlist" people={page.waitlist} />
           <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Invited, no reply yet" people={page.pending} />
           <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Can't go" people={page.notGoing} />
-          {!page.going.length && !page.waitlist.length && !page.pending.length && !page.notGoing.length && (
+          {!page.going.length && !page.waitlist.length && !page.pending.length && !page.notGoing.length && !page.requests.length && (
             <Text variant="body" tone="muted">No guests yet. Invite people from Edit event, or share the link.</Text>
           )}
         </ScrollView>
@@ -749,7 +806,18 @@ export default function EventScreen() {
   );
 }
 
-function GuestGroup({ title, people, onOpen }: { title: string; people: Person[]; onOpen: (id: string) => void }) {
+function GuestGroup({
+  title,
+  people,
+  onOpen,
+  action,
+}: {
+  title: string;
+  people: Person[];
+  onOpen: (id: string) => void;
+  /** e.g. Accept / Decline on requests. */
+  action?: (p: Person) => ReactNode;
+}) {
   const [showAll, setShowAll] = useState(false);
   if (!people.length) return null;
   const shown = showAll ? people : people.slice(0, PREVIEW_COUNT);
@@ -757,9 +825,14 @@ function GuestGroup({ title, people, onOpen }: { title: string; people: Person[]
     <View style={{ gap: spacing.sm }}>
       <Text variant="eyebrow">{`${title} · ${people.length}`}</Text>
       {shown.map((p) => (
-        <Pressable key={p.id} onPress={() => onOpen(p.id)} accessibilityRole="button" accessibilityLabel={p.name}>
-          <PersonRow name={p.name} avatarUrl={p.avatar_url} subtitle={p.username ? `@${p.username}` : undefined} />
-        </Pressable>
+        <PersonRow
+          key={p.id}
+          onPress={() => onOpen(p.id)}
+          name={p.name}
+          avatarUrl={p.avatar_url}
+          subtitle={p.username ? `@${p.username}` : undefined}
+          action={action?.(p)}
+        />
       ))}
       {people.length > shown.length && (
         <View style={{ alignItems: 'flex-start' }}>
@@ -779,10 +852,22 @@ type GuestProps = {
   onOpenAnswers: () => void;
 };
 
-/** Pinned button for guests (design 4c): I'm going, or You're going (menu). */
-function GuestFooter({ social, busy, onRespond, onOpenAnswers, onLeave }: GuestProps & { onLeave: () => void }) {
+/**
+ * Pinned button for guests (design 4c): I'm going (or Ask to join, when the host approves
+ * each guest), then You're going / Requested (menu).
+ */
+function GuestFooter({ title, social, busy, onRespond, onOpenAnswers, onLeave }: GuestProps & { title: string; onLeave: () => void }) {
   const status = social.my_status;
   const waitlisted = status === 'yes' && social.my_waitlist_rank > 0;
+
+  // Declined, or still waiting when requests closed: the same words either way.
+  if (status === 'refused' || (status === 'requested' && !social.rsvp_open)) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        <Text variant="label" tone="muted" align="center">{requestNotAcceptedText(title)}</Text>
+      </View>
+    );
+  }
 
   if (!social.rsvp_open && status !== 'yes') {
     return (
@@ -803,8 +888,17 @@ function GuestFooter({ social, busy, onRespond, onOpenAnswers, onLeave }: GuestP
             onOpenAnswers={onOpenAnswers}
             onLeave={onLeave}
           />
+        ) : status === 'requested' ? (
+          <GoingButton
+            label="Requested · waiting for the host"
+            leaveLabel="Cancel request"
+            hasQuestions={social.has_questions}
+            busy={busy}
+            onOpenAnswers={onOpenAnswers}
+            onLeave={() => onRespond(null)}
+          />
         ) : (
-          <Button label="I'm going" onPress={() => onRespond('yes')} loading={busy} fullWidth />
+          <Button label={social.needs_approval ? 'Ask to join' : "I'm going"} onPress={() => onRespond('yes')} loading={busy} fullWidth />
         )}
       </View>
     </>
@@ -814,12 +908,14 @@ function GuestFooter({ social, busy, onRespond, onOpenAnswers, onLeave }: GuestP
 /** "You're going": darkens the screen and offers Leave event · Edit response · Cancel. */
 function GoingButton({
   label,
+  leaveLabel = 'Leave event',
   hasQuestions,
   busy,
   onOpenAnswers,
   onLeave,
 }: {
   label: string;
+  leaveLabel?: string;
   hasQuestions: boolean;
   busy: boolean;
   onOpenAnswers: () => void;
@@ -844,7 +940,7 @@ function GoingButton({
         anchor={anchor}
         direction="up"
         items={[
-          { label: 'Leave event', onPress: onLeave, tone: 'danger' },
+          { label: leaveLabel, onPress: onLeave, tone: 'danger' },
           // Greyed out when the event has no questionnaire (nothing to edit).
           { label: 'Edit response', onPress: onOpenAnswers, disabled: !hasQuestions },
           { label: 'Cancel', onPress: () => {} },
@@ -857,8 +953,8 @@ function GoingButton({
 /** Your current reply on the page, with ways to change it. */
 function GuestStatus({ social, busy, onRespond }: Omit<GuestProps, 'onOpenAnswers'>) {
   const status = social.my_status;
-  // Going: the footer's "You're going" menu covers editing answers and leaving.
-  if (!status || status === 'yes') return null;
+  // Going / asked to join: the footer covers editing answers, leaving and cancelling.
+  if (!status || status === 'yes' || status === 'requested' || status === 'refused') return null;
 
   // ("maybe" is no longer accepted; anything else here is a "no".)
   const line = 'You left this event';

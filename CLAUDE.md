@@ -134,7 +134,7 @@ events
   cover_image, capacity, visibility ('public' | 'followers' | 'private'),
   paynow_amount, paynow_reference, external_chat_link, created_at,
   ends_at, rsvp_by, map_link, status ('draft' | 'published'),
-  allow_guest_invites, invite_code (unique), updated_at
+  allow_guest_invites, invite_code (unique), updated_at, approve_guests
   -- MVP uses 'public' and 'private' only; 'followers' reserved for v2
   -- location_type 'place' | 'online': a place needs a location to publish; "TBC"/"TBA"
   --   typed as the place = not known yet (isPlaceTbc: no pin, host reminders). Online
@@ -157,8 +157,15 @@ event_invites              -- who can see/join a private event
 
 rsvps
   id, event_id (→events), user_id (→users),
-  status ('yes' | 'no'; 'maybe' is refused by a check since 2026-12-14), waitlist_position,
-  created_at, updated_at
+  status ('yes' | 'no' | 'requested' | 'refused'; 'maybe' is refused by a check since
+  2026-12-14), waitlist_position, created_at, updated_at
+  -- host approval (events.approve_guests, on by default; "Approve each guest" in the form):
+  --   "Ask to join" / the questionnaire makes a 'requested' row (no spot, answers kept).
+  --   People the host invited directly skip it (private.needs_approval). The host answers
+  --   with respond_to_join_request: accept → going (waitlist if full), decline → 'refused'
+  --   (can't ask again). Requests close at RSVP-by / start; unanswered ones read like a
+  --   decline ("Your request for X wasn't accepted this time"). Turning approval off lets
+  --   everyone waiting in. Notifications: join_requests (host), request_accepted/declined.
   -- written ONLY via RPC set_rsvp(event, status|null): visibility, RSVP-by,
   --   start time, capacity → waitlist (waitlist_position), auto-promotion.
   --   Guests can't insert/update/delete directly; hosts may update/delete.
@@ -221,8 +228,10 @@ announcements              -- host updates on the event page (src/lib/announceme
 notifications
   id, user_id (→users), type, related_event_id, read (boolean), created_at
   announcement_id (→announcements, cascade)
-  -- written by triggers only: 'photos_added' (one unread row per hosted event while guest
-  --   photos await review) and 'announcement' (a host's update). Shown on the
+  -- written by triggers / definer functions only: 'photos_added' (one unread row per
+  --   hosted event while guest photos await review), 'announcement' (a host's update),
+  --   'join_requests' (one unread row per hosted event while requests wait),
+  --   'request_accepted' / 'request_declined'. Shown on the
   --   Notifications screen (bell on Home, dot when unread; src/lib/notifications.ts).
   --   Users may only update `read`. Push provider still undecided.
 

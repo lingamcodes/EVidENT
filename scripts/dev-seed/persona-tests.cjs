@@ -194,7 +194,7 @@ const JPEG = Buffer.from(
   {
     const day = 86400000;
     const { data: evId, error } = await arjun.rpc('save_event', {
-      p_event: {
+      p_event: { approve_guests: false,
         title: 'Deadline test', status: 'published', visibility: 'public', location: 'Somewhere',
         date_time: new Date(Date.now() + 5 * day).toISOString(), rsvp_by: new Date(Date.now() - day).toISOString(),
       },
@@ -207,7 +207,7 @@ const JPEG = Buffer.from(
     const { data: rInvites } = await rachel.rpc('get_my_invites');
     check("…and the closed invite isn't in her Invites", !(rInvites ?? []).some((i) => i.event_id === evId));
     const { error: bad } = await arjun.rpc('save_event', {
-      p_event: { title: 'Bad', status: 'published', visibility: 'public', location: 'X',
+      p_event: { approve_guests: false, title: 'Bad', status: 'published', visibility: 'public', location: 'X',
         date_time: new Date(Date.now() + day).toISOString(), rsvp_by: new Date(Date.now() + 3 * day).toISOString() },
       p_questions: [],
     });
@@ -228,7 +228,7 @@ const JPEG = Buffer.from(
       .from('event_questions').select('id, text, type, position, event_question_options(id, label, position)')
       .eq('event_id', EV.fiveK).order('position');
     const { error } = await sundown.rpc('save_event', {
-      p_event: { id: ev.id, title: ev.title + ' (edited)', status: 'published', visibility: 'public',
+      p_event: { approve_guests: false, id: ev.id, title: ev.title + ' (edited)', status: 'published', visibility: 'public',
         location: ev.location, date_time: ev.date_time, ends_at: ev.ends_at ?? '', cover_image: ev.cover_image ?? '' },
       p_questions: qs.map((q) => ({ id: q.id, text: q.text, type: q.type,
         options: q.event_question_options.map((o) => ({ id: o.id, label: o.label })) })),
@@ -363,7 +363,7 @@ const JPEG = Buffer.from(
     check('Questions carry the Important flag (off by default)', qs?.length && qs.every((q) => q.important === false), JSON.stringify(qs));
 
     const { data: newId, error: saveErr } = await rachel.rpc('save_event', {
-      p_event: { title: 'Responses test', status: 'draft', visibility: 'public' },
+      p_event: { approve_guests: false, title: 'Responses test', status: 'draft', visibility: 'public' },
       p_questions: [
         { text: 'Allergies?', type: 'short', important: true, options: [] },
         { text: 'Shirt size', type: 'mc', options: [{ label: 'S' }, { label: 'M' }] },
@@ -373,7 +373,7 @@ const JPEG = Buffer.from(
     check('Host marks a question Important and it saves', !saveErr && saved?.[0]?.important === true && saved?.[1]?.important === false, errMsg(saveErr) || JSON.stringify(saved));
     const { data: qid } = await rachel.from('event_questions').select('id').eq('event_id', newId).eq('position', 1).single();
     await rachel.rpc('save_event', {
-      p_event: { id: newId, title: 'Responses test', status: 'draft', visibility: 'public' },
+      p_event: { approve_guests: false, id: newId, title: 'Responses test', status: 'draft', visibility: 'public' },
       p_questions: [{ id: qid?.id, text: 'Shirt size', type: 'mc', important: true, options: [{ label: 'S' }] }],
     });
     const { data: edited } = await rachel.from('event_questions').select('text, important').eq('event_id', newId);
@@ -832,7 +832,7 @@ const JPEG = Buffer.from(
     const day = 86400e3;
     // A guest who blocks the host: the host still sees (and can review) their photos.
     const { data: evId } = await hall.rpc('save_event', {
-      p_event: { title: 'Block test', status: 'published', visibility: 'public', location: 'Somewhere',
+      p_event: { approve_guests: false, title: 'Block test', status: 'published', visibility: 'public', location: 'Somewhere',
         date_time: new Date(Date.now() + 3 * day).toISOString() },
       p_questions: [],
     });
@@ -872,7 +872,7 @@ const JPEG = Buffer.from(
   {
     const day = 86400e3;
     const { data: evId } = await hall.rpc('save_event', {
-      p_event: { title: 'Updates test', status: 'published', visibility: 'public', location: 'Somewhere',
+      p_event: { approve_guests: false, title: 'Updates test', status: 'published', visibility: 'public', location: 'Somewhere',
         date_time: new Date(Date.now() + 4 * day).toISOString() },
       p_questions: [],
     });
@@ -917,6 +917,66 @@ const JPEG = Buffer.from(
       JSON.stringify({ album: post?.album?.length, cover: !!post?.cover_image }));
   }
 
+  // ── Host approval (2026-12-14) ──────────────────────────────────────
+  section = 'Host approval';
+  {
+    const day = 86400e3;
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { title: 'Approval test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), capacity: '1' },
+      p_questions: [],
+    });
+    const { data: ev } = await hall.from('events').select('approve_guests').eq('id', evId).single();
+    check('New events approve each guest by default', ev?.approve_guests === true, JSON.stringify(ev));
+    const { data: soc } = await dev.rpc('get_event_social', { p_event_id: evId });
+    const { data: ask } = await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { data: devSoc } = await dev.rpc('get_event_social', { p_event_id: evId });
+    check('"Ask to join" makes a request, not a spot', soc?.needs_approval === true && ask?.status === 'requested'
+      && devSoc?.going_count === 0, JSON.stringify({ ask, going: devSoc?.going_count }));
+    const { data: hostN } = await hall.from('notifications').select('type, read').eq('related_event_id', evId);
+    check('The host is told someone asked', hostN?.some((n) => n.type === 'join_requests' && !n.read), JSON.stringify(hostN));
+    const { error: notHost } = await rachel.rpc('respond_to_join_request', { p_event: evId, p_user: ID.dev, p_accept: true });
+    check('Only the host can answer requests', !!notHost, errMsg(notHost));
+    const { error: forced } = await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'requested' });
+    check("Guests can't set request states themselves", !!forced, errMsg(forced));
+
+    await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    await arjun.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { error: accErr } = await hall.rpc('respond_to_join_request', { p_event: evId, p_user: ID.dev, p_accept: true });
+    const { data: devAfter } = await dev.rpc('get_event_social', { p_event_id: evId });
+    const { data: devN } = await dev.from('notifications').select('type').eq('related_event_id', evId);
+    check('Accepting lets them in, and tells them', !accErr && devAfter?.my_status === 'yes' && devAfter?.my_waitlist_rank === 0
+      && devN?.some((n) => n.type === 'request_accepted'), errMsg(accErr) || JSON.stringify({ devAfter, devN }));
+    await hall.rpc('respond_to_join_request', { p_event: evId, p_user: ID.rachel, p_accept: true });
+    const { data: rachelSoc } = await rachel.rpc('get_event_social', { p_event_id: evId });
+    check('Accepting when full puts them on the waitlist', rachelSoc?.my_status === 'yes' && rachelSoc?.my_waitlist_rank === 1,
+      JSON.stringify(rachelSoc));
+
+    const { error: decErr } = await hall.rpc('respond_to_join_request', { p_event: evId, p_user: ID.arjun, p_accept: false });
+    const { error: again } = await arjun.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { data: arjunN } = await arjun.from('notifications').select('type').eq('related_event_id', evId);
+    check("Declined: they're told, and can't ask again", !decErr && !!again && arjunN?.some((n) => n.type === 'request_declined'),
+      errMsg(decErr) || errMsg(again));
+    const { data: hostN2 } = await hall.from('notifications').select('type, read').eq('related_event_id', evId).eq('type', 'join_requests');
+    check("The host's request notification is read once none are waiting", hostN2?.every((n) => n.read), JSON.stringify(hostN2));
+
+    // Invited by the host: already in. Turning approval off lets everyone waiting in.
+    await hall.from('event_invites').insert({ event_id: evId, invitee_id: ID.mei, invited_by: ID.hall });
+    const { data: meiSoc } = await mei.rpc('get_event_social', { p_event_id: evId });
+    check('People the host invited skip approval', meiSoc?.needs_approval === false, JSON.stringify(meiSoc));
+    const { data: ev2 } = await hall.rpc('save_event', {
+      p_event: { title: 'Approval test 2', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString() },
+      p_questions: [],
+    });
+    await kopi.rpc('set_rsvp', { p_event_id: ev2, p_status: 'yes' });
+    const { data: full2 } = await hall.from('events').select('*').eq('id', ev2).single();
+    await hall.from('events').update({ approve_guests: false }).eq('id', ev2);
+    const { data: kopiSoc } = await kopi.rpc('get_event_social', { p_event_id: ev2 });
+    check('Turning approval off lets everyone waiting in', !!full2 && kopiSoc?.my_status === 'yes', JSON.stringify(kopiSoc));
+    await hall.from('events').delete().in('id', [evId, ev2]);
+  }
+
   // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──
   section = 'Delete account';
   {
@@ -928,7 +988,7 @@ const JPEG = Buffer.from(
     check('A report needs a person or event', !!noTarget, errMsg(noTarget));
     const day = 86400e3;
     const { data: fullId } = await hall.rpc('save_event', {
-      p_event: { title: 'Capacity 1', status: 'published', visibility: 'public', location: 'Somewhere',
+      p_event: { approve_guests: false, title: 'Capacity 1', status: 'published', visibility: 'public', location: 'Somewhere',
         date_time: new Date(Date.now() + 5 * day).toISOString(), capacity: '1' },
       p_questions: [],
     });
@@ -975,7 +1035,7 @@ const JPEG = Buffer.from(
     // Map spots: saved with the event, returned to the planner; both or neither.
     check('Planner events carry their map spot', rachelPlan.find((e) => e.id === EV.past)?.lat > 1);
     const { data: spotId, error: spotErr } = await hall.rpc('save_event', {
-      p_event: { title: 'Map test', status: 'published', visibility: 'public', location: 'Bishan Stadium',
+      p_event: { approve_guests: false, title: 'Map test', status: 'published', visibility: 'public', location: 'Bishan Stadium',
         date_time: new Date(Date.now() + 86400e3).toISOString(), location_lat: '1.3554', location_lng: '103.8516' },
       p_questions: [],
     });
@@ -990,7 +1050,7 @@ const JPEG = Buffer.from(
   section = 'Where: place, online, TBC';
   {
     const soon = new Date(Date.now() + 3 * 86400e3).toISOString();
-    const save = (who, ev) => who.rpc('save_event', { p_event: { status: 'published', visibility: 'public', date_time: soon, ...ev }, p_questions: [] });
+    const save = (who, ev) => who.rpc('save_event', { p_event: { approve_guests: false, status: 'published', visibility: 'public', date_time: soon, ...ev }, p_questions: [] });
 
     const { data: tbcId, error: tbcErr } = await save(hall, { title: 'TBC test', location_type: 'place', location: 'TBC' });
     check('An event can be published with the place as "TBC"', !tbcErr, errMsg(tbcErr));

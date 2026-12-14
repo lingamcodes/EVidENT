@@ -237,6 +237,7 @@ export type Database = {
       events: {
         Row: {
           allow_guest_invites: boolean
+          approve_guests: boolean
           capacity: number | null
           cover_image: string | null
           created_at: string
@@ -264,6 +265,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allow_guest_invites?: boolean
+          approve_guests?: boolean
           capacity?: number | null
           cover_image?: string | null
           created_at?: string
@@ -290,6 +292,7 @@ export type Database = {
         }
         Update: {
           allow_guest_invites?: boolean
+          approve_guests?: boolean
           capacity?: number | null
           cover_image?: string | null
           created_at?: string
@@ -894,6 +897,10 @@ export type Database = {
         Returns: undefined
       }
       my_event_photo_count: { Args: { p_event: string }; Returns: number }
+      respond_to_join_request: {
+        Args: { p_accept: boolean; p_event: string; p_user: string }
+        Returns: undefined
+      }
       respond_to_request: {
         Args: { p_accept: boolean; p_requester: string }
         Returns: string
@@ -930,7 +937,7 @@ export type Database = {
       follow_status: "pending" | "accepted" | "rejected"
       media_type: "photo" | "video"
       question_type: "short" | "mc" | "check"
-      rsvp_status: "yes" | "no" | "maybe"
+      rsvp_status: "yes" | "no" | "maybe" | "requested" | "refused"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1063,7 +1070,7 @@ export const Constants = {
       follow_status: ["pending", "accepted", "rejected"],
       media_type: ["photo", "video"],
       question_type: ["short", "mc", "check"],
-      rsvp_status: ["yes", "no", "maybe"],
+      rsvp_status: ["yes", "no", "maybe", "requested", "refused"],
     },
   },
 } as const

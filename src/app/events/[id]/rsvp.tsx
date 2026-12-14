@@ -119,9 +119,13 @@ export default function RsvpScreen() {
       if (confirming) {
         const result = questions.length ? await rsvpWithAnswers(id, questions, answers) : await setRsvp(id, 'yes');
         showNotice(
-          result.waitlisted
-            ? `The event is full — you're #${result.waitlist_rank} on the waitlist. Your answers are saved.`
-            : "You're going! Your answers went to the host.",
+          result.status === 'requested'
+            ? social?.my_status === 'requested'
+              ? 'Answers updated.'
+              : 'Requested · waiting for the host'
+            : result.waitlisted
+              ? `The event is full — you're #${result.waitlist_rank} on the waitlist. Your answers are saved.`
+              : "You're going! Your answers went to the host.",
         );
       } else {
         await saveAnswers(id, questions, answers);
@@ -151,13 +155,26 @@ export default function RsvpScreen() {
   const directions = directionsUrl(page);
   const waitlisted = social.my_status === 'yes' && social.my_waitlist_rank > 0;
   const hostFirst = page.host.name.split(' ')[0];
-  const heading = confirming ? 'Almost there' : waitlisted ? "You're on the waitlist" : "You're going";
-  const intro = confirming
-    ? `Answer ${hostFirst}'s questions to confirm your spot. You're not on the guest list until you submit.`
-    : waitlisted
-      ? `You're #${social.my_waitlist_rank} on the waitlist — you'll get a spot if someone drops out.`
-      : 'Your spot is saved. You can update your answers here.';
-  const submitLabel = confirming ? "Confirm — I'm going" : 'Save answers';
+  // Host approval: answering sends a request; once asked, this edits the answers.
+  const requested = social.my_status === 'requested';
+  const asking = confirming && !requested && social.needs_approval;
+  const heading = requested
+    ? 'Requested · waiting for the host'
+    : confirming
+      ? 'Almost there'
+      : waitlisted
+        ? "You're on the waitlist"
+        : "You're going";
+  const intro = requested
+    ? `${hostFirst} sees your answers and decides. You can update them until then.`
+    : asking
+      ? `Answer ${hostFirst}'s questions to ask to join. ${hostFirst} accepts each guest.`
+      : confirming
+        ? `Answer ${hostFirst}'s questions to confirm your spot. You're not on the guest list until you submit.`
+        : waitlisted
+          ? `You're #${social.my_waitlist_rank} on the waitlist — you'll get a spot if someone drops out.`
+          : 'Your spot is saved. You can update your answers here.';
+  const submitLabel = requested ? 'Save answers' : asking ? 'Ask to join' : confirming ? "Confirm — I'm going" : 'Save answers';
 
   return (
     <Screen

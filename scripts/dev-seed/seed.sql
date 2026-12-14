@@ -421,6 +421,9 @@ begin
     (e_cleanup, 1.3048, 103.9312), (e_quiz, 1.2966, 103.7764)
   ) v(id, lat, lng)
   where e.id = v.id;
+
+  -- Test events join straight away (host approval is tested on its own).
+  update public.events set approve_guests = false where id::text like 'fe000000-%';
 end $$;
 
 select json_build_object(

@@ -36,7 +36,8 @@ export type GuestResponse = {
   flags: string[];
 };
 
-export type EventResponses = { questions: ResponseQuestion[]; guests: GuestResponse[] };
+/** guests = going + waitlist (summary, export); requests = asked to join, not in yet. */
+export type EventResponses = { questions: ResponseQuestion[]; guests: GuestResponse[]; requests: GuestResponse[] };
 
 /** Answers like these mean "nothing to flag". */
 const NOTHING = /^(nil|none|no|nope|n\s?[/.]?\s?a\.?|-+|nothing|not applicable|no allerg(y|ies))$/i;
@@ -71,10 +72,10 @@ export async function loadResponses(eventId: string): Promise<EventResponses> {
     supabase
       .from('rsvps')
       .select(
-        'created_at, waitlist_position, user:users!rsvps_user_id_fkey(id, name, username, avatar_url), rsvp_answers(question_id, option_id, text_answer)',
+        'created_at, status, waitlist_position, user:users!rsvps_user_id_fkey(id, name, username, avatar_url), rsvp_answers(question_id, option_id, text_answer)',
       )
       .eq('event_id', eventId)
-      .eq('status', 'yes')
+      .in('status', ['yes', 'requested'])
       .order('created_at'),
   ]);
   if (qErr) throw qErr;
@@ -89,7 +90,7 @@ export async function loadResponses(eventId: string): Promise<EventResponses> {
   }));
   const label = new Map(questions.flatMap((q) => q.options.map((o) => [o.id, o.label] as const)));
 
-  const guests: GuestResponse[] = (rRows ?? [])
+  const all = (rRows ?? [])
     .filter((r): r is typeof r & { user: Person } => !!r.user)
     .map((r) => {
       const answers: Record<string, GuestAnswer> = {};
@@ -101,10 +102,17 @@ export async function loadResponses(eventId: string): Promise<EventResponses> {
           a.text = row.text_answer.trim();
         }
       }
-      return { person: r.user, waitlisted: r.waitlist_position !== null, answers, flags: flagsFor(questions, answers) };
+      return {
+        requested: r.status === 'requested',
+        response: { person: r.user, waitlisted: r.waitlist_position !== null, answers, flags: flagsFor(questions, answers) },
+      };
     });
 
-  return { questions, guests };
+  return {
+    questions,
+    guests: all.filter((g) => !g.requested).map((g) => g.response),
+    requests: all.filter((g) => g.requested).map((g) => g.response),
+  };
 }
 
 /** Per option: who picked it (choice questions). */

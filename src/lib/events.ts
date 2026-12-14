@@ -51,6 +51,8 @@ export type EventForm = {
   /** Private: guests may invite others, up to maxPax. */
   allowGuestInvites: boolean;
   maxPax: string;
+  /** People ask to join and the host accepts each one (people the host invites skip it). */
+  approveGuests: boolean;
   invitees: Person[];
   questions: Question[] | null;
   notes: string;
@@ -78,6 +80,7 @@ export const emptyEventForm = (): EventForm => ({
   capacity: '',
   allowGuestInvites: false,
   maxPax: '',
+  approveGuests: true,
   invitees: [],
   questions: null,
   notes: '',
@@ -189,6 +192,7 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
     visibility: form.visibility,
     status,
     allow_guest_invites: form.visibility === 'private' && form.allowGuestInvites,
+    approve_guests: form.approveGuests,
   };
   const questions = (form.questions ?? []).map((q) => ({
     id: q.id,
@@ -255,6 +259,7 @@ export async function loadEventForm(id: string): Promise<EventForm> {
     capacity: !isPrivate && event.capacity ? String(event.capacity) : '',
     allowGuestInvites: event.allow_guest_invites,
     maxPax: isPrivate && event.capacity ? String(event.capacity) : '',
+    approveGuests: event.approve_guests,
     invitees: (inviteRows ?? []).map((r) => r.users).filter((u): u is Person => !!u),
     questions: questions.length ? questions : null,
     notes: event.description ?? '',
@@ -363,6 +368,8 @@ export type EventPage = {
   capacity: number | null;
   /** Private events: guests may invite people too. */
   allowGuestInvites: boolean;
+  /** People ask to join; the host accepts each one. */
+  approveGuests: boolean;
   inviteCode: string;
   host: Person;
   isHost: boolean;
@@ -372,6 +379,8 @@ export type EventPage = {
   notGoing: Person[];
   /** Invited (or joined by link) but no RSVP yet. */
   pending: Person[];
+  /** Asked to join (host approval), oldest first. Only the host sees these. */
+  requests: Person[];
 };
 
 /**
@@ -422,6 +431,7 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     notes: event.description,
     capacity: event.capacity,
     allowGuestInvites: event.allow_guest_invites,
+    approveGuests: event.approve_guests,
     inviteCode: event.invite_code,
     host: event.host as Person,
     isHost: event.host_id === viewerId,
@@ -429,6 +439,7 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     waitlist,
     notGoing: byStatus('no'),
     pending,
+    requests: byStatus('requested'),
   };
 }
 
