@@ -8,7 +8,7 @@ import { Button } from './Button';
 import { CoverImage } from './CoverImage';
 import { Text } from './Text';
 
-type Status = 'yes' | 'maybe' | 'no' | null;
+type Status = 'yes' | 'no' | null;
 
 type Props = {
   inviterName: string;
@@ -33,7 +33,6 @@ type Props = {
 
 const resultText: Record<Exclude<Status, null>, string> = {
   yes: "You're going",
-  maybe: 'You said maybe',
   no: 'You declined',
 };
 

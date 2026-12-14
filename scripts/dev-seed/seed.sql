@@ -149,7 +149,7 @@ begin
     (e_5k, rachel, 'yes', null, now() - interval '12 minutes', now() - interval '12 minutes'),
     (e_5k, dev,    'yes', null, now() - interval '2 hours',    now() - interval '2 hours'),
     (e_5k, arjun,  'yes', null, now() - interval '1 day',      now() - interval '1 day'),
-    (e_5k, mei,    'maybe', null, now() - interval '3 hours',  now() - interval '3 hours'),
+    (e_5k, mei,    'no',  null, now() - interval '3 hours',  now() - interval '3 hours'),
     -- Kallang: capacity 2 → full, Mei waitlisted
     (e_kallang, rachel, 'yes', null, now() - interval '20 hours', now() - interval '20 hours'),
     (e_kallang, arjun,  'yes', null, now() - interval '19 hours', now() - interval '19 hours'),
@@ -274,7 +274,7 @@ begin
       insert into public.rsvps (event_id, user_id, status, created_at, updated_at) values
         (my_event, rachel, 'yes',   now() - interval '1 hour',  now() - interval '1 hour'),
         (my_event, arjun,  'yes',   now() - interval '2 hours', now() - interval '2 hours'),
-        (my_event, dev,    'maybe', now() - interval '3 hours', now() - interval '3 hours')
+        (my_event, dev,    'no',    now() - interval '3 hours', now() - interval '3 hours')
       on conflict do nothing;
       insert into public.event_invites (event_id, invitee_id, invited_by)
         values (my_event, mei, me), (my_event, rachel, me)

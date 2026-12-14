@@ -157,7 +157,8 @@ event_invites              -- who can see/join a private event
 
 rsvps
   id, event_id (→events), user_id (→users),
-  status ('yes' | 'no' | 'maybe'), waitlist_position, created_at, updated_at
+  status ('yes' | 'no'; 'maybe' is refused by a check since 2026-12-14), waitlist_position,
+  created_at, updated_at
   -- written ONLY via RPC set_rsvp(event, status|null): visibility, RSVP-by,
   --   start time, capacity → waitlist (waitlist_position), auto-promotion.
   --   Guests can't insert/update/delete directly; hosts may update/delete.
@@ -193,7 +194,7 @@ memories                   -- "Edit memory" (··· on your own Archive posts, h
   -- deleted ("Delete from my archive" / host Delete once started, via
   --   delete_from_archive; undone from Settings → Your events via restore_to_archive,
   --   which lists everything you hosted/went to: get_my_all_events): gone from YOUR profile, Archive and counts; the event,
-  --   album and others' memories stay. Events can't be deleted for everyone once started.
+  --   album, others' memories and your own photos stay (so a restore is complete). Events can't be deleted for everyone once started.
   --   Once started, a published event's start is locked and it can't go back to draft
   --   (trigger lock_started_event); its end time can still change.
   -- photos per person per event: album + post-only ≤ 50 (my_event_photo_count);

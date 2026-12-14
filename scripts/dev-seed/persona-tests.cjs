@@ -340,7 +340,9 @@ const JPEG = Buffer.from(
     const { data: list } = await rachel.rpc('get_event_participants', { p_event_id: EV.kallang });
     check('…and a waitlisted guest still gets no participant list', Array.isArray(list) && list.length === 0, JSON.stringify(list));
     const { data: plist } = await arjun.rpc('get_event_participants', { p_event_id: EV.fiveK });
-    check("Participant list never includes 'maybe' replies (Mei on the 5k)", !plist?.some((p) => p.id === ID.mei), JSON.stringify(plist));
+    check("Participant list never includes people who can't go (Mei on the 5k)", !plist?.some((p) => p.id === ID.mei), JSON.stringify(plist));
+    const { error: maybeErr } = await mei.rpc('set_rsvp', { p_event_id: EV.fiveK, p_status: 'maybe' });
+    check('"Maybe" is no longer accepted', !!maybeErr, errMsg(maybeErr));
   }
 
   // ── Host responses ───────────────────────────────────────────────────
@@ -1108,6 +1110,8 @@ const JPEG = Buffer.from(
     const { error: early } = await rachel.rpc('delete_from_archive', { p_event: EV.fiveK });
     check("…and \"delete for me\" waits until it has started", !!early, errMsg(early));
     const { data: before } = await rachel.rpc('get_profile', { p_user: ID.rachel });
+    const keepUrl = `${URL}/storage/v1/object/public/event-media/${ID.rachel}/${EV.past}-keep-0.jpg`;
+    await rachel.rpc('add_memory_photo', { p_event: EV.past, p_url: keepUrl });
     const { error: delErr } = await rachel.rpc('delete_from_archive', { p_event: EV.past });
     const { data: after } = await rachel.rpc('get_profile', { p_user: ID.rachel });
     check('Deleting from your archive removes it for you (and from your counts)', !delErr
@@ -1121,6 +1125,9 @@ const JPEG = Buffer.from(
     const { error: restoreErr } = await rachel.rpc('restore_to_archive', { p_event: EV.past });
     check('A deleted event is still listed under Your events, and can be restored', listed?.deleted === true && !restoreErr
       && (await pastIds(rachel, ID.rachel)).includes(EV.past), errMsg(restoreErr) || JSON.stringify(listed));
+    const { data: restored } = await rachel.rpc('get_memory', { p_event: EV.past });
+    check('…with the photos that were only on your post', !!restored?.choices?.some((c) => c.url === keepUrl && c.source === 'post'),
+      JSON.stringify(restored?.choices));
     await rachel.rpc('delete_from_archive', { p_event: EV.past });
 
     // Leaving (here: the host removes the guest) removes their album photos.

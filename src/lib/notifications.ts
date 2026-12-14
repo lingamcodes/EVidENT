@@ -3,8 +3,8 @@ import { supabase } from './supabase';
 
 /**
  * In-app notifications (the bell on Home), written only by the database:
- *  - 'announcement': the host posted an update on an event you're going to / maybe /
- *    waitlisted for (removed if the update is deleted)
+ *  - 'announcement': the host posted an update on an event you're going to (removed if
+ *    the update is deleted)
  *  - 'photos_added': guests added photos to an event you host (until you review them)
  * Push notifications come later (provider still undecided).
  */

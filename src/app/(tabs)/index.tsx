@@ -505,7 +505,7 @@ export default function HomeScreen() {
                         when={formatWhen(i.date_time)}
                         where={i.location}
                         rsvpBy={i.rsvp_by}
-                        status={i.my_status}
+                        status={i.my_status === 'maybe' ? null : i.my_status}
                         busy={busyInvite === i.event_id}
                         onAccept={() => reply(i, 'yes')}
                         onDecline={() => reply(i, 'no')}

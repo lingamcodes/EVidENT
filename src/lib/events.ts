@@ -369,7 +369,6 @@ export type EventPage = {
   going: Person[];
   /** Said yes after the event filled up, in waitlist order. */
   waitlist: Person[];
-  maybe: Person[];
   notGoing: Person[];
   /** Invited (or joined by link) but no RSVP yet. */
   pending: Person[];
@@ -428,7 +427,6 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     isHost: event.host_id === viewerId,
     going: byStatus('yes'),
     waitlist,
-    maybe: byStatus('maybe'),
     notGoing: byStatus('no'),
     pending,
   };

@@ -276,7 +276,6 @@ export default function EventScreen() {
     ? {
         ...Object.fromEntries(page.pending.map((p) => [p.id, 'Invited'])),
         ...Object.fromEntries(page.notGoing.map((p) => [p.id, "Can't go"])),
-        ...Object.fromEntries(page.maybe.map((p) => [p.id, 'Maybe'])),
         ...Object.fromEntries(page.waitlist.map((p) => [p.id, 'Waitlist'])),
         ...Object.fromEntries(page.going.map((p) => [p.id, 'Going'])),
       }
@@ -739,10 +738,9 @@ export default function EventScreen() {
           )}
           <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Going" people={page.going} />
           <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Waitlist" people={page.waitlist} />
-          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Maybe" people={page.maybe} />
           <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Invited, no reply yet" people={page.pending} />
           <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Can't go" people={page.notGoing} />
-          {!page.going.length && !page.maybe.length && !page.pending.length && !page.notGoing.length && (
+          {!page.going.length && !page.waitlist.length && !page.pending.length && !page.notGoing.length && (
             <Text variant="body" tone="muted">No guests yet. Invite people from Edit event, or share the link.</Text>
           )}
         </ScrollView>
@@ -862,10 +860,8 @@ function GuestStatus({ social, busy, onRespond }: Omit<GuestProps, 'onOpenAnswer
   // Going: the footer's "You're going" menu covers editing answers and leaving.
   if (!status || status === 'yes') return null;
 
-  const line = {
-    maybe: 'You said maybe',
-    no: 'You left this event',
-  }[status];
+  // ("maybe" is no longer accepted; anything else here is a "no".)
+  const line = 'You left this event';
 
   return (
     <Card tone="sunken">

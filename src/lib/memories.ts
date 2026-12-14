@@ -72,10 +72,9 @@ export async function deleteMemoryPhoto(eventId: string, url: string) {
  * post-only photos go); the event and everyone else's memories stay.
  */
 export async function deleteFromArchive(eventId: string) {
-  const { data, error } = await supabase.rpc('delete_from_archive', { p_event: eventId });
+  // Your photos are kept (nothing to remove), so restoring brings everything back.
+  const { error } = await supabase.rpc('delete_from_archive', { p_event: eventId });
   if (error) throw error;
-  const paths = (data ?? []).map(storagePath).filter((p): p is string => !!p);
-  if (paths.length) await supabase.storage.from('event-media').remove(paths);
   markDataChanged();
 }
 
