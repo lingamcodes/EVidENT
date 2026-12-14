@@ -30,9 +30,12 @@ export const verbText: Record<FeedItem['verb'], string> = {
   photos: 'added photos to',
 };
 
-/** "added a photo to" / "added 3 photos to" (photos items), otherwise verbText. */
-export const feedVerb = (f: FeedItem) =>
-  f.verb === 'photos' ? (f.count && f.count > 1 ? `added ${f.count} photos to` : 'added a photo to') : verbText[f.verb];
+/** Photos items aren't credited to one person (several guests may have added them). */
+export const photosText = (f: FeedItem) =>
+  f.count && f.count > 1 ? `${f.count} new photos to review on` : '1 new photo to review on';
+
+/** The verb after the person's name (not used for photos items: see photosText). */
+export const feedVerb = (f: FeedItem) => verbText[f.verb];
 
 /** Rows about people (round photo, tap opens their profile) rather than events. */
 export const isPersonItem = (f: FeedItem) => !f.event_id;

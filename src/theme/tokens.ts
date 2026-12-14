@@ -148,6 +148,8 @@ export const sizes = {
   iconButtonTiny: 26,
   choiceMarker: 17,
   questionPhoto: 96,
+  /** Loading placeholder for a profile stat ("12 events attended"). */
+  skeletonStat: 60,
   icon: 19,
   iconSmall: 16,
   iconLarge: 28,

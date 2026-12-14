@@ -607,7 +607,13 @@ export default function EventScreen() {
                   id: p.id,
                   title: 'Photo',
                   coverUrl: p.url,
-                  tag: p.uploaderId === userId ? 'Yours' : page.isHost && !p.reviewed ? 'New' : undefined,
+                  // Host reviewing: who added each new photo.
+                  tag:
+                    p.uploaderId === userId
+                      ? 'Yours'
+                      : page.isHost && !p.reviewed
+                        ? `New · ${p.uploader?.name.split(' ')[0] ?? 'Guest'}`
+                        : undefined,
                 }))}
                 onPress={(photoId) => setViewerIndex(photos.findIndex((p) => p.id === photoId))}
               />
@@ -626,6 +632,7 @@ export default function EventScreen() {
         onDelete={removePhoto}
         canKeep={(p) => page.isHost && !p.reviewed}
         onKeep={keepAndNext}
+        credit={(p) => (page.isHost && !p.reviewed ? (p.uploader ?? { name: 'a guest' }) : null)}
       />
 
       <InviteFriendsDialog

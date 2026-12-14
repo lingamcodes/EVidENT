@@ -6,7 +6,6 @@ import { Button, Chevron, FormSkeleton, IconButton, Input, Screen, Text } from '
 import { ANNOUNCEMENT_HINT_AT, ANNOUNCEMENT_MAX, postAnnouncement } from '@/lib/announcements';
 import { useAuth } from '@/lib/auth';
 import { loadEventPage, type EventPage } from '@/lib/events';
-import { markDataChanged } from '@/lib/freshness';
 import { spacing } from '@/theme/tokens';
 
 /**
@@ -39,7 +38,6 @@ export default function AnnounceScreen() {
     setError(undefined);
     try {
       await postAnnouncement(id, userId, text);
-      markDataChanged();
       showNotice('Update posted.');
       back();
     } catch (e) {

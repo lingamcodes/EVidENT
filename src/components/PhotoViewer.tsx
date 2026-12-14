@@ -4,6 +4,7 @@ import { FlatList, Modal, StyleSheet, useWindowDimensions, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, spacing } from '@/theme/tokens';
+import { Avatar } from './Avatar';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
@@ -22,10 +23,12 @@ type Props<P extends Photo> = {
   /** Host reviewing: a Keep button for photos this returns true for. */
   canKeep?: (photo: P) => boolean;
   onKeep?: (photo: P) => void;
+  /** "Added by …" along the bottom (e.g. for the host reviewing guests' photos). */
+  credit?: (photo: P) => { name: string; avatarUrl?: string | null } | null | undefined;
 };
 
 /** Full-screen photos on a dark background: swipe sideways, "3 / 12", ✕ to close, optional Keep / Delete. */
-export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete, onDelete, canKeep, onKeep }: Props<P>) {
+export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete, onDelete, canKeep, onKeep, credit }: Props<P>) {
   const { width, height } = useWindowDimensions();
   // Inside a Modal the native SafeAreaView can measure 0, leaving ✕ under the notch.
   const insets = useSafeAreaInsets();
@@ -44,6 +47,7 @@ export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete
   useEffect(() => setConfirming(false), [current, index]);
 
   const photo = photos[current];
+  const creditFor = photo ? credit?.(photo) : null;
 
   return (
     <Modal visible={index !== null && photos.length > 0} animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait']} statusBarTranslucent>
@@ -84,6 +88,12 @@ export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete
             )}
           </View>
         </View>
+        {photo && creditFor && (
+          <View style={[styles.credit, { paddingBottom: insets.bottom + spacing.md }]} pointerEvents="none">
+            <Avatar name={creditFor.name} uri={creditFor.avatarUrl} size="sm" />
+            <Text variant="label" tone="onOverlay" numberOfLines={1}>{`Added by ${creditFor.name}`}</Text>
+          </View>
+        )}
       </View>
     </Modal>
   );
@@ -99,6 +109,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+  },
+  credit: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
   },
   side: { minWidth: spacing.xxxl, flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },

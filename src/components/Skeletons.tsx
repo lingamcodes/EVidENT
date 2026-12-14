@@ -115,8 +115,8 @@ export function ProfileSkeleton() {
         <Bone shape="title" width="55%" />
         <Bone shape="text" width="75%" />
         <View style={styles.statsRow}>
-          <Bone shape="title" width={60} />
-          <Bone shape="title" width={60} />
+          <Bone shape="title" width={sizes.skeletonStat} />
+          <Bone shape="title" width={sizes.skeletonStat} />
         </View>
       </View>
       <Bone height={sizes.skeletonField} radius="pill" />

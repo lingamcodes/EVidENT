@@ -37,6 +37,7 @@ import {
   loadFeed,
   loadSeenKeys,
   feedVerb,
+  photosText,
   type FeedItem,
   type SeenKind,
 } from '@/lib/feed';
@@ -445,8 +446,14 @@ export default function HomeScreen() {
                           )
                         }
                       >
-                        <Bold onPress={() => router.push(profileHref(item.actor_id))}>{item.actor_name}</Bold>{' '}
-                        {feedVerb(item)}
+                        {item.verb === 'photos' ? (
+                          photosText(item)
+                        ) : (
+                          <>
+                            <Bold onPress={() => router.push(profileHref(item.actor_id))}>{item.actor_name}</Bold>{' '}
+                            {feedVerb(item)}
+                          </>
+                        )}
                         {!!item.target && (
                           <>
                             {' '}

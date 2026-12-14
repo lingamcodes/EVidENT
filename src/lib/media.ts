@@ -13,6 +13,8 @@ export type EventPhoto = {
   createdAt: string;
   /** false = a guest's photo the host hasn't reviewed yet (host sees "New"). */
   reviewed: boolean;
+  /** Who added it (null if you can't see them, e.g. a block). */
+  uploader: { name: string; avatarUrl: string | null } | null;
 };
 
 /** Per person per event, album uploads + post-only photos together (matches the database). */
@@ -22,7 +24,7 @@ const BUCKET = 'event-media';
 export async function loadEventPhotos(eventId: string): Promise<EventPhoto[]> {
   const { data, error } = await supabase
     .from('media')
-    .select('id, url, uploader_id, created_at, reviewed_at')
+    .select('id, url, uploader_id, created_at, reviewed_at, uploader:users!media_uploader_id_fkey(name, avatar_url)')
     .eq('event_id', eventId)
     .eq('type', 'photo')
     .order('created_at');
@@ -33,6 +35,7 @@ export async function loadEventPhotos(eventId: string): Promise<EventPhoto[]> {
     uploaderId: m.uploader_id,
     createdAt: m.created_at,
     reviewed: m.reviewed_at !== null,
+    uploader: m.uploader ? { name: m.uploader.name, avatarUrl: m.uploader.avatar_url } : null,
   }));
 }
 

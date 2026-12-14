@@ -1,5 +1,6 @@
 import type { Href } from 'expo-router';
 
+import { markDataChanged } from './freshness';
 import { supabase } from './supabase';
 
 /**
@@ -40,9 +41,11 @@ export async function postAnnouncement(eventId: string, userId: string, content:
   if (text.length > ANNOUNCEMENT_MAX) throw new Error(`Keep it under ${ANNOUNCEMENT_MAX} characters.`);
   const { error } = await supabase.from('announcements').insert({ event_id: eventId, posted_by: userId, content: text });
   if (error) throw error;
+  markDataChanged();
 }
 
 export async function deleteAnnouncement(id: string): Promise<void> {
   const { error } = await supabase.from('announcements').delete().eq('id', id);
   if (error) throw error;
+  markDataChanged();
 }
