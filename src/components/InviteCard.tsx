@@ -36,7 +36,7 @@ const resultText: Record<Exclude<Status, null>, string> = {
   no: 'You declined',
   // Events where the host approves each guest.
   requested: 'Requested · waiting for the host',
-  refused: "Your request wasn't accepted this time",
+  refused: "Your request wasn't accepted",
 };
 
 /** Home "Invites" card (design 6b): who invited you, when/where, Accept · Decline, then Undo. */

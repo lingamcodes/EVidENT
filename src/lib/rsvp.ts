@@ -219,4 +219,4 @@ export async function respondToJoinRequest(eventId: string, userId: string, acce
 }
 
 /** What a guest sees once a request was declined, or wasn't answered in time. */
-export const requestNotAcceptedText = (title: string) => `Your request for ${title} wasn't accepted this time`;
+export const requestNotAcceptedText = (title: string) => `Your request for ${title} wasn't accepted`;
