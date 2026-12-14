@@ -26,6 +26,15 @@ type Props = {
 };
 
 const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
+/** Times are picked in 15-minute steps. */
+const MINUTE_STEP = 15;
+/** `d` moved to the nearest step (`up`: the next step at or after it). */
+const toStep = (d: Date, up = false) => {
+  const r = new Date(d);
+  const m = r.getMinutes() / MINUTE_STEP;
+  r.setMinutes((up ? Math.ceil(m) : Math.round(m)) * MINUTE_STEP, 0, 0);
+  return r;
+};
 /** `time`'s hours and minutes on `day`'s date. */
 const onDay = (day: Date, time: Date) => {
   const d = new Date(day);
@@ -41,9 +50,11 @@ export function DateTimeField({ mode, value, onChange, label, placeholder, error
 
   // Time mode compares time of day only. iOS's spinner enforces the limits itself
   // (they're moved onto the picker's day); Android's clock can't, so picks are clamped.
-  const clamp = (d: Date) => {
-    if (mode !== 'time') return d;
-    if (minimumDate && minutesOf(d) < minutesOf(minimumDate)) return onDay(d, minimumDate);
+  // Android's clock has no minute steps, so its picks are rounded here too.
+  const clamp = (picked: Date) => {
+    if (mode !== 'time') return picked;
+    const d = toStep(picked);
+    if (minimumDate && minutesOf(d) < minutesOf(minimumDate)) return toStep(onDay(d, minimumDate), true);
     if (maximumDate && minutesOf(d) > minutesOf(maximumDate)) return onDay(d, maximumDate);
     return d;
   };
@@ -100,6 +111,7 @@ export function DateTimeField({ mode, value, onChange, label, placeholder, error
               value={draft}
               mode={mode}
               display="spinner"
+              minuteInterval={mode === 'time' ? MINUTE_STEP : undefined}
               minimumDate={limit(minimumDate)}
               maximumDate={limit(maximumDate)}
               onChange={(_e, picked) => picked && setDraft(picked)}

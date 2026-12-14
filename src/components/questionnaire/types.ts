@@ -25,9 +25,9 @@ export const localId = () => `local-${Date.now().toString(36)}-${(seq++).toStrin
 export const newOption = (label: string): QuestionOption => ({ id: localId(), label });
 
 export const newQuestion = (
-  text = 'New question',
+  text = '',
   type: QuestionType = 'mc',
-  options: string[] = ['Option 1'],
+  options: string[] = [''],
   important = false,
 ): Question => ({ id: localId(), text, type, options: options.map(newOption), hasPhoto: false, important });
 

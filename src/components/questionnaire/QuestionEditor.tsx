@@ -33,7 +33,7 @@ export function QuestionEditor({ question, onChange, onDelete }: Props) {
               size="sm"
               value={question.text}
               onChangeText={(text) => update({ text })}
-              placeholder="Question"
+              placeholder="Type your question"
               accessibilityLabel="Question"
             />
           </View>
@@ -78,7 +78,7 @@ export function QuestionEditor({ question, onChange, onDelete }: Props) {
                       onChangeText={(label) =>
                         update({ options: options.map((o, j) => (j === i ? { ...o, label } : o)) })
                       }
-                      placeholder="Option"
+                      placeholder={`Option ${i + 1}`}
                       accessibilityLabel={`Option ${i + 1}`}
                     />
                   </View>
@@ -102,7 +102,7 @@ export function QuestionEditor({ question, onChange, onDelete }: Props) {
                 label="+ Add option"
                 variant="outline"
                 size="sm"
-                onPress={() => update({ options: [...options, newOption('New option')] })}
+                onPress={() => update({ options: [...options, newOption('')] })}
               />
             </View>
           </View>

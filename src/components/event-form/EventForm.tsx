@@ -52,6 +52,7 @@ export function EventForm({ initial }: Props) {
   const editing = !!initial.id;
   // A started event is only deleted for you (it stays for guests); judged on the saved times.
   const started = editing && hasStarted(initial);
+  const editingLive = editing && initial.status === 'published';
 
   const [form, setForm] = useState<Form>(initial);
   const [attempted, setAttempted] = useState(false);
@@ -109,7 +110,7 @@ export function EventForm({ initial }: Props) {
     setSaving(status);
     try {
       await saveEvent(form, status, userId);
-      showNotice(status === 'published' ? `"${form.title.trim()}" is live.` : 'Draft saved.');
+      showNotice(editingLive ? 'Changes saved.' : status === 'published' ? `"${form.title.trim()}" is live.` : 'Draft saved.');
       close();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the event.');
@@ -148,7 +149,7 @@ export function EventForm({ initial }: Props) {
   const sameDay = (a: Date | null, b: Date | null) => !!a && !!b && a.toDateString() === b.toDateString();
   const endTimeMin =
     form.startTime && (!form.multiDay || !form.endDate || sameDay(form.endDate, form.startDate))
-      ? new Date(form.startTime.getTime() + 60_000)
+      ? new Date(form.startTime.getTime() + 15 * 60_000)
       : undefined;
   const rsvpTimeMax = form.startTime && sameDay(form.rsvpByDate, form.startDate) ? form.startTime : undefined;
 
@@ -181,10 +182,10 @@ export function EventForm({ initial }: Props) {
       footer={
         <>
           <View style={styles.flex}>
-            <Button label="Publish" onPress={() => save('published')} loading={saving === 'published'} disabled={!!saving} fullWidth />
+            <Button label={editingLive ? 'Save changes' : 'Publish'} onPress={() => save('published')} loading={saving === 'published'} disabled={!!saving} fullWidth />
           </View>
-          {/* A started event can't go back to being a draft. */}
-          {!started && (
+          {/* Only for new events and drafts: a live event isn't turned back into a draft here. */}
+          {!editingLive && (
             <Button label="Save draft" variant="secondary" onPress={() => save('draft')} loading={saving === 'draft'} disabled={!!saving} />
           )}
           {editing && <Button label="Delete" variant="dangerSoft" onPress={() => setConfirmDelete(true)} disabled={!!saving} />}
