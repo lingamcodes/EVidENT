@@ -2,9 +2,9 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { ActivityRow, Bold, Button, Chevron, IconButton, PersonListSkeleton, Screen, Tag, Text } from '@/components';
+import { AvatarStack, Button, Chevron, IconButton, PlainRow, PersonListSkeleton, RowText, Screen, Tag, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatTime } from '@/lib/format';
 import { loadMyAllEvents, MY_EVENTS_PAGE, restoreToArchive, type MyEventEntry } from '@/lib/memories';
 import { spacing } from '@/theme/tokens';
 
@@ -78,26 +78,40 @@ export default function YourEventsScreen() {
       {events?.length === 0 && !failed && <Text variant="body" tone="muted">No events yet.</Text>}
 
       {!!events?.length && (
-        <View style={{ gap: spacing.lg }}>
+        <View>
           {events.map((e) => (
-            <ActivityRow
+            <PlainRow
               key={e.id}
-              time={[e.date_time ? formatDate(new Date(e.date_time)) : null, e.hosting ? 'Hosted' : null].filter(Boolean).join(' · ')}
+              thumbSize="lg"
               thumbUrl={e.cover_image}
+              dimmed={e.deleted}
+              title={e.title}
               onPress={() => router.push({ pathname: '/events/[id]', params: { id: e.id } })}
-              actions={
-                e.deleted ? (
-                  <>
-                    <Tag label="Deleted from archive" variant="neutral" />
-                    <Button label="Restore" variant="secondary" size="sm" onPress={() => restore(e)} disabled={busy === e.id} />
-                  </>
-                ) : undefined
-              }
+              accessibilityLabel={e.title}
             >
-              <Bold>{e.title}</Bold>
-            </ActivityRow>
+              {e.date_time && <RowText tone="strong">{`${formatDate(new Date(e.date_time))} · ${formatTime(new Date(e.date_time))}`}</RowText>}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
+                {!!e.went?.count && (
+                  <AvatarStack
+                    people={e.went.faces.map((f) => ({ id: f.id, name: f.name, avatarUrl: f.avatar_url }))}
+                    label={`${e.went.count} went`}
+                  />
+                )}
+                {e.hosting && <Tag label="Hosted" variant="secondary" />}
+              </View>
+              {e.deleted && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                  <Text variant="small" tone="muted">Deleted from archive</Text>
+                  <Button label="Restore" variant="secondary" size="sm" onPress={() => restore(e)} disabled={busy === e.id} />
+                </View>
+              )}
+            </PlainRow>
           ))}
-          {more && <Button label="Show more" variant="secondary" onPress={loadMore} loading={loadingMore} />}
+          {more && (
+            <View style={{ marginTop: spacing.lg }}>
+              <Button label="Show more" variant="secondary" onPress={loadMore} loading={loadingMore} />
+            </View>
+          )}
         </View>
       )}
     </Screen>

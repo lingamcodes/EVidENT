@@ -154,6 +154,8 @@ export const sizes = {
   iconSmall: 16,
   iconLarge: 28,
   thumb: 56,
+  /** Plain list rows: the picture on the left (notifications / events). */
+  listThumb: { md: 64, lg: 96 },
   textAreaMinHeight: 90,
   toggle: { width: 38, height: 22, inset: 2 },
   coverImage: 250,
@@ -279,6 +281,10 @@ export const typography = {
   tabLarge: { fontFamily: fonts.bodyBold, fontSize: 16 },
   badgeCount: { fontFamily: fonts.bodyBold, fontSize: 11 },
   label: { fontFamily: fonts.bodyBold, fontSize: 14 },
+  /** Plain list rows (Your events, Notifications): bigger than cards' text. */
+  rowTitle: { fontFamily: fonts.bodyBold, fontSize: 17, lineHeight: 21 },
+  rowText: { fontFamily: fonts.body, fontSize: 15, lineHeight: 20 },
+  rowTextStrong: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20 },
   /** Planner: list row titles, calendar day numbers (today in bold) and the chips under them. */
   listTitle: { fontFamily: fonts.heading, fontSize: 17, lineHeight: 18 },
   calendarDay: { fontFamily: fonts.body, fontSize: 11 },

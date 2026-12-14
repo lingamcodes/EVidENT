@@ -2,11 +2,10 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { ActivityRow, Bold, Chevron, IconButton, PersonListSkeleton, Screen, Text } from '@/components';
+import { Chevron, IconButton, PlainRow, PersonListSkeleton, RowBold, RowText, Screen, Text } from '@/components';
 import { timeAgo } from '@/lib/format';
 import { loadNotifications, markUpdatesRead, type AppNotification } from '@/lib/notifications';
 import { requestNotAcceptedText } from '@/lib/rsvp';
-import { spacing } from '@/theme/tokens';
 
 /** How much of an update to show before "…" (the full text is on the event page). */
 const PREVIEW_CHARS = 120;
@@ -15,6 +14,29 @@ const PREVIEW_CHARS = 120;
 const SEEN_ON_OPEN = new Set(['announcement', 'request_accepted', 'request_declined']);
 
 const preview = (text: string) => (text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS).trimEnd()}…` : text);
+
+/** The bold-and-plain line for one notification. */
+function sentence(n: AppNotification) {
+  const title = <RowBold>{n.event?.title}</RowBold>;
+  switch (n.type) {
+    case 'photos_added':
+      return <>New photos to review on {title}</>;
+    case 'join_requests':
+      return n.read || !n.requestCount ? (
+        <>People asked to join {title}</>
+      ) : (
+        <>
+          <RowBold>{n.requestCount === 1 ? '1 person' : `${n.requestCount} people`} asked to join</RowBold> {n.event?.title}
+        </>
+      );
+    case 'request_accepted':
+      return <><RowBold>You're in!</RowBold> {n.event?.title}</>;
+    case 'request_declined':
+      return requestNotAcceptedText(n.event?.title ?? 'this event');
+    default:
+      return <><RowBold>{n.event?.host?.name ?? 'The host'}</RowBold> posted an update on {title}</>;
+  }
+}
 
 /**
  * The bell on Home: hosts' updates on events you're going to, and (for hosts) photos
@@ -62,45 +84,31 @@ export default function NotificationsScreen() {
         <Text variant="body" tone="muted">Nothing yet. Updates from hosts of events you're going to show up here.</Text>
       )}
 
-      {!!items?.length && (
-        <View style={{ gap: spacing.lg }}>
-          {items.map((n) => (
-            <ActivityRow
-              key={n.id}
-              time={`${timeAgo(n.created_at)}${n.read ? '' : ' · New'}`}
-              thumbUrl={n.event?.cover_image}
-              onPress={() => open(n)}
-            >
-              {n.type === 'photos_added' ? (
-                <>
-                  New photos to review on <Bold>{n.event?.title}</Bold>
-                </>
-              ) : n.type === 'join_requests' ? (
-                n.read || !n.requestCount ? (
-                  <>
-                    People asked to join <Bold>{n.event?.title}</Bold>
-                  </>
-                ) : (
-                  <>
-                    {n.requestCount === 1 ? '1 person' : `${n.requestCount} people`} asked to join <Bold>{n.event?.title}</Bold>
-                  </>
-                )
-              ) : n.type === 'request_accepted' ? (
-                <>
-                  You're in! <Bold>{n.event?.title}</Bold>
-                </>
-              ) : n.type === 'request_declined' ? (
-                requestNotAcceptedText(n.event?.title ?? 'this event')
-              ) : (
-                <>
-                  <Bold>{n.event?.host?.name ?? 'The host'}</Bold> posted an update on <Bold>{n.event?.title}</Bold>
-                  {n.announcement ? `: “${preview(n.announcement.content)}”` : ''}
-                </>
-              )}
-            </ActivityRow>
+      {!!items?.length &&
+        [
+          { label: 'New', list: items.filter((n) => !n.read) },
+          { label: 'Earlier', list: items.filter((n) => n.read) },
+        ]
+          .filter((g) => g.list.length)
+          .map((g) => (
+            <View key={g.label}>
+              <Text variant="eyebrow" tone="muted">{g.label}</Text>
+              {g.list.map((n) => (
+                <PlainRow
+                  key={n.id}
+                  thumbUrl={n.event?.cover_image}
+                  meta={timeAgo(n.created_at)}
+                  unread={!n.read}
+                  onPress={() => open(n)}
+                >
+                  <RowText>{sentence(n)}</RowText>
+                  {n.type === 'announcement' && n.announcement && (
+                    <RowText tone="strong" lines={2}>{`“${preview(n.announcement.content)}”`}</RowText>
+                  )}
+                </PlainRow>
+              ))}
+            </View>
           ))}
-        </View>
-      )}
     </Screen>
   );
 }

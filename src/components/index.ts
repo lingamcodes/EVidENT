@@ -15,6 +15,7 @@ export { DateTimeField } from './DateTimeField';
 export { Dialog } from './Dialog';
 export { DropdownMenu, type MenuAnchor, type MenuItem } from './DropdownMenu';
 export { Divider } from './Divider';
+export { PlainRow, RowBold, RowText } from './PlainRow';
 export { EventCard } from './EventCard';
 export { EventCarousel } from './EventCarousel';
 export { Icon } from './Icon';

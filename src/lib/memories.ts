@@ -88,6 +88,8 @@ export type MyEventEntry = {
   hosting: boolean;
   /** Deleted from your archive (hidden from your profile and Archive). */
   deleted: boolean;
+  /** Everyone who went (host + confirmed going) and up to 5 faces, friends first. */
+  went: { count: number; faces: { id: string; name: string; avatar_url: string | null }[] } | null;
 };
 
 export const MY_EVENTS_PAGE = 30;
