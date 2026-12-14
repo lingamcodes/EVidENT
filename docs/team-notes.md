@@ -11,7 +11,7 @@ and current state that grew out of building it. Update it when something here ch
   review, Planner (calendar, map, Sync to the phone calendar), Add to calendar + clash
   warning, place / online events, hosts inviting from the event page, started events locked,
   and Danzel's Explore tab, Announcements and the rename to **Evlore**.
-  It adds 29 database migrations that so far exist **only on dev**.
+  It adds 30 database migrations that so far exist **only on dev**.
 - Plan before merging: ~~migration replay~~ (2026-12-03) → ~~independent review of the
   branch~~ (2026-12-04) → ~~whole-codebase review + review of Explore/Announcements~~
   (2026-12-14, approved fixes in; a few items still being decided) → phone test → merge

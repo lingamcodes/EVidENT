@@ -73,6 +73,13 @@ export default function SettingsScreen() {
       </View>
 
       <View style={{ gap: spacing.xs }}>
+        <SectionHeader title="Events" />
+        <View>
+          <ListRow label="Your events" detail="Incl. deleted from archive" onPress={() => router.push('/settings/events' as Href)} />
+        </View>
+      </View>
+
+      <View style={{ gap: spacing.xs }}>
         <SectionHeader title="Privacy & safety" />
         <View>
           <ListRow

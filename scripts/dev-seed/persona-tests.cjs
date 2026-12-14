@@ -602,9 +602,9 @@ const JPEG = Buffer.from(
     const devOwn = devChoices?.choices?.filter((c) => c.mine) ?? [];
     check('Edit memory marks photos you added to the album as yours (removable), others not',
       devOwn.length === 1 && devOwn[0].source === 'album' && mem.choices.filter((c) => c.mine).length === 2
-      // Your own photos first, then the cover, then everyone else's.
-      && mem.choices.find((c) => !c.mine)?.source === 'cover'
-      && mem.choices.findIndex((c) => !c.mine) === mem.choices.filter((c) => c.mine).length, JSON.stringify(devChoices?.choices));
+      // The cover first, then your own photos, then everyone else's.
+      && mem.choices[0].source === 'cover'
+      && mem.choices.slice(1, 1 + mem.choices.filter((c) => c.mine).length).every((c) => c.mine), JSON.stringify(devChoices?.choices));
     const cover = mem.choices.find((c) => c.source === 'cover').url;
     const second = mem.choices.filter((c) => c.source === 'album')[1].url;
 
@@ -903,9 +903,8 @@ const JPEG = Buffer.from(
     // A post shows at most 20 photos; your own photos come first.
     const { data: mem } = await dev.rpc('get_memory', { p_event: EV.past });
     const urls = (mem?.choices ?? []).map((c) => c.url);
-    const firstNotMine = (mem?.choices ?? []).findIndex((c) => !c.mine);
-    const mineAfter = (mem?.choices ?? []).slice(Math.max(firstNotMine, 0)).some((c) => c.mine);
-    check('Edit memory lists your own photos first', firstNotMine === -1 || !mineAfter, JSON.stringify(mem?.choices?.map((c) => c.mine)));
+    const order = (mem?.choices ?? []).map((c) => (c.source === 'cover' ? 'C' : c.mine ? 'M' : 'O')).join('');
+    check('Edit memory lists the cover, then your own photos, then others\'', /^C?M*O*$/.test(order), order);
     if (urls.length > 20) {
       const { error: tooMany } = await dev.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: urls.slice(0, 21) });
       check('A post can show at most 20 photos', !!tooMany, errMsg(tooMany));
@@ -1117,6 +1116,12 @@ const JPEG = Buffer.from(
     const { data: stillThere } = await dev.from('events').select('id').eq('id', EV.past);
     check('…but the event stays for everyone else', stillThere?.length === 1 && (await pastIds(dev, ID.dev)).includes(EV.past)
       && (await pastIds(mei, ID.mei)).includes(EV.past));
+    const { data: allMine } = await rachel.rpc('get_my_all_events', { p_limit: 100 });
+    const listed = (allMine ?? []).find((e) => e.id === EV.past);
+    const { error: restoreErr } = await rachel.rpc('restore_to_archive', { p_event: EV.past });
+    check('A deleted event is still listed under Your events, and can be restored', listed?.deleted === true && !restoreErr
+      && (await pastIds(rachel, ID.rachel)).includes(EV.past), errMsg(restoreErr) || JSON.stringify(listed));
+    await rachel.rpc('delete_from_archive', { p_event: EV.past });
 
     // Leaving (here: the host removes the guest) removes their album photos.
     const { error: addErr } = await dev.from('media').delete().eq('uploader_id', ID.dev).eq('event_id', EV.past);

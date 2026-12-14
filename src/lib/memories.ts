@@ -78,3 +78,30 @@ export async function deleteFromArchive(eventId: string) {
   if (paths.length) await supabase.storage.from('event-media').remove(paths);
   markDataChanged();
 }
+
+/** An event on Settings → Your events (hosted or went; deleted ones can be restored). */
+export type MyEventEntry = {
+  id: string;
+  title: string;
+  date_time: string | null;
+  ends_at: string | null;
+  cover_image: string | null;
+  hosting: boolean;
+  /** Deleted from your archive (hidden from your profile and Archive). */
+  deleted: boolean;
+};
+
+export const MY_EVENTS_PAGE = 30;
+
+export async function loadMyAllEvents(offset = 0): Promise<MyEventEntry[]> {
+  const { data, error } = await supabase.rpc('get_my_all_events', { p_limit: MY_EVENTS_PAGE, p_offset: offset });
+  if (error) throw error;
+  return (data ?? []) as unknown as MyEventEntry[];
+}
+
+/** Puts an event you deleted back on your profile and Archive. */
+export async function restoreToArchive(eventId: string) {
+  const { error } = await supabase.rpc('restore_to_archive', { p_event: eventId });
+  if (error) throw error;
+  markDataChanged();
+}

@@ -191,13 +191,14 @@ memories                   -- "Edit memory" (··· on your own Archive posts, h
   user_id, event_id, hidden, deleted, photos (text[] of chosen URLs in order;
   null = default), updated_at
   -- deleted ("Delete from my archive" / host Delete once started, via
-  --   delete_from_archive): gone from YOUR profile, Archive and counts; the event,
+  --   delete_from_archive; undone from Settings → Your events via restore_to_archive,
+  --   which lists everything you hosted/went to: get_my_all_events): gone from YOUR profile, Archive and counts; the event,
   --   album and others' memories stay. Events can't be deleted for everyone once started.
   --   Once started, a published event's start is locked and it can't go back to draft
   --   (trigger lock_started_event); its end time can still change.
   -- photos per person per event: album + post-only ≤ 50 (my_event_photo_count);
-  --   a post shows ≤ 20 (save_memory). Choices order (private.memory_choices): your own
-  --   photos newest first, then the cover, then others' newest first; a post never edited
+  --   a post shows ≤ 20 (save_memory). Choices order (private.memory_choices): the cover,
+  --   then your own photos newest first, then others' newest first; a post never edited
   --   shows the first 20; new uploads past 20 wait unticked in Edit memory.
   --   Leaving an event deletes your album photos (trigger).
   -- hidden: others don't see the post or count it; the owner sees it tagged.
@@ -214,7 +215,7 @@ announcements              -- host updates on the event page (src/lib/announceme
   id, event_id (→events), posted_by (→users), content, created_at
   -- readable by anyone who can see the event; only the host posts/deletes.
   --   content 1–1000 chars (check), ≤ 50 per event (trigger); only content is updatable.
-  --   Posting notifies guests going / waitlisted / maybe ('announcement' notifications).
+  --   Posting notifies guests confirmed going ('announcement' notifications).
 
 notifications
   id, user_id (→users), type, related_event_id, read (boolean), created_at

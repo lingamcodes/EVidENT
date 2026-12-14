@@ -830,6 +830,10 @@ export type Database = {
       get_home_feed: { Args: { p_limit?: number }; Returns: Json }
       get_invite_preview: { Args: { code: string }; Returns: Json }
       get_memory: { Args: { p_event: string }; Returns: Json }
+      get_my_all_events: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
       get_my_going: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_invites: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_profile: {
@@ -894,6 +898,7 @@ export type Database = {
         Args: { p_accept: boolean; p_requester: string }
         Returns: string
       }
+      restore_to_archive: { Args: { p_event: string }; Returns: undefined }
       rsvp_with_answers: {
         Args: { p_answers: Json; p_event_id: string }
         Returns: Json

@@ -111,7 +111,7 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged,
   const confirmDelete = () =>
     Alert.alert(
       'Delete from your archive?',
-      "It leaves your profile and archive, and photos you added only to your post go too. The event and everyone else's memories stay. This can't be undone.",
+      "It leaves your profile and archive, and photos you added only to your post are deleted. The event and everyone else's memories stay. You can put it back from Settings → Your events.",
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete', style: 'destructive', onPress: () => onDelete?.() },

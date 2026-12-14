@@ -476,7 +476,7 @@ export function EventForm({ initial }: Props) {
         title={started ? 'Delete it for yourself?' : 'Delete this event?'}
         message={
           started
-            ? "It's already started, so it stays for your guests, with its photos and their memories. It leaves your profile and archive. This can't be undone."
+            ? "It's already started, so it stays for your guests, with its photos and their memories. It leaves your profile and archive (you can put it back from Settings → Your events)."
             : "Its questionnaire answers and invites go too. This can't be undone."
         }
         actions={
