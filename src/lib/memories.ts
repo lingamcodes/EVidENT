@@ -79,6 +79,9 @@ export async function deleteFromArchive(eventId: string) {
 }
 
 /** An event on Settings → Your events (hosted or went; deleted ones can be restored). */
+/** Shown after deleting from your archive. */
+export const RESTORE_HINT = 'Deleted from your archive. To bring it back, go to Settings → Your events.';
+
 export type MyEventEntry = {
   id: string;
   title: string;
@@ -105,4 +108,66 @@ export async function restoreToArchive(eventId: string) {
   const { error } = await supabase.rpc('restore_to_archive', { p_event: eventId });
   if (error) throw error;
   markDataChanged();
+}
+
+/** One photo on your memory page: the shared album plus your post-only photos. */
+export type MemoryPagePhoto = {
+  id: string;
+  url: string;
+  createdAt: string;
+  /** You added it (to the album, or post-only). */
+  mine: boolean;
+  /** 'album' = shared with the event; 'post' = only on your post. */
+  source: 'album' | 'post';
+};
+
+export type MemoryPage = {
+  id: string;
+  title: string;
+  dateTime: string | null;
+  endsAt: string | null;
+  locationType: string | null;
+  location: string | null;
+  coverUrl: string | null;
+  host: { id: string; name: string; avatar_url: string | null } | null;
+  /** The host and everyone confirmed going. */
+  went: { id: string; name: string; avatar_url: string | null }[];
+  /** Newest first. */
+  photos: MemoryPagePhoto[];
+};
+
+/** Your memory page of an event you hosted or went to (only ever your own). */
+export async function loadMemoryPage(eventId: string, userId: string): Promise<MemoryPage | null> {
+  const [{ data: e, error }, { data: album, error: albumError }, { data: own, error: ownError }, { data: going }] =
+    await Promise.all([
+      supabase
+        .from('events')
+        .select('id, title, date_time, ends_at, location, location_type, cover_image, host:users!events_host_id_fkey(id, name, avatar_url)')
+        .eq('id', eventId)
+        .maybeSingle(),
+      supabase.from('media').select('id, url, uploader_id, created_at').eq('event_id', eventId).eq('type', 'photo'),
+      supabase.from('memory_photos').select('id, url, created_at').eq('event_id', eventId).eq('user_id', userId),
+      supabase.rpc('get_event_participants', { p_event_id: eventId }),
+    ]);
+  if (error) throw error;
+  if (albumError) throw albumError;
+  if (ownError) throw ownError;
+  if (!e) return null;
+  const guests = (going as unknown as MemoryPage['went'] | null) ?? [];
+  const photos: MemoryPagePhoto[] = [
+    ...(album ?? []).map((m) => ({ id: m.id, url: m.url, createdAt: m.created_at, mine: m.uploader_id === userId, source: 'album' as const })),
+    ...(own ?? []).map((m) => ({ id: m.id, url: m.url, createdAt: m.created_at, mine: true, source: 'post' as const })),
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return {
+    id: e.id,
+    title: e.title,
+    dateTime: e.date_time,
+    endsAt: e.ends_at,
+    locationType: e.location_type,
+    location: e.location,
+    coverUrl: e.cover_image,
+    host: e.host,
+    went: [...(e.host ? [e.host] : []), ...guests.filter((g) => g.id !== e.host?.id)],
+    photos,
+  };
 }

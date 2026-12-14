@@ -16,7 +16,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { placeLabel } from '@/lib/events';
-import { deleteFromArchive } from '@/lib/memories';
+import { deleteFromArchive, RESTORE_HINT } from '@/lib/memories';
 import { loadProfile, loadProfileEvents, PROFILE_EVENTS_PAGE, type ProfileEvent } from '@/lib/profiles';
 import { layout, spacing } from '@/theme/tokens';
 
@@ -87,7 +87,7 @@ export default function ArchiveScreen() {
       await deleteFromArchive(post.id);
       setPosts((list) => list?.filter((p) => p.id !== post.id) ?? null);
       loaded.current = Math.max(0, loaded.current - 1);
-      showNotice('Deleted from your archive.');
+      showNotice(RESTORE_HINT);
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not delete it.');
     }
@@ -158,7 +158,12 @@ export default function ArchiveScreen() {
               album={e.album}
               went={e.went?.faces.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url }))}
               wentCount={e.went?.count}
-              onPress={() => router.push({ pathname: '/events/[id]', params: { id: e.id } })}
+              // Your own post opens your memory page; anyone else's opens the event page.
+              onPress={() =>
+                isMe
+                  ? router.push({ pathname: '/memory/[id]', params: { id: e.id } })
+                  : router.push({ pathname: '/events/[id]', params: { id: e.id } })
+              }
               hosted={e.hosting}
               hidden={isMe && e.hidden}
               menuItems={

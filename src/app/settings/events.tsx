@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { AvatarStack, Button, Chevron, IconButton, PlainRow, PersonListSkeleton, RowText, Screen, Tag, Text } from '@/components';
+import { AvatarStack, Button, Chevron, IconButton, PlainRow, PersonListSkeleton, RowText, Screen, SegmentedControl, Tag, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatTime } from '@/lib/format';
 import { loadMyAllEvents, MY_EVENTS_PAGE, restoreToArchive, type MyEventEntry } from '@/lib/memories';
@@ -19,6 +19,11 @@ export default function YourEventsScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | 'year' | 'hosted'>('all');
+  const year = new Date().getFullYear();
+  const shown = events?.filter((e) =>
+    filter === 'hosted' ? e.hosting : filter === 'year' ? !!e.date_time && new Date(e.date_time).getFullYear() === year : true,
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -68,18 +73,27 @@ export default function YourEventsScreen() {
         <IconButton icon={<Chevron direction="left" />} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
         <Text variant="title">Your events</Text>
       </View>
-      <Text variant="body" tone="muted">
-        Everything you've hosted or gone to, including events you deleted from your archive. Restore one to put it back on
-        your profile.
-      </Text>
+      <SegmentedControl
+        options={[
+          { key: 'all', label: 'All' },
+          { key: 'year', label: 'This year' },
+          { key: 'hosted', label: 'Yours' },
+        ]}
+        value={filter}
+        onChange={setFilter}
+      />
 
       {events === null && <PersonListSkeleton rows={4} />}
       {failed && <Text variant="body" tone="muted">Couldn't load your events. Check your connection and try again.</Text>}
-      {events?.length === 0 && !failed && <Text variant="body" tone="muted">No events yet.</Text>}
+      {events && shown?.length === 0 && !failed && (
+        <Text variant="body" tone="muted">
+          {filter === 'hosted' ? "You haven't hosted an event yet." : filter === 'year' ? 'No events this year yet.' : 'No events yet.'}
+        </Text>
+      )}
 
-      {!!events?.length && (
+      {!!shown?.length && (
         <View>
-          {events.map((e) => (
+          {shown.map((e) => (
             <PlainRow
               key={e.id}
               thumbSize="lg"

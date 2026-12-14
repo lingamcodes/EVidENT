@@ -17,7 +17,7 @@ import {
   type EventForm as Form,
   type FormErrors,
 } from '@/lib/events';
-import { deleteFromArchive } from '@/lib/memories';
+import { deleteFromArchive, RESTORE_HINT } from '@/lib/memories';
 import { formatDate } from '@/lib/format';
 import { sizes, spacing } from '@/theme/tokens';
 import { AddTile } from '../AddTile';
@@ -126,7 +126,7 @@ export function EventForm({ initial }: Props) {
       if (startedNow) await deleteFromArchive(form.id);
       else await deleteEvent(form.id);
       setConfirmDelete(false);
-      showNotice(startedNow ? 'Deleted from your archive.' : 'Event deleted.');
+      showNotice(startedNow ? RESTORE_HINT : 'Event deleted.');
       // The event page this was opened from no longer exists: go all the way back to the tabs.
       if (router.canDismiss()) router.dismissAll();
       else router.replace('/');
