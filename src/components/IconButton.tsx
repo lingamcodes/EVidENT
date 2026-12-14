@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { borders, colors, opacity, radii, sizes, spacing } from '@/theme/tokens';
 
-type Variant = 'surface' | 'ghost' | 'overlay' | 'outline' | 'bordered';
+/** 'confirm' = filled green (✓ Accept). */
+type Variant = 'surface' | 'ghost' | 'overlay' | 'outline' | 'bordered' | 'confirm';
 
 type Props = {
   icon: ReactNode;
@@ -65,6 +66,7 @@ const styles = StyleSheet.create({
   overlay: { backgroundColor: colors.overlay },
   outline: { borderWidth: borders.hairline, borderColor: colors.accent },
   bordered: { borderWidth: borders.hairline, borderColor: colors.border },
+  confirm: { backgroundColor: colors.secondary },
   selected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   pressed: { backgroundColor: colors.pressedTint },
   disabled: { opacity: opacity.disabled },

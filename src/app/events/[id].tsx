@@ -23,6 +23,7 @@ import {
   PersonRow,
   PhotoViewer,
   Screen,
+  Tabs,
   Tag,
   Text,
   type MenuAnchor,
@@ -81,7 +82,10 @@ export default function EventScreen() {
 
   const [page, setPage] = useState<EventPage | null>(null);
   const [error, setError] = useState<string>();
-  const [guestsOpen, setGuestsOpen] = useState(false);
+  // Event page tabs. review=1 opens Photos; requests=1 opens Guests.
+  const [tab, setTab] = useState<'details' | 'guests' | 'photos'>(
+    review === '1' ? 'photos' : requests === '1' ? 'guests' : 'details',
+  );
   const [social, setSocial] = useState<EventSocial | null>(null);
   const [replying, setReplying] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -116,9 +120,9 @@ export default function EventScreen() {
       loadEventPage(id, userId)
         .then((p) => {
           setPage(p);
-          if (requests === '1' && p.isHost && p.requests.length && !requestsOpened.current) {
+          if (requests === '1' && p.isHost && !requestsOpened.current) {
             requestsOpened.current = true;
-            setGuestsOpen(true);
+            setTab('guests');
           }
           if (p.isHost) loadResponses(id).then(setResponses).catch(() => setResponses(null));
         })
@@ -293,6 +297,7 @@ export default function EventScreen() {
       showNotice(e instanceof Error ? e.message : 'Could not delete the photo.');
     }
   };
+  const showPhotos = published && (!!photos?.length || wentOrHosting);
   const when = formatEventWhen(page.dateTime, page.endsAt);
   const directions = directionsUrl(page);
   const share = () =>
@@ -404,8 +409,18 @@ export default function EventScreen() {
       </View>
       {page.coverUrl && <CoverImage uri={page.coverUrl} accessibilityLabel="Event cover" />}
 
-      <Divider fullBleed />
+      <Tabs
+        tabs={[
+          { key: 'details', label: 'Details' },
+          { key: 'guests', label: `Guests · ${page.isHost ? page.going.length : (social?.going_count ?? participants.length)}`, badge: page.isHost ? page.requests.length : 0 },
+          ...(showPhotos ? [{ key: 'photos' as const, label: `Photos · ${photos?.length ?? 0}`, badge: newPhotos.length }] : []),
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
+      {tab === 'details' && (
+        <>
       <View style={{ gap: spacing.xs }}>
         <Text variant="eyebrow">When</Text>
         <Text variant="heading">{when.date}</Text>
@@ -472,17 +487,105 @@ export default function EventScreen() {
         )}
       </View>
 
-      {page.isHost && (
-        <Card onPress={() => setGuestsOpen(true)} accessibilityLabel={`Guests: ${guestSummary}`}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            {page.going.length > 0 && <AvatarStack people={page.going.map(toStackPerson)} />}
-            <View style={{ flex: 1, gap: spacing.xxs }}>
-              <Text variant="label">{guestSummary}</Text>
-              <Text variant="small" tone="subtle">{guestDetail}</Text>
+      {!page.isHost && social && <GuestStatus social={social} busy={replying} onRespond={respond} />}
+
+      {published && (page.isHost || !!announcements?.length) && (
+        <>
+          <Divider fullBleed />
+          <View style={{ gap: spacing.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+              <Text variant="eyebrow">{`Updates from the host${announcements?.length ? ` · ${announcements.length}` : ''}`}</Text>
+              {page.isHost && (
+                <Button label="Post update" variant="secondary" size="sm" onPress={() => router.push(announceHref(id))} />
+              )}
             </View>
-            <Chevron direction="right" tone="subtle" />
+            {announcements?.length ? (
+              announcements.map((a) => (
+                <Card key={a.id}>
+                  <View style={{ gap: spacing.sm }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                      <Avatar name={a.poster?.name ?? page.host.name} uri={a.poster?.avatar_url ?? page.host.avatar_url} size="sm" />
+                      <View style={{ flex: 1 }}>
+                        <Text variant="label" numberOfLines={1}>{a.poster?.name ?? page.host.name}</Text>
+                        <Text variant="small" tone="subtle">{timeAgo(a.created_at)}</Text>
+                      </View>
+                      {page.isHost && (
+                        <Button label="Delete" variant="ghost" size="xs" onPress={() => setDeletingAnnouncement(a)} />
+                      )}
+                    </View>
+                    <Text variant="body" tone="strong">{a.content}</Text>
+                  </View>
+                </Card>
+              ))
+            ) : (
+              <Text variant="small" tone="muted">
+                Post changes, reminders or what to bring. Everyone who can see the event sees them here.
+              </Text>
+            )}
           </View>
-        </Card>
+        </>
+      )}
+
+      {!!page.notes && (
+        <>
+          <Divider fullBleed />
+          <View style={{ gap: spacing.sm }}>
+            <Text variant="eyebrow">Notes from the host</Text>
+            <Text variant="body" tone="strong">{page.notes}</Text>
+          </View>
+        </>
+      )}
+
+        </>
+      )}
+
+      {tab === 'guests' && (
+        <>
+      {page.isHost && (
+        <View style={{ gap: spacing.lg }}>
+          <Text variant="label">
+            {page.capacity ? `${guestSummary} · ${page.going.length} of ${page.capacity} spots filled` : guestSummary}
+          </Text>
+          {page.requests.length > 0 && (
+            <View style={{ gap: spacing.sm }}>
+              <GuestGroup
+                onOpen={openProfile}
+                title="Asked to join"
+                people={page.requests}
+                action={(p) => (
+                  <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                    <IconButton
+                      icon={<Icon name={{ ios: 'checkmark', android: 'check' }} tone="onAccent" />}
+                      onPress={() => answerRequest(p, true)}
+                      accessibilityLabel={`Accept ${p.name}`}
+                      variant="confirm"
+                      disabled={answering === p.id}
+                    />
+                    <IconButton
+                      icon={<Icon name={{ ios: 'xmark', android: 'close' }} />}
+                      onPress={() => answerRequest(p, false)}
+                      accessibilityLabel={`Decline ${p.name}`}
+                      variant="bordered"
+                      disabled={answering === p.id}
+                    />
+                  </View>
+                )}
+              />
+              {social?.has_questions && (
+                <View style={{ alignItems: 'flex-start' }}>
+                  <Button label="See their answers" variant="ghost" size="sm" onPress={() => router.push(responsesHref(id))} />
+                </View>
+              )}
+            </View>
+          )}
+          <GuestGroup onOpen={openProfile} title="Going" people={page.going} />
+          <GuestGroup onOpen={openProfile} title="Waitlist" people={page.waitlist} />
+          <GuestGroup onOpen={openProfile} title="Invited, no reply yet" people={page.pending} />
+          <GuestGroup onOpen={openProfile} title="Can't go" people={page.notGoing} />
+          {!page.going.length && !page.waitlist.length && !page.pending.length && !page.notGoing.length && !page.requests.length && (
+            <Text variant="body" tone="muted">{guestDetail}</Text>
+          )}
+        </View>
       )}
       {/* Hosts invite friends straight from the event page, like guests can. */}
       {page.isHost && published && (
@@ -557,60 +660,16 @@ export default function EventScreen() {
               <Text variant="label" tone="muted">{socialLine(social)}</Text>
             </View>
           )}
-          <GuestStatus social={social} busy={replying} onRespond={respond} />
         </View>
       )}
 
-      {published && (page.isHost || !!announcements?.length) && (
-        <>
-          <Divider fullBleed />
-          <View style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-              <Text variant="eyebrow">{`Updates from the host${announcements?.length ? ` · ${announcements.length}` : ''}`}</Text>
-              {page.isHost && (
-                <Button label="Post update" variant="secondary" size="sm" onPress={() => router.push(announceHref(id))} />
-              )}
-            </View>
-            {announcements?.length ? (
-              announcements.map((a) => (
-                <Card key={a.id}>
-                  <View style={{ gap: spacing.sm }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                      <Avatar name={a.poster?.name ?? page.host.name} uri={a.poster?.avatar_url ?? page.host.avatar_url} size="sm" />
-                      <View style={{ flex: 1 }}>
-                        <Text variant="label" numberOfLines={1}>{a.poster?.name ?? page.host.name}</Text>
-                        <Text variant="small" tone="subtle">{timeAgo(a.created_at)}</Text>
-                      </View>
-                      {page.isHost && (
-                        <Button label="Delete" variant="ghost" size="xs" onPress={() => setDeletingAnnouncement(a)} />
-                      )}
-                    </View>
-                    <Text variant="body" tone="strong">{a.content}</Text>
-                  </View>
-                </Card>
-              ))
-            ) : (
-              <Text variant="small" tone="muted">
-                Post changes, reminders or what to bring. Everyone who can see the event sees them here.
-              </Text>
-            )}
-          </View>
         </>
       )}
 
-      {!!page.notes && (
+      {tab === 'photos' && (
         <>
-          <Divider fullBleed />
-          <View style={{ gap: spacing.sm }}>
-            <Text variant="eyebrow">Notes from the host</Text>
-            <Text variant="body" tone="strong">{page.notes}</Text>
-          </View>
-        </>
-      )}
-
       {published && (!!photos?.length || wentOrHosting) && (
         <>
-          <Divider fullBleed />
           <View style={{ gap: spacing.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -657,6 +716,9 @@ export default function EventScreen() {
               <Text variant="small" tone="muted">No photos yet. Add the first ones.</Text>
             )}
           </View>
+        </>
+      )}
+
         </>
       )}
 
@@ -761,47 +823,6 @@ export default function EventScreen() {
         />
       </Dialog>
 
-      <Dialog
-        visible={guestsOpen}
-        onClose={() => setGuestsOpen(false)}
-        title="Guest list"
-        actions={<Button label="Done" onPress={() => setGuestsOpen(false)} fullWidth />}
-      >
-        <ScrollView style={{ maxHeight: sizes.guestListMax }} contentContainerStyle={{ gap: spacing.lg }}>
-          {page.capacity && (
-            <Text variant="small" tone="muted">
-              {page.going.length} of {page.capacity} spots filled
-            </Text>
-          )}
-          {page.requests.length > 0 && (
-            <View style={{ gap: spacing.sm }}>
-              <GuestGroup
-                onOpen={(id) => { setGuestsOpen(false); openProfile(id); }}
-                title="Asked to join"
-                people={page.requests}
-                action={(p) => (
-                  <View style={{ flexDirection: 'row', gap: spacing.xs }}>
-                    <Button label="Accept" size="sm" onPress={() => answerRequest(p, true)} disabled={answering === p.id} />
-                    <Button label="Decline" variant="secondary" size="sm" onPress={() => answerRequest(p, false)} disabled={answering === p.id} />
-                  </View>
-                )}
-              />
-              {social?.has_questions && (
-                <View style={{ alignItems: 'flex-start' }}>
-                  <Button label="See their answers" variant="ghost" size="sm" onPress={() => { setGuestsOpen(false); router.push(responsesHref(id)); }} />
-                </View>
-              )}
-            </View>
-          )}
-          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Going" people={page.going} />
-          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Waitlist" people={page.waitlist} />
-          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Invited, no reply yet" people={page.pending} />
-          <GuestGroup onOpen={(id) => { setGuestsOpen(false); openProfile(id); }} title="Can't go" people={page.notGoing} />
-          {!page.going.length && !page.waitlist.length && !page.pending.length && !page.notGoing.length && !page.requests.length && (
-            <Text variant="body" tone="muted">No guests yet. Invite people from Edit event, or share the link.</Text>
-          )}
-        </ScrollView>
-      </Dialog>
     </Screen>
   );
 }
@@ -843,7 +864,6 @@ function GuestGroup({
   );
 }
 
-const toStackPerson = (p: Person) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url });
 
 type GuestProps = {
   social: EventSocial;
