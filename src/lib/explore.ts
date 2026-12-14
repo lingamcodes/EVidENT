@@ -32,11 +32,17 @@ const PERSON_COLS = 'id, name, username, avatar_url, bio, account_type';
 const EVENT_COLS =
   'id, title, date_time, ends_at, location, cover_image, host:users!events_host_id_fkey(id, name, avatar_url)';
 
-/** Strips characters that would break a PostgREST `or` filter or act as wildcards. */
-const clean = (q: string) => q.trim().replace(/[%_,()*\\]/g, ' ').replace(/\s+/g, ' ').trim();
+/** Strips characters that would break a PostgREST `or` filter (incl. quotes) or act as wildcards. */
+const clean = (q: string) => q.trim().replace(/[%_,()*\\"“”:]/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** Your relation to each person, from the follows rows you can read (yours, both ways). */
-async function relationsFor(myId: string, ids: string[]): Promise<Map<string, Relation>> {
+/**
+ * Your relation to each person, from the follows rows you can read (yours, both ways).
+ * Same rules as the server's private.relation: your accepted follow = "following" for an
+ * org, "friends" for a person; any other row of yours = "requested"; their pending
+ * request = "incoming".
+ */
+async function relationsFor(myId: string, people: { id: string; account_type: 'individual' | 'org' }[]): Promise<Map<string, Relation>> {
+  const ids = people.map((p) => p.id);
   const map = new Map<string, Relation>();
   if (ids.length === 0) return map;
   const [out, inc] = await Promise.all([
@@ -47,12 +53,11 @@ async function relationsFor(myId: string, ids: string[]): Promise<Map<string, Re
   if (inc.error) throw inc.error;
   const outgoing = new Map(out.data.map((r) => [r.target_id, r.status]));
   const incoming = new Map(inc.data.map((r) => [r.follower_id, r.status]));
-  for (const id of ids) {
+  for (const { id, account_type } of people) {
     const o = outgoing.get(id);
     const i = incoming.get(id);
-    if (o === 'accepted' && i === 'accepted') map.set(id, 'friends');
-    else if (o === 'accepted') map.set(id, 'following');
-    else if (o === 'pending') map.set(id, 'requested');
+    if (o === 'accepted') map.set(id, account_type === 'org' ? 'following' : 'friends');
+    else if (o) map.set(id, 'requested');
     else if (i === 'pending') map.set(id, 'incoming');
     else map.set(id, 'none');
   }
@@ -60,7 +65,7 @@ async function relationsFor(myId: string, ids: string[]): Promise<Map<string, Re
 }
 
 async function withRelations(myId: string, rows: Omit<ExplorePerson, 'relation'>[]): Promise<ExplorePerson[]> {
-  const relations = await relationsFor(myId, rows.map((r) => r.id));
+  const relations = await relationsFor(myId, rows);
   return rows.map((r) => ({ ...r, relation: relations.get(r.id) ?? 'none' }));
 }
 
@@ -114,24 +119,9 @@ export async function loadThisWeek(limit = 20): Promise<ExploreEvent[]> {
   return data as unknown as ExploreEvent[];
 }
 
-/** Org accounts you don't follow yet (newest first). */
+/** Org accounts you don't follow yet (newest first), filtered on the server. */
 export async function loadSuggestedOrgs(myId: string, limit = 8): Promise<ExplorePerson[]> {
-  const { data: mine, error: e1 } = await supabase
-    .from('follows')
-    .select('target_id')
-    .eq('follower_id', myId);
-  if (e1) throw e1;
-  const followed = mine.map((r) => r.target_id);
-  let query = supabase
-    .from('users')
-    .select(PERSON_COLS)
-    .eq('account_type', 'org')
-    .not('onboarded_at', 'is', null)
-    .neq('id', myId)
-    .order('created_at', { ascending: false })
-    .limit(limit);
-  if (followed.length) query = query.not('id', 'in', `(${followed.join(',')})`);
-  const { data, error } = await query;
+  const { data, error } = await supabase.rpc('get_suggested_orgs', { p_limit: limit });
   if (error) throw error;
   return withRelations(myId, data as Omit<ExplorePerson, 'relation'>[]);
 }

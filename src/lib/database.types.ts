@@ -860,6 +860,17 @@ export type Database = {
         }
         Returns: Json
       }
+      get_suggested_orgs: {
+        Args: { p_limit?: number }
+        Returns: {
+          account_type: Database["public"]["Enums"]["account_type"]
+          avatar_url: string
+          bio: string
+          id: string
+          name: string
+          username: string
+        }[]
+      }
       is_blocked_between: { Args: { a: string; b: string }; Returns: boolean }
       is_event_host: { Args: { target_event_id: string }; Returns: boolean }
       is_my_event_media_url: { Args: { p_url: string }; Returns: boolean }

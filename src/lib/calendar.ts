@@ -77,6 +77,8 @@ export async function confirmNoClash(e: EventTimes): Promise<boolean> {
  * phone (AsyncStorage) — nothing is uploaded. */
 
 const CALENDAR_TITLE = 'Evlore';
+/** The calendar's name before the app was renamed (2026-12): adopted and renamed. */
+const OLD_CALENDAR_TITLE = 'Evident';
 const storageKey = (userId: string) => `evident.calendarSync.${userId}`;
 /** Synced window: recent past (so a just-finished event isn't yanked) to a year ahead. */
 const SYNC_PAST_MS = 30 * 24 * 60 * 60 * 1000;
@@ -98,8 +100,16 @@ async function readState(userId: string): Promise<SyncState> {
 async function evidentCalendar(state: SyncState): Promise<string> {
   const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
   const existing =
-    calendars.find((c) => c.id === state.calendarId) ?? calendars.find((c) => c.title === CALENDAR_TITLE && c.allowsModifications);
-  if (existing) return existing.id;
+    calendars.find((c) => c.id === state.calendarId) ??
+    calendars.find((c) => c.title === CALENDAR_TITLE && c.allowsModifications) ??
+    calendars.find((c) => c.title === OLD_CALENDAR_TITLE && c.allowsModifications);
+  if (existing) {
+    // Made before the rename: give it the new name rather than starting a second calendar.
+    if (existing.title === OLD_CALENDAR_TITLE) {
+      await Calendar.updateCalendarAsync(existing.id, { title: CALENDAR_TITLE }).catch(() => {});
+    }
+    return existing.id;
+  }
   const source =
     Platform.OS === 'ios'
       ? (await Calendar.getDefaultCalendarAsync()).source

@@ -15,6 +15,7 @@ import {
 } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
+import { placeLabel } from '@/lib/events';
 import { deleteFromArchive } from '@/lib/memories';
 import { loadProfile, loadProfileEvents, PROFILE_EVENTS_PAGE, type ProfileEvent } from '@/lib/profiles';
 import { layout, spacing } from '@/theme/tokens';
@@ -152,7 +153,7 @@ export default function ArchiveScreen() {
             <ArchivePost
               title={e.title}
               date={e.date_time ? formatDate(new Date(e.date_time)) : 'Date not set'}
-              where={e.location}
+              where={e.location ? placeLabel(null, e.location) : e.location}
               coverUrl={e.cover_image}
               album={e.album}
               went={e.went?.faces.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url }))}

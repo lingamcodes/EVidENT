@@ -10,6 +10,8 @@ import { supabase } from './supabase';
 
 /** Longest announcement the composer accepts. */
 export const ANNOUNCEMENT_MAX = 1000;
+/** Show "N characters left" once this few are left. */
+export const ANNOUNCEMENT_HINT_AT = 100;
 
 export type Announcement = {
   id: string;

@@ -39,7 +39,7 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] Optional: custom domain (e.g. evident.sg) on Vercel
 
 ## Nice-to-have once on a development build
-- [ ] **Share a Google Maps link straight into Evident** (Maps → Share → Evident) and have it
+- [ ] **Share a Google Maps link straight into Evlore** (Maps → Share → Evlore) and have it
       auto-fill the venue link on the event form. Needs a share extension (iOS) / share
       intent filter (Android), e.g. `expo-share-intent` — not possible in Expo Go. Today:
       the map button beside the venue link opens Maps, then copy + paste the link back.
@@ -69,7 +69,8 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] Merging to `main` deploys migrations to prod instantly with no review/tests — add a
       review habit (read the migration in the PR) and consider CI (`tsc`, `supabase db lint`)
 - [ ] **Upgrade prod to Supabase Pro** before real users: free projects pause after ~1 week
-      idle and have no restorable backups
+      idle and have no restorable backups. **Keep "Spend cap" on** (Billing → Cost control) so
+      usage can never run up an open-ended bill — a hard cap, not just an alert
 - [ ] Event times: app uses the phone's time zone, web invite page uses Singapore time — pick one rule
 - [ ] **Storage cleanup job** — files left behind with nothing pointing at them: covers of
       deleted events; event photos a host removed (only the uploader can delete the file);

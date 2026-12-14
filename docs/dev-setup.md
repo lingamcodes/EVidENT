@@ -1,4 +1,4 @@
-# Running Evident on your own laptop
+# Running Evlore on your own laptop
 
 For a teammate who wants to run the app on their own phone with Expo Go, from their own
 laptop. It takes about 15 minutes the first time.
@@ -40,7 +40,7 @@ npx expo start
 Scan the QR code: iPhone → Camera app; Android → inside Expo Go. Being logged in to the
 same Expo account in the CLI and in Expo Go avoids the "accounts need to match" error.
 
-## 4. Sign in to Evident
+## 4. Sign in to Evlore
 - **Sign up with email + password.** Google sign-in and password-reset / confirmation links
   are currently set up to return to Isaac's laptop, so they won't reach yours.
 - If it says to confirm your email, ask Isaac to confirm you in the Supabase dashboard

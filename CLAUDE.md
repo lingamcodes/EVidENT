@@ -1,9 +1,10 @@
-# Evident — CLAUDE.md
+# Evlore — CLAUDE.md
 
 Read this file at the start of every session. It reflects locked product and
 technical decisions — do not deviate from scope without asking first.
 
-**Two people build Evident.** Also read `docs/team-notes.md` (current state, working
+**Two people build Evlore** (renamed from Evident on 2026-12-11; code, project and
+database names still say evident/evIDent and stay that way). Also read `docs/team-notes.md` (current state, working
 agreements, past decisions and quirks) and, for a fresh laptop, `docs/dev-setup.md`.
 
 ## Product
@@ -36,6 +37,11 @@ copy or onboarding with it.
 7. Profile memory timeline
 8. Org public event history
 
+Brought in on 2026-12-14 (both founders): **Explore tab** — search people, orgs and
+public events, "On this week" (public events in the next 7 days) and orgs to follow.
+Public, published events only; no map or geographic discovery (src/lib/explore.ts,
+get_suggested_orgs).
+
 ## Explicitly out of scope — do not add even if it seems natural
 
 - In-app chat / comments on events (deferred, should-have for a later
@@ -52,7 +58,7 @@ copy or onboarding with it.
 - Third-party calendar sync. (Brought in on 2026-12-02: "Add to calendar" — the phone's
   own add-event sheet, a one-off copy — and an on-device clash warning before "I'm
   going"; plus a Planner "Sync" button that copies hosting/going events one way into
-  an "Evident" calendar on the phone (adds, updates, removes; event↔phone mapping kept
+  an "Evlore" calendar on the phone (adds, updates, removes; event↔phone mapping kept
   on the phone). src/lib/calendar.ts, nothing uploaded. Planned for v2: friends see when
   you're free — opt-in, busy blocks only, no titles — and live calendar feeds.)
 

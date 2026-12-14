@@ -1,18 +1,24 @@
 # Team notes
 
-Shared context for everyone working on Evident, and their Claude Code. `CLAUDE.md` holds
+Shared context for everyone working on Evlore, and their Claude Code. `CLAUDE.md` holds
 the locked product and technical rules; this file holds the decisions, working agreements
 and current state that grew out of building it. Update it when something here changes.
 
-## Current state (2026-12-03)
+## Current state (2026-12-14)
 - `main` = everything through Home / RSVP / responses / Expo SDK 58. **Prod matches `main`.**
 - `profiles` = all newer work, **not merged yet**: profiles, friends + private profiles,
   block/report, social links, Archive (collage → posts), Edit memory, event photos + host
   review, Planner (calendar, map, Sync to the phone calendar), Add to calendar + clash
-  warning, place / online events, hosts inviting from the event page, started events locked.
-  It adds 27 database migrations that so far exist **only on dev**.
-- Plan before merging: phone test → ~~replay every migration on a freshly reset dev
-  database~~ (done 2026-12-03: all 45 applied cleanly, 252/252 tests) → ~~an independent review of the whole branch~~ (done 2026-12-04, fixes in) → merge (this updates **prod**, so both of us agree first).
+  warning, place / online events, hosts inviting from the event page, started events locked,
+  and Danzel's Explore tab, Announcements and the rename to **Evlore**.
+  It adds 28 database migrations that so far exist **only on dev**.
+- Plan before merging: ~~migration replay~~ (2026-12-03) → ~~independent review of the
+  branch~~ (2026-12-04) → ~~whole-codebase review + review of Explore/Announcements~~
+  (2026-12-14, approved fixes in; a few items still being decided) → phone test → merge
+  (this updates **prod**, so both of us agree first).
+- **Rename:** the app is called **Evlore** in everything users see. Internal names stay
+  (`evIDent` Expo slug, `evident://` scheme, `evident-dev` project, storage keys) — changing
+  them would break links, sign-in redirects and the Expo project.
 - Dev was reset on 2026-12-03: everyone signs up again on dev; the test accounts are back.
   (A dev reset keeps Storage, so the buckets must be emptied and deleted first, or the
   migrations that create them fail.)

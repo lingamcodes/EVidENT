@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Chevron, FormSkeleton, IconButton, Input, Screen, Text } from '@/components';
-import { ANNOUNCEMENT_MAX, postAnnouncement } from '@/lib/announcements';
+import { ANNOUNCEMENT_HINT_AT, ANNOUNCEMENT_MAX, postAnnouncement } from '@/lib/announcements';
 import { useAuth } from '@/lib/auth';
 import { loadEventPage, type EventPage } from '@/lib/events';
 import { markDataChanged } from '@/lib/freshness';
@@ -92,7 +92,7 @@ export default function AnnounceScreen() {
         maxLength={ANNOUNCEMENT_MAX}
         autoFocus
         error={error}
-        hint={left <= 100 ? `${left} characters left` : undefined}
+        hint={left <= ANNOUNCEMENT_HINT_AT ? `${left} characters left` : undefined}
       />
     </Screen>
   );

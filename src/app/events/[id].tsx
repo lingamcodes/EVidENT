@@ -581,10 +581,11 @@ export default function EventScreen() {
                 <Text variant="eyebrow">{`Photos · ${photos?.length ?? 0}`}</Text>
                 {newPhotos.length > 0 && <Tag label={`${newPhotos.length} new`} variant="accent" />}
               </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               {newPhotos.length > 0 && (
                 <Button label="Keep all" variant="secondary" size="sm" onPress={() => keepPhotos()} />
               )}
-              {canAddPhotos && !newPhotos.length && (
+              {canAddPhotos && (
                 <Button
                   label={
                     addingPhotos?.total
@@ -598,6 +599,7 @@ export default function EventScreen() {
                   disabled={!!addingPhotos}
                 />
               )}
+              </View>
             </View>
             {photos?.length ? (
               <CoverGrid

@@ -321,7 +321,11 @@ export function EventForm({ initial }: Props) {
           <>
             <Input
               value={form.location}
-              onChangeText={(v) => set('location', v)}
+              onChangeText={(v) =>
+                // "TBC" (or nothing) hides the map, so drop the pin now: it belongs to
+                // the old place and mustn't come back when a new place is typed.
+                setForm((f) => ({ ...f, location: v, coords: isPlaceTbc(v) || !v.trim() ? null : f.coords }))
+              }
               placeholder="Address or place (or TBC)"
               error={errors.location}
             />

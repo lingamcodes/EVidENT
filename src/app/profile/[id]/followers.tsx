@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 
 import { Button, Chevron, Icon, IconButton, PersonListSkeleton, PersonRow, Screen, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
@@ -82,8 +82,8 @@ export default function FollowersScreen() {
           keyExtractor={(p) => p.id}
           contentContainerStyle={{ gap: spacing.md, paddingVertical: spacing.md }}
           renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(profileHref(item.id))} accessibilityRole="button" accessibilityLabel={item.name}>
               <PersonRow
+                onPress={() => router.push(profileHref(item.id))}
                 name={item.name}
                 avatarUrl={item.avatar_url}
                 subtitle={item.username ? `@${item.username}` : undefined}
@@ -98,7 +98,6 @@ export default function FollowersScreen() {
                   )
                 }
               />
-            </Pressable>
           )}
         />
       )}

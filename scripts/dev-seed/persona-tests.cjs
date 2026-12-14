@@ -822,6 +822,47 @@ const JPEG = Buffer.from(
     if (hideOne) await mei.rpc('save_memory', { p_event: hideOne.id, p_hidden: false, p_photos: null });
   }
 
+  // ── Review fixes 2 (2026-12-14) ─────────────────────────────────────
+  section = 'Review fixes 2';
+  {
+    const day = 86400e3;
+    // A guest who blocks the host: the host still sees (and can review) their photos.
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { title: 'Block test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 3 * day).toISOString() },
+      p_questions: [],
+    });
+    await arjun.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const url = `${URL}/storage/v1/object/public/event-media/${ID.arjun}/block-test.jpg`;
+    const { error: upErr } = await arjun.from('media').insert({ event_id: evId, uploader_id: ID.arjun, type: 'photo', url });
+    await arjun.from('blocks').insert({ blocker_id: ID.arjun, blocked_id: ID.hall });
+    const { data: hostSees } = await hall.from('media').select('id').eq('event_id', evId);
+    const { data: feed } = await hall.rpc('get_home_feed', {});
+    check('A guest who blocks the host: the host still sees their photos to review', !upErr && hostSees?.length === 1
+      && (feed ?? []).some((f) => f.verb === 'photos' && f.event_id === evId), errMsg(upErr) || JSON.stringify(hostSees));
+    const { data: hostDel } = await hall.from('media').delete().eq('event_id', evId).select('id');
+    check('…and can remove them', hostDel?.length === 1);
+    await arjun.from('blocks').delete().eq('blocker_id', ID.arjun).eq('blocked_id', ID.hall);
+    await hall.from('events').delete().eq('id', evId);
+
+    // Friend requests: cancelling doesn't give a request back (50 a day, sent ever).
+    let sent = 0, capErr = null;
+    for (let i = 0; i < 55; i++) {
+      const { error } = await sundown.rpc('follow_user', { p_target: ID.arjun });
+      if (error) { capErr = error; break; }
+      sent++;
+      await sundown.rpc('unfollow_user', { p_target: ID.arjun });
+    }
+    check('Request → cancel → request still hits the 50-a-day cap', !!capErr && sent <= 50, `${sent} sent ${errMsg(capErr)}`);
+
+    // Orgs to follow: never one you follow, filtered on the server.
+    const { data: sugg, error: suggErr } = await rachel.rpc('get_suggested_orgs', { p_limit: 50 });
+    const { data: mine } = await rachel.from('follows').select('target_id').eq('follower_id', ID.rachel);
+    const followed = new Set((mine ?? []).map((r) => r.target_id));
+    check("Orgs to follow leaves out orgs you follow", !suggErr && (sugg ?? []).every((o) => o.account_type === 'org' && !followed.has(o.id)),
+      errMsg(suggErr));
+  }
+
   // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──
   section = 'Delete account';
   {
@@ -1009,7 +1050,8 @@ const JPEG = Buffer.from(
     check("…nor move its start into the future to get round that", !!moveErr, errMsg(moveErr));
     const { error: draftErr } = await mei.from('events').update({ status: 'draft' }).eq('id', EV.past);
     check('…nor turn it back into a draft', !!draftErr, errMsg(draftErr));
-    const { error: endErr } = await mei.from('events').update({ ends_at: new Date().toISOString() }).eq('id', EV.past);
+    // A minute ago, not "now": the laptop's clock can run a few seconds ahead of the server's.
+    const { error: endErr } = await mei.from('events').update({ ends_at: new Date(Date.now() - 60e3).toISOString() }).eq('id', EV.past);
     check('…but its end time can still change', !endErr, errMsg(endErr));
     const { error: early } = await rachel.rpc('delete_from_archive', { p_event: EV.fiveK });
     check("…and \"delete for me\" waits until it has started", !!early, errMsg(early));
