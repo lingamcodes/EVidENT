@@ -86,6 +86,7 @@ export default function YourEventsScreen() {
               thumbUrl={e.cover_image}
               dimmed={e.deleted}
               title={e.title}
+              titleTag={e.hosting ? <Tag label="Hosted" variant="secondary" /> : undefined}
               onPress={() => router.push({ pathname: '/events/[id]', params: { id: e.id } })}
               accessibilityLabel={e.title}
             >
@@ -97,7 +98,6 @@ export default function YourEventsScreen() {
                     label={`${e.went.count} went`}
                   />
                 )}
-                {e.hosting && <Tag label="Hosted" variant="secondary" />}
               </View>
               {e.deleted && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>

@@ -11,6 +11,8 @@ type Props = {
   thumbSize?: 'md' | 'lg';
   /** Bold first line (an event's title). */
   title?: string;
+  /** Shown right after the title, e.g. a "Hosted" tag. */
+  titleTag?: ReactNode;
   /** A sentence (use <RowBold> for bold parts) or any lines under the title. */
   children?: ReactNode;
   /** Small grey line at the bottom (time). */
@@ -24,7 +26,7 @@ type Props = {
 };
 
 /** Plain full-width list row with a hairline under it: no card around it. */
-export function PlainRow({ thumbUrl, thumbSize = 'md', title, children, meta, unread, dimmed, onPress, accessibilityLabel }: Props) {
+export function PlainRow({ thumbUrl, thumbSize = 'md', title, titleTag, children, meta, unread, dimmed, onPress, accessibilityLabel }: Props) {
   const side = sizes.listThumb[thumbSize];
   const thumbStyle = [{ width: side, height: side }, styles.thumb, dimmed && styles.dimmed];
 
@@ -42,7 +44,14 @@ export function PlainRow({ thumbUrl, thumbSize = 'md', title, children, meta, un
         <View style={[thumbStyle, styles.placeholder]} />
       )}
       <View style={styles.text}>
-        {title && <Text variant="rowTitle" numberOfLines={2}>{title}</Text>}
+        {title && (
+          <View style={styles.titleRow}>
+            <View style={styles.shrink}>
+              <Text variant="rowTitle" numberOfLines={2}>{title}</Text>
+            </View>
+            {titleTag}
+          </View>
+        )}
         {typeof children === 'string' ? <Text variant="rowText">{children}</Text> : children}
         {meta && <Text variant="small" tone="muted">{meta}</Text>}
       </View>
@@ -79,5 +88,7 @@ const styles = StyleSheet.create({
   dimmed: { opacity: opacity.dimmed },
   placeholder: { backgroundColor: colors.neutralMuted },
   text: { flex: 1, gap: spacing.xs },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shrink: { flexShrink: 1 },
   dot: { width: sizes.badgeDot, height: sizes.badgeDot, borderRadius: radii.pill, backgroundColor: colors.accent },
 });
