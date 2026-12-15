@@ -4,7 +4,7 @@ import type { Question, QuestionType } from '@/components/questionnaire/types';
 import { sizes } from '@/theme/tokens';
 import { CATEGORIES, effectiveCategories, suggestCategories, type CategoryKey } from './categories';
 import { combineDateAndTime } from './format';
-import { pickAndUploadImage } from './images';
+import { pickAndUploadImage, THUMB_WIDTH } from './images';
 import { markDataChanged } from './freshness';
 import { supabase } from './supabase';
 
@@ -45,6 +45,8 @@ export type EventForm = {
   /** Online events: the link guests join with (shown only to the host and guests going). */
   onlineLink: string;
   mapLink: string;
+  /** Group chat (WhatsApp / Telegram …) link: only the host and guests going see it. */
+  chatLink: string;
   visibility: 'public' | 'private';
   /** Public: limit or unlimited. */
   capacityMode: 'limit' | 'unlimited';
@@ -94,6 +96,7 @@ export const emptyEventForm = (): EventForm => ({
   coords: null,
   onlineLink: '',
   mapLink: '',
+  chatLink: '',
   visibility: 'public',
   capacityMode: 'unlimited',
   capacity: '',
@@ -174,12 +177,19 @@ function capacity(form: EventForm) {
   return Number.isFinite(n) ? n : null;
 }
 
-export type FormErrors = Partial<Record<'title' | 'start' | 'end' | 'rsvpBy' | 'location' | 'capacity' | 'questions' | 'cost', string>>;
+export type FormErrors = Partial<Record<'title' | 'start' | 'end' | 'rsvpBy' | 'location' | 'capacity' | 'questions' | 'cost' | 'chat', string>>;
 
 /** An online event's meeting link that isn't a usable link (checked for drafts too). */
 export function onlineLinkProblem(form: EventForm) {
   return form.locationType === 'online' && form.onlineLink.trim() && !/^https:\/\/\S+$/.test(normaliseLink(form.onlineLink))
     ? 'Paste the full meeting link (https://…)'
+    : undefined;
+}
+
+/** A group chat link that isn't a usable link (checked for drafts too). */
+export function chatLinkProblem(form: EventForm) {
+  return form.chatLink.trim() && !/^https:\/\/\S+$/.test(normaliseLink(form.chatLink))
+    ? 'Paste the full group link (https://…)'
     : undefined;
 }
 
@@ -200,6 +210,8 @@ export function validateForPublish(form: EventForm): FormErrors {
   if (form.locationType === 'place' && !form.location.trim()) errors.location = 'Where is it? (Not sure yet? Type TBC.)';
   const linkProblem = onlineLinkProblem(form);
   if (linkProblem) errors.location = linkProblem;
+  const chatProblem = chatLinkProblem(form);
+  if (chatProblem) errors.chat = chatProblem;
 
   const cap = capacity(form);
   const wantsCap = form.visibility === 'public' ? form.capacityMode === 'limit' : form.allowGuestInvites;
@@ -230,6 +242,7 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
     location_lat: form.locationType === 'place' && form.location.trim() && !isPlaceTbc(form.location) && form.coords ? String(form.coords.latitude) : '',
     location_lng: form.locationType === 'place' && form.location.trim() && !isPlaceTbc(form.location) && form.coords ? String(form.coords.longitude) : '',
     online_link: form.locationType === 'online' ? normaliseLink(form.onlineLink) : '',
+    chat_link: form.chatLink.trim() ? normaliseLink(form.chatLink) : '',
     cover_image: form.coverUrl ?? '',
     capacity: capacity(form)?.toString() ?? '',
     visibility: form.visibility,
@@ -302,7 +315,7 @@ export async function loadInviteCode(eventId: string): Promise<string | null> {
 
 export async function loadEventForm(id: string): Promise<EventForm> {
   const [{ data: event, error }, { data: questionRows }, { data: inviteRows }, { data: code }] = await Promise.all([
-    supabase.from('events').select(`${EVENT_COLUMNS}, event_links(url), event_payments(details, qr_path)`).eq('id', id).single(),
+    supabase.from('events').select(`${EVENT_COLUMNS}, event_links(url), event_chats(url), event_payments(details, qr_path)`).eq('id', id).single(),
     supabase
       .from('event_questions')
       .select('id, text, type, image_url, important, position, event_question_options(id, label, position)')
@@ -349,6 +362,7 @@ export async function loadEventForm(id: string): Promise<EventForm> {
     coords: coordsOf(event.location_lat, event.location_lng),
     onlineLink: event.event_links?.url ?? '',
     mapLink: event.map_link ?? '',
+    chatLink: event.event_chats?.url ?? '',
     visibility: isPrivate ? 'private' : 'public',
     capacityMode: !isPrivate && event.capacity ? 'limit' : 'unlimited',
     capacity: !isPrivate && event.capacity ? String(event.capacity) : '',
@@ -488,6 +502,8 @@ export type EventPage = {
   /** When a published event's place last changed (guests see "Place updated"). */
   locationUpdatedAt: string | null;
   mapLink: string | null;
+  /** Group chat link — only filled for the host and confirmed guests. */
+  chatLink: string | null;
   coverUrl: string | null;
   notes: string | null;
   capacity: number | null;
@@ -525,7 +541,7 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
   const [{ data: event, error }, { data: rsvpRows }, { data: inviteRows }, { data: codeData }] = await Promise.all([
     supabase
       .from('events')
-      .select(`${EVENT_COLUMNS}, event_links(url), event_payments(details, qr_path), host:users!events_host_id_fkey(id, name, username, avatar_url)`)
+      .select(`${EVENT_COLUMNS}, event_links(url), event_chats(url), event_payments(details, qr_path), host:users!events_host_id_fkey(id, name, username, avatar_url)`)
       .eq('id', id)
       .single(),
     supabase
@@ -563,6 +579,7 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     onlineLink: event.event_links?.url ?? null,
     locationUpdatedAt: event.location_updated_at,
     mapLink: event.map_link,
+    chatLink: event.event_chats?.url ?? null,
     coverUrl: event.cover_image,
     notes: event.description,
     capacity: event.capacity,
@@ -688,10 +705,11 @@ export async function deleteEvent(id: string) {
 export function pickAndUploadCover(userId: string) {
   return pickAndUploadImage({
     bucket: 'event-covers',
-    path: `${userId}/${Date.now()}.jpg`,
+    path: `${userId}/${Date.now()}.m.jpg`,
     aspect: sizes.coverRatio,
     width: 1600,
     quality: 0.75,
+    thumbWidth: THUMB_WIDTH,
   });
 }
 
@@ -739,4 +757,13 @@ export async function joinByCode(code: string): Promise<string> {
   if (error) throw error;
   markDataChanged();
   return data;
+}
+
+/** "Open WhatsApp group" etc.: the app a group chat link opens, from its address. */
+export function chatAppName(link: string): string | null {
+  const host = link.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].toLowerCase();
+  if (host === 'chat.whatsapp.com' || host === 'wa.me' || host.endsWith('.whatsapp.com')) return 'WhatsApp';
+  if (host === 't.me' || host === 'telegram.me') return 'Telegram';
+  if (host.endsWith('discord.gg') || host.endsWith('discord.com')) return 'Discord';
+  return null;
 }

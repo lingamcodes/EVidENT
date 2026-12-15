@@ -1,5 +1,5 @@
 import { markDataChanged } from './freshness';
-import { pickAndUploadImages } from './images';
+import { pickAndUploadImages, THUMB_WIDTH, withThumbPath } from './images';
 import { supabase } from './supabase';
 
 /**
@@ -56,10 +56,11 @@ export async function addEventPhotos(
   const stamp = Date.now();
   const urls = await pickAndUploadImages({
     bucket: BUCKET,
-    pathFor: (i) => `${userId}/${eventId}-${stamp}-${i}.jpg`,
+    pathFor: (i) => `${userId}/${eventId}-${stamp}-${i}.m.jpg`,
     max: Math.min(max, 30),
     width: 1600,
     quality: 0.75,
+    thumbWidth: THUMB_WIDTH,
     onUploaded: async (url) => {
       const { error } = await supabase
         .from('media')
@@ -92,13 +93,13 @@ export async function deleteMyAlbumPhoto(eventId: string, userId: string, url: s
   if (error) throw error;
   if (!data.length) throw new Error('Photo not found');
   const path = storagePath(url);
-  if (path) await supabase.storage.from(BUCKET).remove([path]);
+  if (path) await supabase.storage.from(BUCKET).remove(withThumbPath(path));
   markDataChanged();
 }
 
 /** After leaving an event (the database removes your album photos), delete their files. */
 export async function removeMyEventPhotoFiles(urls: string[]) {
-  const paths = urls.map(storagePath).filter((p): p is string => !!p);
+  const paths = urls.map(storagePath).filter((p): p is string => !!p).flatMap(withThumbPath);
   if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
 }
 
@@ -107,7 +108,7 @@ export async function deleteEventPhoto(photo: EventPhoto, userId: string) {
   const { error } = await supabase.from('media').delete().eq('id', photo.id);
   if (error) throw error;
   const path = storagePath(photo.url);
-  if (photo.uploaderId === userId && path) await supabase.storage.from(BUCKET).remove([path]);
+  if (photo.uploaderId === userId && path) await supabase.storage.from(BUCKET).remove(withThumbPath(path));
   markDataChanged();
 }
 

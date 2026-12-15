@@ -14,7 +14,45 @@ type Options = {
   width: number;
   /** JPEG quality 0–1. */
   quality: number;
+  /**
+   * Also save a small copy this wide for grids (see thumbOf). The path must then end in
+   * ".m.jpg"; the copy goes beside it as ".t.jpg", uploaded first.
+   */
+  thumbWidth?: number;
 };
+
+/** Grid size: 3 across on a big phone at 3× is ~430px. */
+export const THUMB_WIDTH = 480;
+const THUMB_QUALITY = 0.7;
+
+/**
+ * The small copy of a photo for grids, if it has one: files saved since 16 Dec 2026 are
+ * "<name>.m.jpg" with "<name>.t.jpg" beside them. Older files have none: the full photo.
+ */
+export function thumbOf(url: string): string;
+export function thumbOf(url: string | null | undefined): string | null;
+export function thumbOf(url: string | null | undefined) {
+  return url ? url.replace(/\.m\.jpg(?=$|\?)/, '.t.jpg') : null;
+}
+
+/** A Storage path and its small copy, if it has one (for deleting both). */
+export function withThumbPath(path: string): string[] {
+  return path.endsWith('.m.jpg') ? [path, path.replace(/\.m\.jpg$/, '.t.jpg')] : [path];
+}
+
+/** Shrinks a picked/cropped image to `width` px JPEG and uploads it to `path`. */
+async function uploadJpeg(bucket: Options['bucket'], path: string, uri: string, width: number, quality: number, upsert: boolean) {
+  const rendered = await ImageManipulator.manipulate(uri).resize({ width }).renderAsync();
+  const image = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: quality });
+  const body = await fetch(image.uri).then((res) => res.arrayBuffer());
+  const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg', upsert });
+  if (error) throw error;
+}
+
+function thumbPathOf(path: string) {
+  if (!path.endsWith('.m.jpg')) throw new Error('A photo with a small copy needs a path ending in .m.jpg');
+  return path.replace(/\.m\.jpg$/, '.t.jpg');
+}
 
 /**
  * Lets the user pick a photo, crops it to exactly `aspect`, shrinks it to `width` px
@@ -24,7 +62,7 @@ type Options = {
  * cropper is square-only, so for non-square shapes iOS skips it and the centre
  * of the photo is cropped automatically. Either way the result is exactly `aspect`.
  */
-export async function pickAndUploadImage({ bucket, path, aspect, width, quality }: Options): Promise<string | null> {
+export async function pickAndUploadImage({ bucket, path, aspect, width, quality, thumbWidth }: Options): Promise<string | null> {
   const square = aspect[0] === aspect[1];
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: 'images',
@@ -43,6 +81,8 @@ export async function pickAndUploadImage({ bucket, path, aspect, width, quality 
     .renderAsync();
   const image = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: quality });
 
+  // The small copy first, so a saved photo always has one.
+  if (thumbWidth) await uploadJpeg(bucket, thumbPathOf(path), image.uri, Math.min(thumbWidth, outWidth), THUMB_QUALITY, true);
   const body = await fetch(image.uri).then((res) => res.arrayBuffer());
   const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg', upsert: true });
   if (error) throw error;
@@ -67,6 +107,7 @@ export async function pickAndUploadImages({
   max,
   width,
   quality,
+  thumbWidth,
   onUploaded,
   onProgress,
 }: Omit<Options, 'path' | 'aspect'> & {
@@ -92,15 +133,20 @@ export async function pickAndUploadImages({
       .resize(asset.width > width ? { width } : { width: asset.width })
       .renderAsync();
     const image = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: quality });
-    const body = await fetch(image.uri).then((res) => res.arrayBuffer());
     const path = pathFor(i);
+    // The small copy first, so a saved photo always has one.
+    if (thumbWidth) await uploadJpeg(bucket, thumbPathOf(path), image.uri, Math.min(thumbWidth, image.width), THUMB_QUALITY, false);
+    const body = await fetch(image.uri).then((res) => res.arrayBuffer());
     const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg' });
-    if (error) throw error;
+    if (error) {
+      if (thumbWidth) await supabase.storage.from(bucket).remove([thumbPathOf(path)]);
+      throw error;
+    }
     const url = supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
     try {
       await onUploaded(url);
     } catch (e) {
-      await supabase.storage.from(bucket).remove([path]);
+      await supabase.storage.from(bucket).remove(withThumbPath(path));
       throw e;
     }
     urls.push(url);

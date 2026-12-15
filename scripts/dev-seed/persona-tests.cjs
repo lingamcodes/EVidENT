@@ -1203,6 +1203,52 @@ const JPEG = Buffer.from(
     await hall.from('events').delete().in('id', [evId, noAmount]);
   }
 
+  // ── Group chat link (2026-12-16) ────────────────────────────────────
+  section = 'Group chat link';
+  {
+    const day = 86400e3;
+    const base = { status: 'published', visibility: 'public', location: 'Hall lounge', approve_guests: true,
+      date_time: new Date(Date.now() + 4 * day).toISOString() };
+    const link = 'https://chat.whatsapp.com/TestGroup123';
+    const { data: evId, error: saveErr } = await hall.rpc('save_event', {
+      p_event: { ...base, title: 'Chat test', chat_link: link }, p_questions: [],
+    });
+    const { data: hostSees } = await hall.from('event_chats').select('url').eq('event_id', evId);
+    check('The host saves a group chat link', !saveErr && hostSees?.[0]?.url === link, errMsg(saveErr) || JSON.stringify(hostSees));
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' }); // approval on → a request
+    const { data: asking } = await dev.from('event_chats').select('url').eq('event_id', evId);
+    const { data: outsider } = await rachel.from('event_chats').select('url').eq('event_id', evId);
+    check("People asking to join or not going can't see the chat link", asking?.length === 0 && outsider?.length === 0,
+      JSON.stringify({ asking, outsider }));
+    await hall.rpc('respond_to_join_request', { p_event: evId, p_user: ID.dev, p_accept: true });
+    const { data: going } = await dev.from('event_chats').select('url').eq('event_id', evId);
+    check('Once confirmed going, they see the chat link', going?.[0]?.url === link, JSON.stringify(going));
+    const { error: forge } = await rachel.from('event_chats').upsert({ event_id: evId, url: 'https://evil.example/x' });
+    const { error: badLink } = await hall.rpc('save_event', {
+      p_event: { ...base, id: evId, title: 'Chat test', chat_link: 'javascript:alert(1)' }, p_questions: [],
+    });
+    check('Only the host sets it, and only https links', !!forge && !!badLink, errMsg(forge) + ' / ' + errMsg(badLink));
+    const { error: keepErr } = await hall.rpc('save_event', { p_event: { ...base, id: evId, title: 'Chat test 2' }, p_questions: [] });
+    const { data: kept } = await hall.from('event_chats').select('url').eq('event_id', evId);
+    await hall.rpc('save_event', { p_event: { ...base, id: evId, title: 'Chat test', chat_link: '' }, p_questions: [] });
+    const { data: cleared } = await hall.from('event_chats').select('url').eq('event_id', evId);
+    check('Older apps keep the link; an empty one removes it', !keepErr && kept?.length === 1 && cleared?.length === 0,
+      errMsg(keepErr) || JSON.stringify({ kept, cleared }));
+    await hall.from('events').delete().eq('id', evId);
+  }
+
+  // ── "Please update" version check (2026-12-16) ──────────────────────
+  section = 'App version';
+  {
+    const anonC = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: cfg, error: cfgErr } = await anonC.from('app_config').select('min_version').maybeSingle();
+    check('Anyone can read the minimum app version', !cfgErr && /^\d+\.\d+\.\d+$/.test(cfg?.min_version ?? ''),
+      errMsg(cfgErr) || JSON.stringify(cfg));
+    const { error: bump } = await rachel.from('app_config').update({ min_version: '99.0.0' }).eq('id', true).select().single();
+    const { data: after } = await anonC.from('app_config').select('min_version').maybeSingle();
+    check("Nobody can change it through the app", !!bump && after?.min_version === cfg?.min_version, errMsg(bump));
+  }
+
   // ── Host told when an invite is accepted (2026-12-15) ───────────────
   section = 'Invite accepted';
   {

@@ -44,6 +44,7 @@ export { Tag } from './Tag';
 export { Text } from './Text';
 export { Toggle } from './Toggle';
 export { Toast } from './Toast';
+export { UpdateRequired } from './UpdateRequired';
 export { QuestionEditor } from './questionnaire/QuestionEditor';
 export { QuestionnaireSection } from './questionnaire/QuestionnaireSection';
 export * from './questionnaire/types';

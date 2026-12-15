@@ -34,6 +34,7 @@ import {
 import { announceHref, deleteAnnouncement, loadAnnouncements, type Announcement } from '@/lib/announcements';
 import { useAuth } from '@/lib/auth';
 import {
+  chatAppName,
   directionsUrl,
   inviteLink,
   resetInviteCode,
@@ -635,6 +636,27 @@ export default function EventScreen() {
             ) : (
               <Text variant="small" tone="muted">How to pay shows here once you're confirmed going.</Text>
             )}
+          </View>
+        </>
+      )}
+
+      {/* Group chat: only the host and confirmed guests get the link (event_chats). */}
+      {!!page.chatLink && (
+        <>
+          <Divider fullBleed />
+          <View style={{ gap: spacing.sm }}>
+            <Text variant="eyebrow">Group chat</Text>
+            <View style={{ alignItems: 'flex-start' }}>
+              <Button
+                label={chatAppName(page.chatLink) ? `Open ${chatAppName(page.chatLink)} group` : 'Open group chat'}
+                variant="secondary"
+                size="sm"
+                onPress={() => Linking.openURL(page.chatLink!)}
+              />
+            </View>
+            <Text variant="small" tone="muted">
+              {page.isHost ? 'Only you and guests who are going see this.' : 'Chat with the other guests there.'}
+            </Text>
           </View>
         </>
       )}

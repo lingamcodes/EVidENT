@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { thumbOf } from '@/lib/images';
 import { borders, colors, opacity, radii, sizes, spacing } from '@/theme/tokens';
 import { Text } from './Text';
 
@@ -39,7 +40,7 @@ export function PlainRow({ thumbUrl, thumbSize = 'md', title, titleTag, children
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       {thumbUrl ? (
-        <Image source={{ uri: thumbUrl }} style={thumbStyle} contentFit="cover" />
+        <Image source={{ uri: thumbOf(thumbUrl) }} style={thumbStyle} contentFit="cover" />
       ) : (
         <View style={[thumbStyle, styles.placeholder]} />
       )}

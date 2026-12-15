@@ -13,6 +13,7 @@ import {
   hasStarted,
   startsAt,
   onlineLinkProblem,
+  chatLinkProblem,
   googleMapsSearchUrl,
   isPlaceTbc,
   inviteLink,
@@ -204,9 +205,9 @@ export function EventForm({ initial }: Props) {
       setAttempted(true);
       setError('A draft needs at least a title.');
       return;
-    } else if (onlineLinkProblem(form)) {
+    } else if (onlineLinkProblem(form) || chatLinkProblem(form)) {
       setAttempted(true);
-      setError(onlineLinkProblem(form));
+      setError(onlineLinkProblem(form) ?? chatLinkProblem(form));
       return;
     }
     setSaving(status);
@@ -610,6 +611,24 @@ export function EventForm({ initial }: Props) {
         ) : (
           <Text variant="small" tone="subtle">No payment: it shows under Free in Explore.</Text>
         )}
+      </View>
+
+      <Divider />
+
+      {/* Chat stays in WhatsApp / Telegram: Evlore's event page is announcements only. */}
+      <View style={styles.stack}>
+        <Text variant="eyebrow">Group chat (optional)</Text>
+        <Input
+          size="sm"
+          value={form.chatLink}
+          onChangeText={(v) => set('chatLink', v)}
+          placeholder="WhatsApp or Telegram group invite link"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          error={errors.chat}
+          hint="Only you and guests who are going see it."
+        />
       </View>
 
       <Divider />

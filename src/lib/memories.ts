@@ -1,5 +1,5 @@
 import { markDataChanged } from './freshness';
-import { pickAndUploadImages } from './images';
+import { pickAndUploadImages, THUMB_WIDTH, withThumbPath } from './images';
 import { storagePath } from './media';
 import { supabase } from './supabase';
 
@@ -46,10 +46,11 @@ export async function addMemoryPhotos(
   const stamp = Date.now();
   return pickAndUploadImages({
     bucket: 'event-media',
-    pathFor: (i) => `${userId}/${eventId}-m${stamp}-${i}.jpg`,
+    pathFor: (i) => `${userId}/${eventId}-m${stamp}-${i}.m.jpg`,
     max: Math.min(max, 30),
     width: 1600,
     quality: 0.75,
+    thumbWidth: THUMB_WIDTH,
     onUploaded: async (url) => {
       const { error } = await supabase.rpc('add_memory_photo', { p_event: eventId, p_url: url });
       if (error) throw error;
@@ -63,7 +64,7 @@ export async function deleteMemoryPhoto(eventId: string, url: string) {
   const { error } = await supabase.rpc('delete_memory_photo', { p_event: eventId, p_url: url });
   if (error) throw error;
   const path = storagePath(url);
-  if (path) await supabase.storage.from('event-media').remove([path]);
+  if (path) await supabase.storage.from('event-media').remove(withThumbPath(path));
   markDataChanged();
 }
 

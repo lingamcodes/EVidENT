@@ -68,6 +68,15 @@ and current state that grew out of building it. Update it when something here ch
   starting a feature that hits it; move to Pro before launch.
 - **Crash reporting** (EAS Observe) is added when we move from Expo Go to development builds.
 - **Expo:** the project is `@meanddanzel/evIDent` on expo.dev (org `meanddanzel`).
+- **Group chat link** (2026-12-16): optional field in the event form → "Open WhatsApp group"
+  on the event page. Only the host and guests confirmed going see it (a chat invite link
+  lets anyone join), so it lives in `event_chats`, not the public `events.external_chat_link`.
+- **Thumbnails** (2026-12-16): new photos upload a 480px copy (`.t.jpg`) beside the full one
+  (`.m.jpg`); grids use the copy. Photos from before have none and load full size.
+- **"Please update"** (2026-12-16): `app_config.min_version`; apps older than it show only
+  an update screen. Bump it in the SQL editor only when old apps would break, and bump
+  app.json `version` with every store release. Store links: `EXPO_PUBLIC_IOS_STORE_URL` /
+  `EXPO_PUBLIC_ANDROID_STORE_URL`.
 
 ## Quirks worth knowing
 - **Don't run `npx expo lint`** — it installs ESLint into `package.json`.

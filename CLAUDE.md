@@ -171,7 +171,11 @@ events
   --   event-form/LocationPicker.tsx). Used by the Planner map and Directions.
   -- description = "Additional notes"; capacity null = unlimited
   -- saved via RPC save_event(p_event, p_questions) in one transaction
-  -- cover photos: Storage bucket 'event-covers' at <user_id>/<ts>.jpg (1600px JPEG)
+  -- cover photos: Storage bucket 'event-covers' at <user_id>/<ts>.m.jpg (1600px JPEG)
+  -- thumbnails (since 2026-12-16): covers, album and memory photos are saved as <name>.m.jpg
+  --   with a 480px copy <name>.t.jpg beside it (uploaded first). Grids show thumbOf(url)
+  --   (src/lib/images.ts); older <name>.jpg files have no copy and show full size. Deleting a
+  --   photo deletes both (withThumbPath).
 
 event_invites              -- who can see/join a private event
   id, event_id (→events), invitee_id (→users), invited_by (→users), created_at
@@ -179,6 +183,16 @@ event_invites              -- who can see/join a private event
   --   or waitlisted) of PUBLIC events, and of PRIVATE events with allow_guest_invites
   -- invite links: join_event_by_code(code); public preview: get_invite_preview(code)
   --   (title, host, when, where, cover — never guests or media)
+
+event_chats                -- group chat link (WhatsApp / Telegram …): host + guests CONFIRMED going read it
+  event_id (pk →events), url (https only, ≤ 500), updated_at
+  -- saved by save_event (p_event.chat_link; '' removes, missing keeps). Event page "Open
+  --   WhatsApp group". events.external_chat_link (initial schema) is unused and stays empty —
+  --   it would be readable by anyone who can see the event.
+
+app_config                 -- one row: min_version ("Please update" screen, src/lib/appVersion.ts)
+  -- readable by everyone, writable by nobody through the API; raise it in the SQL editor
+  --   only when old apps would break.
 
 event_payments             -- How to pay (optional): only the host + guests confirmed going read it
   event_id (pk →events), details (≤ 300), qr_path, updated_at
