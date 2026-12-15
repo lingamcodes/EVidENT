@@ -337,6 +337,25 @@ export async function loadFriends(userId: string): Promise<Person[]> {
     .map(({ id, name, username, avatar_url }) => ({ id, name, username, avatar_url }));
 }
 
+/**
+ * People who follow you but aren't your friends — for an org, its followers. Shown as
+ * "Suggested" in Invite friends. Newest followers first, up to 500.
+ */
+export async function loadFollowerSuggestions(userId: string): Promise<Person[]> {
+  const { data, error } = await supabase
+    .from('follows')
+    .select('users!follows_follower_id_fkey!inner(id, name, username, avatar_url)')
+    .eq('target_id', userId)
+    .eq('status', 'accepted')
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  return (data ?? [])
+    .map((r) => r.users)
+    .filter((u): u is NonNullable<typeof u> => !!u)
+    .map(({ id, name, username, avatar_url }) => ({ id, name, username, avatar_url }));
+}
+
 /** People you've invited to an event (as a guest you can only see your own invites). */
 export async function loadMySentInvites(eventId: string, userId: string): Promise<Person[]> {
   const { data, error } = await supabase

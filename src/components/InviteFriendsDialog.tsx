@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
-import { loadFriends, type Person } from '@/lib/events';
+import { loadFollowerSuggestions, loadFriends, type Person } from '@/lib/events';
 import { opacity, sizes, spacing } from '@/theme/tokens';
 import { Button } from './Button';
 import { ChoiceMarker } from './ChoiceMarker';
@@ -27,6 +27,8 @@ type Props = {
 /** "Invite friends": search the people you follow and tick who to invite. */
 export function InviteFriendsDialog({ visible, userId, selected, onDone, onClose, intro, locked = {} }: Props) {
   const [following, setFollowing] = useState<Person[] | null>(null);
+  // People who follow you (an org's followers) and aren't already friends: "Suggested".
+  const [followers, setFollowers] = useState<Person[]>([]);
   const [picked, setPicked] = useState<Person[]>(selected);
   const [query, setQuery] = useState('');
 
@@ -34,13 +36,17 @@ export function InviteFriendsDialog({ visible, userId, selected, onDone, onClose
     if (!visible) return;
     setPicked(selected);
     setQuery('');
-    if (userId && following === null) loadFriends(userId).then(setFollowing).catch(() => setFollowing([]));
+    if (userId && following === null) {
+      loadFriends(userId).then(setFollowing).catch(() => setFollowing([]));
+      loadFollowerSuggestions(userId).then(setFollowers).catch(() => setFollowers([]));
+    }
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const q = query.trim().toLowerCase();
-  const shown = (following ?? []).filter(
-    (p) => !q || p.name.toLowerCase().includes(q) || p.username?.toLowerCase().includes(q),
-  );
+  const matches = (p: Person) => !q || p.name.toLowerCase().includes(q) || p.username?.toLowerCase().includes(q);
+  const friendIds = new Set((following ?? []).map((p) => p.id));
+  const suggested = followers.filter((p) => !friendIds.has(p.id) && matches(p));
+  const shown = (following ?? []).filter(matches);
   const isPicked = (id: string) => picked.some((p) => p.id === id);
   const toggle = (p: Person) => setPicked(isPicked(p.id) ? picked.filter((x) => x.id !== p.id) : [...picked, p]);
 
@@ -52,33 +58,40 @@ export function InviteFriendsDialog({ visible, userId, selected, onDone, onClose
       message={intro}
       actions={<Button label={picked.length ? `Done · ${picked.length}` : 'Done'} onPress={() => onDone(picked)} fullWidth />}
     >
-      <Input size="sm" value={query} onChangeText={setQuery} placeholder="Search people you follow" autoCapitalize="none" />
+      <Input size="sm" value={query} onChangeText={setQuery} placeholder="Search friends and followers" autoCapitalize="none" />
       <ScrollView style={styles.list} contentContainerStyle={styles.stack}>
         {following === null && <PersonListSkeleton rows={4} />}
-        {following?.length === 0 && <Text variant="small" tone="muted">No friends yet. Add friends from their profiles.</Text>}
-        {shown.map((p) => {
-          const lockedAs = locked[p.id];
-          return (
-            <Pressable
-              key={p.id}
-              onPress={() => toggle(p)}
-              disabled={!!lockedAs}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: !!lockedAs || isPicked(p.id), disabled: !!lockedAs }}
-              style={lockedAs ? styles.locked : undefined}
-            >
-              <PersonRow
-                name={p.name}
-                avatarUrl={p.avatar_url}
-                subtitle={lockedAs ?? (p.username ? `@${p.username}` : undefined)}
-                action={<ChoiceMarker shape="checkbox" checked={!!lockedAs || isPicked(p.id)} />}
-              />
-            </Pressable>
-          );
-        })}
+        {suggested.length > 0 && <Text variant="eyebrow">{`Suggested · follow you · ${suggested.length}`}</Text>}
+        {suggested.map((p) => row(p))}
+        {suggested.length > 0 && !!following?.length && <Text variant="eyebrow">Friends</Text>}
+        {following?.length === 0 && !followers.length && (
+          <Text variant="small" tone="muted">No friends yet. Add friends from their profiles.</Text>
+        )}
+        {shown.map((p) => row(p))}
       </ScrollView>
     </Dialog>
   );
+
+  function row(p: Person) {
+    const lockedAs = locked[p.id];
+    return (
+      <Pressable
+        key={p.id}
+        onPress={() => toggle(p)}
+        disabled={!!lockedAs}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: !!lockedAs || isPicked(p.id), disabled: !!lockedAs }}
+        style={lockedAs ? styles.locked : undefined}
+      >
+        <PersonRow
+          name={p.name}
+          avatarUrl={p.avatar_url}
+          subtitle={lockedAs ?? (p.username ? `@${p.username}` : undefined)}
+          action={<ChoiceMarker shape="checkbox" checked={!!lockedAs || isPicked(p.id)} />}
+        />
+      </Pressable>
+    );
+  }
 }
 
 const styles = StyleSheet.create({

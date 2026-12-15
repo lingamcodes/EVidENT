@@ -1034,6 +1034,13 @@ const JPEG = Buffer.from(
     const { data: arjunRem } = await arjun.from('notifications').select('id').eq('related_event_id', ev3).eq('type', 'reminder');
     check('Remind reaches only people who haven\'t replied, host only, one at a time', !!notHostRemind && reminded === 2
       && devRem?.length === 1 && !arjunRem?.length, JSON.stringify({ reminded, dev: devRem?.length, arjun: arjunRem?.length }));
+
+    // Invite friends → "Suggested": an org sees its followers.
+    await rachel.rpc('follow_user', { p_target: ID.hall });
+    const { data: hallFollowers, error: fErr } = await hall.from('follows')
+      .select('users!follows_follower_id_fkey!inner(id)').eq('target_id', ID.hall).eq('status', 'accepted');
+    check('An org can list its followers (Suggested in Invite friends)', !fErr && hallFollowers?.some((r) => r.users.id === ID.rachel),
+      errMsg(fErr) || JSON.stringify(hallFollowers));
     await hall.from('events').delete().in('id', [evId, ev2, ev3]);
   }
 

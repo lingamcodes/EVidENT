@@ -135,6 +135,12 @@ events
   paynow_amount, paynow_reference, external_chat_link, created_at,
   ends_at, rsvp_by, map_link, status ('draft' | 'published'),
   allow_guest_invites, invite_code (unique), updated_at, approve_guests
+  -- invite_code is NOT readable directly: column grants on events list every other
+  --   column (new events columns must be added to that grant, and never select '*'
+  --   from events). Read it via get_invite_code(event) — host, or guests allowed to
+  --   invite. Hosts can reset it: reset_invite_code(event).
+  -- raising capacity moves the waitlist up (approve_guests off); with approval on they
+  --   stay waitlisted and the host lets them in (let_in_from_waitlist)
   -- MVP uses 'public' and 'private' only; 'followers' reserved for v2
   -- location_type 'place' | 'online': a place needs a location to publish; "TBC"/"TBA"
   --   typed as the place = not known yet (isPlaceTbc: no pin, host reminders). Online
@@ -231,7 +237,8 @@ notifications
   -- written by triggers / definer functions only: 'photos_added' (one unread row per
   --   hosted event while guest photos await review), 'announcement' (a host's update),
   --   'join_requests' (one unread row per hosted event while requests wait),
-  --   'request_accepted' / 'request_declined'. Shown on the
+  --   'request_accepted' / 'request_declined', 'reminder' (host's Remind button for
+  --   invitees who haven't replied: remind_pending, no limit, one unread per person). Shown on the
   --   Notifications screen (bell on Home, dot when unread; src/lib/notifications.ts).
   --   Users may only update `read`. Push provider still undecided.
 
@@ -311,9 +318,13 @@ Account linking: if a user signs up via email/password and later logs in
 via Google/Apple using the same email, MERGE into a single account/user
 row rather than creating a duplicate. Same identity, multiple auth methods.
 
+## Decided
+- Push notifications: **Expo Push** (decided 2026-12-15). Not built yet — needs a
+  development build (real push doesn't work in Expo Go). Plan: store device tokens,
+  send each new `notifications` row to the phone from Supabase.
+
 ## Open items not yet resolved (do not assume — ask)
 
-- Push notification provider (Expo push vs. OneSignal)
 - Media compression approach before upload
 
 ## Styling rules
