@@ -1231,6 +1231,12 @@ const JPEG = Buffer.from(
     // Invited people see who's going before they reply; people not invited still don't.
     const { data: meiGoing } = await mei.rpc('get_event_participants', { p_event_id: evId });
     const { data: arjunGoing } = await arjun.rpc('get_event_participants', { p_event_id: evId });
+    // Inviting others: only once you're confirmed going (Mei is only invited; Dev is going).
+    const { error: meiInv } = await mei.from('event_invites').insert({ event_id: evId, invitee_id: ID.arjun, invited_by: ID.mei });
+    const { data: meiCode } = await mei.rpc('get_invite_code', { p_event: evId });
+    const { error: devInv } = await dev.from('event_invites').insert({ event_id: evId, invitee_id: ID.arjun, invited_by: ID.dev });
+    check("Guests can invite only once they're going (not while just invited)", !!meiInv && !meiCode && !devInv,
+      errMsg(devInv) || JSON.stringify({ meiInv: errMsg(meiInv), meiCode }));
     check("Invited people see who's going before replying (others don't)", meiGoing?.some((p) => p.id === ID.dev)
       && Array.isArray(arjunGoing) && arjunGoing.length === 0, JSON.stringify({ mei: meiGoing, arjun: arjunGoing }));
     await hall.from('events').delete().eq('id', evId);

@@ -406,7 +406,9 @@ export default function EventScreen() {
     page.inviteCode && Share.share({ message: `You're invited to ${page.title} on Evlore: ${inviteLink(page.inviteCode)}` });
 
   // Guests who are going can invite friends to public events, or to private ones the host opened up.
-  const canInvite = published && (page.visibility === 'public' || page.allowGuestInvites);
+  // Guests invite only once they're confirmed going (not just invited or waitlisted).
+  const confirmedGoing = social?.my_status === 'yes' && !social?.my_waitlist_rank;
+  const canInvite = published && (page.isHost || (confirmedGoing && (page.visibility === 'public' || page.allowGuestInvites)));
   const openInvites = () => setInviteOpen(true);
   const spotsLeft = page.capacity === null ? null : Math.max(0, page.capacity - (social?.going_count ?? 0));
   const capacityLine =
