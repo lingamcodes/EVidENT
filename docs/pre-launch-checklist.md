@@ -49,7 +49,7 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] Supabase → Authentication → set **minimum password length to 8** (the app asks for 8; Supabase defaults to 6)
 - [ ] **Rate limiting** on `check_account`, `get_invite_preview`, `join_event_by_code` — or drop
       `check_account`'s signed-out access so emails can't be tested in bulk
-- [ ] **"Reset invite link"** for hosts (new invite code) — forwarded links can't be revoked today
+- [x] **"Reset invite link"** for hosts — built 2026-12-15 (Guests tab → Reset link)
 - [ ] **Org verification**: anyone can pick "An organisation" — decide before orgs get any special visibility
 - [ ] Decide whether **who-follows-whom** should stay visible to every signed-in user
 - [ ] Accepted trade-off, re-confirm: private-event cover photos have public URLs (anyone with the exact link)
