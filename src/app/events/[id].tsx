@@ -5,6 +5,7 @@ import { FlatList, Linking, Pressable, ScrollView, Share, View } from 'react-nat
 
 import {
   Chip,
+  PaymentQr,
   ActionTile,
   Avatar,
   AvatarStack,
@@ -41,7 +42,9 @@ import {
   loadEventPage,
   loadFriends,
   loadMySentInvites,
+  markPaid,
   placeLabel,
+  setGuestPaid,
   type EventPage,
   type Person,
 } from '@/lib/events';
@@ -190,6 +193,41 @@ export default function EventScreen() {
       setAnswering(null);
     }
   };
+  // How to pay: copy the details, "I've paid", and the host's paid ticks.
+  const asksPayment = !!page?.cost || !!page?.payment;
+  const iPaid = !!userId && !!page?.paidIds.includes(userId);
+  const [paying, setPaying] = useState(false);
+  const copyPayment = async () => {
+    if (!page?.payment?.details) return;
+    await Clipboard.setStringAsync(page.payment.details);
+    showNotice('Copied. Paste it into your banking app.');
+  };
+  const togglePaid = async () => {
+    setPaying(true);
+    try {
+      await markPaid(id, !iPaid);
+      if (userId) setPage(await loadEventPage(id, userId));
+      if (!iPaid) showNotice('Marked as paid. The host can see it.');
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not update.');
+    } finally {
+      setPaying(false);
+    }
+  };
+  const toggleGuestPaid = async (person: Person) => {
+    if (!page) return;
+    const paid = page.paidIds.includes(person.id);
+    setAnswering(person.id);
+    try {
+      await setGuestPaid(id, person.id, !paid);
+      if (userId) setPage(await loadEventPage(id, userId));
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not update.');
+    } finally {
+      setAnswering(null);
+    }
+  };
+
   const [reminding, setReminding] = useState(false);
   const remind = async () => {
     setReminding(true);
@@ -543,13 +581,42 @@ export default function EventScreen() {
         )}
       </View>
 
-      {page.cost !== null && (
+      {/* How to pay: everyone sees the amount; the details only reach confirmed guests. */}
+      {(asksPayment || !!page.payment) && (
         <>
           <Divider fullBleed />
-          <View style={{ gap: spacing.xs }}>
-            <Text variant="eyebrow">Cost to join</Text>
-            <Text variant="heading">{costLabel(page.cost)}</Text>
-            {page.cost > 0 && <Text variant="small" tone="muted">Pay the host the way they ask — not through Evlore.</Text>}
+          <View style={{ gap: spacing.sm }}>
+            <Text variant="eyebrow">How to pay</Text>
+            {!!page.cost && <Text variant="heading">{costLabel(page.cost)}</Text>}
+            {page.payment ? (
+              <>
+                {!!page.payment.details && (
+                  <Text variant="body" tone="strong" selectable>{page.payment.details}</Text>
+                )}
+                {page.payment.qrUrl && <PaymentQr uri={page.payment.qrUrl} />}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  {!!page.payment.details && (
+                    <Button label="Copy details" variant="secondary" size="sm" onPress={copyPayment} />
+                  )}
+                  {!page.isHost && (
+                    <Button
+                      label={iPaid ? "✓ You've paid" : "I've paid"}
+                      variant={iPaid ? 'secondary' : 'primary'}
+                      size="sm"
+                      onPress={togglePaid}
+                      loading={paying}
+                    />
+                  )}
+                </View>
+                <Text variant="small" tone="muted">
+                  {page.isHost
+                    ? "Only you and guests who are confirmed going see this. Tick who's paid in the Guests tab."
+                    : 'Pay the host directly — not through Evlore.'}
+                </Text>
+              </>
+            ) : (
+              <Text variant="small" tone="muted">How to pay shows here once you're confirmed going.</Text>
+            )}
           </View>
         </>
       )}
@@ -676,7 +743,34 @@ export default function EventScreen() {
               )}
             </View>
           )}
-          <GuestGroup onOpen={openProfile} title={goingTitle} people={page.going} />
+          {asksPayment && page.going.length > 0 && (
+            <Text variant="small" tone="muted">
+              {`${page.going.filter((p) => page.paidIds.includes(p.id)).length} of ${page.going.length} paid`}
+            </Text>
+          )}
+          <GuestGroup
+            onOpen={openProfile}
+            title={goingTitle}
+            people={page.going}
+            // Asking for payment: tick who's paid (guests can tick themselves too).
+            action={
+              asksPayment
+                ? (p) => {
+                    const paid = page.paidIds.includes(p.id);
+                    return (
+                      <Button
+                        label={paid ? '✓ Paid' : 'Mark paid'}
+                        variant={paid ? 'secondary' : 'ghost'}
+                        size="xs"
+                        onPress={() => toggleGuestPaid(p)}
+                        disabled={answering === p.id}
+                        accessibilityLabel={paid ? `${p.name} has paid. Tap to undo` : `Mark ${p.name} as paid`}
+                      />
+                    );
+                  }
+                : undefined
+            }
+          />
           <GuestGroup
             onOpen={openProfile}
             title="Waitlist"

@@ -35,5 +35,6 @@ live in `pre-launch-checklist.md` instead.
 - [ ] **Add to calendar** (4c/4e/11a) — CLAUDE.md lists calendar sync as out of scope;
       decide whether a one-off "add this event" counts
 - [ ] **Reset invite link** (new invite code) — forwarded links can't be revoked today
-- [x] ~~Payments section~~ — PayNow scrapped; optional "Cost to join" (information only) added 2026-12-15
+- [x] ~~Payments section~~ — PayNow scrapped; "How to pay" (confirmed guests only, "I've paid" tick) added 2026-12-15
+- [ ] Payment QR files aren't deleted from Storage when the host removes/changes the QR or deletes the event
 - [ ] Raising capacity doesn't auto-promote the waitlist yet

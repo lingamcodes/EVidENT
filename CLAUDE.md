@@ -31,8 +31,10 @@ copy or onboarding with it.
 2. Event creation
 3. RSVP management
 4. ~~PayNow integration~~ — scrapped on 2026-12-15 (Isaac). The events.paynow_*
-   columns stay unused; don't build payments. Instead (2026-12-15): an optional
-   "Cost to join" (events.cost) — information only, nothing is collected in the app.
+   columns stay unused; don't build payment processing. Instead (2026-12-15): an optional
+   **How to pay** — the amount (events.cost, public) plus details / a PayNow QR photo that
+   only the host and guests CONFIRMED going see (event_payments), and an "I've paid" tick
+   (rsvps.paid_at). Nothing is paid or checked through Evlore.
 5. Announcements-only event page — no comment thread, no in-app chat
 6. Post-event photo/video upload → auto-sync to uploader's profile
 7. Profile memory timeline
@@ -146,7 +148,8 @@ events
   ends_at, rsvp_by, map_link, status ('draft' | 'published'),
   allow_guest_invites, invite_code (unique), updated_at, approve_guests,
   categories (text[] of the 12 keys, ≤ 3), tags (text[], host's own, lowercase ≤ 24 chars, ≤ 3),
-  cost (numeric; null = not said, 0 = Free; information only)
+  cost (numeric, public amount; null / 0 = no amount. "Free" in Explore = no amount AND no
+  event_payments row)
   -- categories/tags: public events only (the app saves [] for private). Suggested from the
   --   title/notes/place by src/lib/categories.ts; checks on the table enforce the limits.
   --   Explore reads them via get_explore_events(from, to, categories, tag, free, order),
@@ -177,8 +180,16 @@ event_invites              -- who can see/join a private event
   -- invite links: join_event_by_code(code); public preview: get_invite_preview(code)
   --   (title, host, when, where, cover — never guests or media)
 
+event_payments             -- How to pay (optional): only the host + guests confirmed going read it
+  event_id (pk →events), details (≤ 300), qr_path, updated_at
+  -- saved by save_event (p_event.payment = {details, qr_path} | null). qr_path is in the
+  --   PRIVATE Storage bucket 'event-payments' at <host_id>/<event_id>-<ts>.jpg; the file is
+  --   readable by whoever can read the row (signed URLs, never public links).
+
 rsvps
   id, event_id (→events), user_id (→users),
+  paid_at ("I've paid": mark_paid(event, paid) by a guest going; set_guest_paid(event,
+  user, paid) by the host),
   status ('yes' | 'no' | 'requested' | 'refused'; 'maybe' is refused by a check since
   2026-12-14), waitlist_position, created_at, updated_at
   -- host approval (events.approve_guests, on by default; "Approve each guest" in the form):

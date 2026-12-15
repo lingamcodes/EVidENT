@@ -25,6 +25,7 @@ export { IconButton } from './IconButton';
 export { Input } from './Input';
 export { InviteCard } from './InviteCard';
 export { OptionCard } from './OptionCard';
+export { PaymentQr } from './PaymentQr';
 export { PhotoViewer } from './PhotoViewer';
 export { PersonChip } from './PersonChip';
 export { PeekStrip } from './PeekStrip';

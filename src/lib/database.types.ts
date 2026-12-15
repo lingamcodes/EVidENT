@@ -162,6 +162,36 @@ export type Database = {
           },
         ]
       }
+      event_payments: {
+        Row: {
+          details: string | null
+          event_id: string
+          qr_path: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          details?: string | null
+          event_id: string
+          qr_path?: string | null
+          updated_at?: string
+        }
+        Update: {
+          details?: string | null
+          event_id?: string
+          qr_path?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_payments_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_question_options: {
         Row: {
           id: string
@@ -675,6 +705,7 @@ export type Database = {
           created_at: string
           event_id: string
           id: string
+          paid_at: string | null
           status: Database["public"]["Enums"]["rsvp_status"]
           updated_at: string
           user_id: string
@@ -685,6 +716,7 @@ export type Database = {
           created_at?: string
           event_id: string
           id?: string
+          paid_at?: string | null
           status?: Database["public"]["Enums"]["rsvp_status"]
           updated_at?: string
           user_id: string
@@ -694,6 +726,7 @@ export type Database = {
           created_at?: string
           event_id?: string
           id?: string
+          paid_at?: string | null
           status?: Database["public"]["Enums"]["rsvp_status"]
           updated_at?: string
           user_id?: string
@@ -931,6 +964,10 @@ export type Database = {
         Args: { p_event: string; p_user: string }
         Returns: undefined
       }
+      mark_paid: {
+        Args: { p_event: string; p_paid: boolean }
+        Returns: undefined
+      }
       my_event_photo_count: { Args: { p_event: string }; Returns: number }
       remind_pending: { Args: { p_event: string }; Returns: number }
       reset_invite_code: { Args: { p_event: string }; Returns: string }
@@ -957,6 +994,10 @@ export type Database = {
       }
       save_rsvp_answers: {
         Args: { p_answers: Json; p_event_id: string }
+        Returns: undefined
+      }
+      set_guest_paid: {
+        Args: { p_event: string; p_paid: boolean; p_user: string }
         Returns: undefined
       }
       set_rsvp: {

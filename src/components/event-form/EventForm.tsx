@@ -8,6 +8,8 @@ import {
   endsAt,
   formCategories,
   parseCost,
+  paymentQrUrl,
+  pickAndUploadPaymentQr,
   hasStarted,
   startsAt,
   onlineLinkProblem,
@@ -40,6 +42,7 @@ import { IconButton } from '../IconButton';
 import { Input } from '../Input';
 import { InviteFriendsDialog } from '../InviteFriendsDialog';
 import { OptionCard } from '../OptionCard';
+import { PaymentQr } from '../PaymentQr';
 import { PersonChip } from '../PersonChip';
 import { QuestionnaireSection } from '../questionnaire/QuestionnaireSection';
 import { SegmentedControl } from '../SegmentedControl';
@@ -150,7 +153,24 @@ export function EventForm({ initial }: Props) {
     setTagDraft('');
     setTagError(null);
   };
-  const facts = eventFacts(startsAt(form), form.costMode === 'free' ? 0 : form.costMode === 'paid' ? parseCost(form.cost) : null);
+  // No payment asked = shows under Free in Explore.
+  // Asking for payment, even without an amount, isn't Free.
+  const facts = eventFacts(startsAt(form), form.payOn ? (parseCost(form.payAmount) ?? -1) : 0);
+
+  const [qrUploading, setQrUploading] = useState(false);
+  const addQr = async () => {
+    if (!userId) return;
+    setQrUploading(true);
+    try {
+      const path = await pickAndUploadPaymentQr(userId, form.id ?? 'new');
+      if (path) setForm((f) => ({ ...f, payQrPath: path }));
+      if (path) paymentQrUrl(path).then((url) => set('payQrPreview', url));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not upload that photo.');
+    } finally {
+      setQrUploading(false);
+    }
+  };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -538,34 +558,58 @@ export function EventForm({ initial }: Props) {
 
       <Divider />
 
-      {/* Cost to join: information only — nothing is collected in the app. */}
+      {/* How to pay: details only reach guests once they're confirmed going. */}
       <View style={styles.stack}>
-        <Text variant="eyebrow">Cost to join (optional)</Text>
-        <SegmentedControl
-          options={[
-            { key: 'unset', label: 'Not set' },
-            { key: 'free', label: 'Free' },
-            { key: 'paid', label: 'Paid' },
-          ]}
-          value={form.costMode}
-          onChange={(v) => set('costMode', v)}
-        />
-        {form.costMode === 'paid' && (
-          <Input
-            size="sm"
-            value={form.cost}
-            onChangeText={(v) => set('cost', v.replace(/[^\d.]/g, ''))}
-            placeholder="Amount in $, e.g. 5 or 12.50"
-            keyboardType="decimal-pad"
-            accessibilityLabel="Cost to join in dollars"
-            error={errors.cost}
-          />
+        <View style={styles.spread}>
+          <Text variant="eyebrow">Guests pay to join</Text>
+          <Toggle value={form.payOn} onChange={(v) => set('payOn', v)} accessibilityLabel="Guests pay to join" />
+        </View>
+        {form.payOn ? (
+          <>
+            <Input
+              size="sm"
+              value={form.payAmount}
+              onChangeText={(v) => set('payAmount', v.replace(/[^\d.]/g, ''))}
+              placeholder="Amount in $, e.g. 5 (optional)"
+              keyboardType="decimal-pad"
+              accessibilityLabel="Amount in dollars"
+            />
+            <Input
+              value={form.payDetails}
+              onChangeText={(v) => set('payDetails', v)}
+              placeholder="How to pay, e.g. PayNow 9123 4567, your name as the reference"
+              multiline
+              maxLength={300}
+              accessibilityLabel="How to pay"
+            />
+            {form.payQrPath ? (
+              <View style={styles.row}>
+                <PaymentQr uri={form.payQrPreview} />
+                <View style={styles.stack}>
+                  <Button label="Change" variant="secondary" size="sm" onPress={addQr} loading={qrUploading} />
+                  <Button
+                    label="Remove"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => setForm((f) => ({ ...f, payQrPath: null, payQrPreview: null }))}
+                  />
+                </View>
+              </View>
+            ) : (
+              <AddTile
+                title={qrUploading ? 'Uploading…' : '+ Add PayNow QR (optional)'}
+                subtitle="a screenshot from your banking app"
+                onPress={addQr}
+              />
+            )}
+            {errors.cost && <Text variant="small" tone="danger">{errors.cost}</Text>}
+            <Text variant="small" tone="subtle">
+              Everyone sees the amount. Only you and guests who are confirmed going see how to pay, and they can tick “I've paid”.
+            </Text>
+          </>
+        ) : (
+          <Text variant="small" tone="subtle">No payment: it shows under Free in Explore.</Text>
         )}
-        <Text variant="small" tone="subtle">
-          {form.costMode === 'free'
-            ? 'Shows as Free, and in the Free filter in Explore.'
-            : 'Shown on the event so guests know. Collect payment the way you do now.'}
-        </Text>
       </View>
 
       <Divider />

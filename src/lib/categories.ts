@@ -7,7 +7,7 @@
  * ≤ 24 characters); existing tags are suggested first so "run" / "running" don't split.
  * The database checks the same limits (migration 20261215160000_explore_categories).
  *
- * Also used for "facts" that are worked out, never picked: Free (cost 0), This weekend,
+ * Also used for "facts" that are worked out, never picked: Free (no payment asked), This weekend,
  * Morning / Afternoon / Evening.
  */
 
@@ -197,7 +197,8 @@ export function isThisWeekend(date: Date, now = new Date()) {
 /** Facts shown with an event's tags: Free · This weekend · Evening. */
 export function eventFacts(start: Date | null, cost: number | null | undefined, now = new Date()) {
   const facts: string[] = [];
-  if (cost === 0) facts.push('Free');
+  // No payment asked (no amount, or 0) = Free, the same as Explore's Free filter.
+  if (!cost) facts.push('Free');
   if (start && isThisWeekend(start, now)) facts.push('This weekend');
   if (start) facts.push(timeOfDay(start));
   return facts;

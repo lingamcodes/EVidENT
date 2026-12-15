@@ -148,6 +148,8 @@ export const sizes = {
   iconButtonTiny: 26,
   choiceMarker: 17,
   questionPhoto: 96,
+  /** PayNow QR code in the event form and on the event page. */
+  paymentQr: 200,
   /** Loading placeholder for a profile stat ("12 events attended"). */
   skeletonStat: 60,
   icon: 19,

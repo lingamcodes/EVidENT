@@ -64,9 +64,17 @@ export type EventForm = {
   categoryChoices: Partial<Record<CategoryKey, boolean>>;
   /** The host's own tags (lowercase, ≤ 3). Public only. */
   tags: string[];
-  /** Cost to join, information only: not said, free, or an amount. */
-  costMode: 'unset' | 'free' | 'paid';
-  cost: string;
+  /**
+   * How to pay (optional): the amount shows to everyone; the details and PayNow QR only
+   * to the host and guests confirmed going. Nothing is paid through Evlore.
+   */
+  payOn: boolean;
+  payAmount: string;
+  payDetails: string;
+  /** Storage path in the private 'event-payments' bucket. */
+  payQrPath: string | null;
+  /** Something to show for the QR in the form (a signed URL). */
+  payQrPreview: string | null;
 };
 
 export const emptyEventForm = (): EventForm => ({
@@ -97,8 +105,11 @@ export const emptyEventForm = (): EventForm => ({
   notes: '',
   categoryChoices: {},
   tags: [],
-  costMode: 'unset',
-  cost: '',
+  payOn: false,
+  payAmount: '',
+  payDetails: '',
+  payQrPath: null,
+  payQrPreview: null,
 });
 
 /** Categories the form will save, given what's typed and what the host ticked. */
@@ -194,7 +205,8 @@ export function validateForPublish(form: EventForm): FormErrors {
   const wantsCap = form.visibility === 'public' ? form.capacityMode === 'limit' : form.allowGuestInvites;
   if (wantsCap && (!cap || cap < 1)) errors.capacity = 'Enter a number of at least 1';
 
-  if (form.costMode === 'paid' && !parseCost(form.cost)) errors.cost = 'Enter the amount, e.g. 5 or 12.50 (or pick Free)';
+  if (form.payOn && form.payAmount.trim() && !parseCost(form.payAmount)) errors.cost = 'Enter the amount, e.g. 5 or 12.50';
+  else if (form.payOn && !form.payDetails.trim() && !form.payQrPath) errors.cost = 'Add how to pay: a PayNow number, a note or a QR code';
 
   if (form.questions?.some((q) => !q.text.trim())) errors.questions = 'Every question needs text';
   else if (form.questions?.some((q) => q.type !== 'short' && q.options.filter((o) => o.label.trim()).length === 0)) {
@@ -227,7 +239,9 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
     // Private events never show in Explore: no categories or tags for them.
     categories: formCategories(form),
     tags: form.visibility === 'public' ? form.tags : [],
-    cost: form.costMode === 'free' ? '0' : form.costMode === 'paid' ? (parseCost(form.cost)?.toString() ?? '') : '',
+    cost: form.payOn ? (parseCost(form.payAmount)?.toString() ?? '') : '',
+    // Nothing to say yet (a draft): no payment row.
+    payment: form.payOn && (form.payDetails.trim() || form.payQrPath) ? { details: form.payDetails.trim(), qr_path: form.payQrPath ?? '' } : null,
   };
   const questions = (form.questions ?? []).map((q) => ({
     id: q.id,
@@ -248,6 +262,37 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
 const EVENT_COLUMNS =
   'allow_guest_invites, approve_guests, capacity, categories, cost, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, rsvp_by, status, tags, title, updated_at, visibility';
 
+/** A short-lived link to a payment QR code (private bucket: host + confirmed guests only). */
+export async function paymentQrUrl(path: string): Promise<string | null> {
+  const { data } = await supabase.storage.from('event-payments').createSignedUrl(path, 60 * 60);
+  return data?.signedUrl ?? null;
+}
+
+/** Host picks a PayNow QR screenshot; returns its storage path (or null if cancelled). */
+export function pickAndUploadPaymentQr(userId: string, eventKey: string) {
+  return pickAndUploadImage({
+    bucket: 'event-payments',
+    path: `${userId}/${eventKey}-${Date.now()}.jpg`,
+    aspect: [1, 1],
+    width: 900,
+    quality: 0.85,
+  });
+}
+
+/** Guest: "I've paid" (or undo). */
+export async function markPaid(eventId: string, paid: boolean) {
+  const { error } = await supabase.rpc('mark_paid', { p_event: eventId, p_paid: paid });
+  if (error) throw error;
+  markDataChanged();
+}
+
+/** Host: tick / untick someone as paid. */
+export async function setGuestPaid(eventId: string, userId: string, paid: boolean) {
+  const { error } = await supabase.rpc('set_guest_paid', { p_event: eventId, p_user: userId, p_paid: paid });
+  if (error) throw error;
+  markDataChanged();
+}
+
 /** The invite code, if you may invite people (host, or a guest allowed to); else null. */
 export async function loadInviteCode(eventId: string): Promise<string | null> {
   const { data, error } = await supabase.rpc('get_invite_code', { p_event: eventId });
@@ -257,7 +302,7 @@ export async function loadInviteCode(eventId: string): Promise<string | null> {
 
 export async function loadEventForm(id: string): Promise<EventForm> {
   const [{ data: event, error }, { data: questionRows }, { data: inviteRows }, { data: code }] = await Promise.all([
-    supabase.from('events').select(`${EVENT_COLUMNS}, event_links(url)`).eq('id', id).single(),
+    supabase.from('events').select(`${EVENT_COLUMNS}, event_links(url), event_payments(details, qr_path)`).eq('id', id).single(),
     supabase
       .from('event_questions')
       .select('id, text, type, image_url, important, position, event_question_options(id, label, position)')
@@ -319,8 +364,11 @@ export async function loadEventForm(id: string): Promise<EventForm> {
       ? Object.fromEntries(CATEGORIES.map((c) => [c.key, event.categories.includes(c.key)]))
       : {},
     tags: event.tags,
-    costMode: event.cost === null ? 'unset' : Number(event.cost) === 0 ? 'free' : 'paid',
-    cost: event.cost !== null && Number(event.cost) > 0 ? String(Number(event.cost)) : '',
+    payOn: !!event.event_payments || (event.cost !== null && Number(event.cost) > 0),
+    payAmount: event.cost !== null && Number(event.cost) > 0 ? String(Number(event.cost)) : '',
+    payDetails: event.event_payments?.details ?? '',
+    payQrPath: event.event_payments?.qr_path ?? null,
+    payQrPreview: event.event_payments?.qr_path ? await paymentQrUrl(event.event_payments.qr_path) : null,
   };
 }
 
@@ -451,8 +499,12 @@ export type EventPage = {
   inviteCode: string | null;
   categories: string[];
   tags: string[];
-  /** null = the host didn't say; 0 = free. */
+  /** The amount to pay (public); null / 0 = no payment asked. */
   cost: number | null;
+  /** How to pay — only for the host and guests confirmed going (null for everyone else). */
+  payment: { details: string | null; qrUrl: string | null } | null;
+  /** Guests who said they've paid (the host sees all; a guest only themselves). */
+  paidIds: string[];
   host: Person;
   isHost: boolean;
   going: Person[];
@@ -473,12 +525,12 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
   const [{ data: event, error }, { data: rsvpRows }, { data: inviteRows }, { data: codeData }] = await Promise.all([
     supabase
       .from('events')
-      .select(`${EVENT_COLUMNS}, event_links(url), host:users!events_host_id_fkey(id, name, username, avatar_url)`)
+      .select(`${EVENT_COLUMNS}, event_links(url), event_payments(details, qr_path), host:users!events_host_id_fkey(id, name, username, avatar_url)`)
       .eq('id', id)
       .single(),
     supabase
       .from('rsvps')
-      .select('status, waitlist_position, user:users!rsvps_user_id_fkey(id, name, username, avatar_url)')
+      .select('status, waitlist_position, paid_at, user:users!rsvps_user_id_fkey(id, name, username, avatar_url)')
       .eq('event_id', id),
     supabase.from('event_invites').select('invitee:users!event_invites_invitee_id_fkey(id, name, username, avatar_url)').eq('event_id', id),
     supabase.rpc('get_invite_code', { p_event: id }),
@@ -520,6 +572,13 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     categories: event.categories,
     tags: event.tags,
     cost: event.cost === null ? null : Number(event.cost),
+    payment: event.event_payments
+      ? {
+          details: event.event_payments.details,
+          qrUrl: event.event_payments.qr_path ? await paymentQrUrl(event.event_payments.qr_path) : null,
+        }
+      : null,
+    paidIds: rsvps.filter((r) => !!r.paid_at).map((r) => r.user.id),
     host: event.host as Person,
     isHost: event.host_id === viewerId,
     going: byStatus('yes'),

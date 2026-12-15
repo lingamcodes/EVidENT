@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
 type Options = {
-  bucket: 'avatars' | 'event-covers' | 'event-media';
+  bucket: 'avatars' | 'event-covers' | 'event-media' | 'event-payments';
   /** Path inside the bucket; must start with the user's id (storage policy). */
   path: string;
   /** Required shape [width, height], e.g. [3, 2] for covers, [1, 1] for avatars. */
@@ -47,6 +47,8 @@ export async function pickAndUploadImage({ bucket, path, aspect, width, quality 
   const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg', upsert: true });
   if (error) throw error;
 
+  // Private bucket (payment QR codes): no public URL — return the path; read it with a signed URL.
+  if (bucket === 'event-payments') return path;
   // Paths can be reused (avatars), so add a version to bust image caches.
   const { data } = supabase.storage.from(bucket).getPublicUrl(path);
   return `${data.publicUrl}?v=${Date.now()}`;

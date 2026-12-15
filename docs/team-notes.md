@@ -47,8 +47,12 @@ and current state that grew out of building it. Update it when something here ch
   categories. Design: board 4 of the design canvas. Migration
   `20261215160000_explore_categories` (it also re-creates `get_suggested_orgs` with new
   columns — pull before touching Explore).
-- **Cost to join (2026-12-15):** optional amount or Free on the event, information only.
-  PayNow stays scrapped; hosts collect money the way they do now.
+- **How to pay (2026-12-15):** replaces putting PayNow numbers in the questionnaire (which
+  everyone sees before they're accepted). Optional on the event: an amount (public), plus
+  details / a PayNow QR photo shown only to the host and guests confirmed going (also in the
+  "You're in!" notification), and an "I've paid" tick the host sees in the Guests tab. No
+  payment processing; PayNow integration stays scrapped. "For you" also skips events
+  you're already invited to.
 - **Light mode only** for the MVP. No dark variants or theme switching.
 - **Design source:** the Claude Design deck "Gen Z Event Management Design" (Isaac has the
   link). Fonts Caprasimo (headings) + Figtree (body); sand / clay / sage palette.

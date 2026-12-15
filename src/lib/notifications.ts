@@ -15,7 +15,15 @@ export type AppNotification = {
   type: 'announcement' | 'photos_added' | 'join_requests' | 'request_accepted' | 'request_declined' | 'reminder' | string;
   read: boolean;
   created_at: string;
-  event: { id: string; title: string; cover_image: string | null; host: { name: string } | null } | null;
+  event: {
+    id: string;
+    title: string;
+    cover_image: string | null;
+    cost: number | null;
+    host: { name: string } | null;
+    /** How to pay, if the host asks and you're confirmed going (hidden from everyone else). */
+    event_payments: { event_id: string } | null;
+  } | null;
   announcement: { content: string } | null;
   /** join_requests: how many are still waiting. */
   requestCount?: number;
@@ -28,7 +36,7 @@ export async function loadNotifications(): Promise<AppNotification[]> {
     .from('notifications')
     .select(
       'id, type, read, created_at, ' +
-        'event:events!notifications_related_event_id_fkey(id, title, cover_image, host:users!events_host_id_fkey(name)), ' +
+        'event:events!notifications_related_event_id_fkey(id, title, cover_image, cost, host:users!events_host_id_fkey(name), event_payments(event_id)), ' +
         'announcement:announcements!notifications_announcement_id_fkey(content)',
     )
     .order('created_at', { ascending: false })

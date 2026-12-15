@@ -1,3 +1,4 @@
+import { costLabel } from '@/lib/categories';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -30,6 +31,11 @@ function sentence(n: AppNotification) {
         </>
       );
     case 'request_accepted':
+      // Asking for payment: point them at How to pay on the event page.
+      if (n.event?.event_payments || n.event?.cost) {
+        const pay = n.event.cost ? `Pay ${costLabel(Number(n.event.cost))}` : 'How to pay';
+        return <><RowBold>You're in!</RowBold> {`${n.event.title}. ${pay} is on the event page.`}</>;
+      }
       return <><RowBold>You're in!</RowBold> {n.event?.title}</>;
     case 'reminder':
       return <><RowBold>{n.event?.host?.name ?? 'The host'}</RowBold> is waiting for your reply to {title}</>;

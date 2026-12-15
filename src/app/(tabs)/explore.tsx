@@ -228,7 +228,7 @@ export default function ExploreScreen() {
       imageUrl={e.cover_image}
       friends={toFaces(e.friends)}
       friendsCount={e.friends_count}
-      badge={costLabel(e.cost) === 'Free' ? 'Free' : undefined}
+      badge={e.cost ? costLabel(e.cost) ?? undefined : undefined}
       reason={eventReason(e)}
       onPress={() => openEvent(e.id)}
     />
@@ -244,7 +244,7 @@ export default function ExploreScreen() {
       imageUrl={e.cover_image}
       friends={toFaces(e.friends)}
       friendsCount={e.friends_count}
-      badge={costLabel(e.cost) === 'Free' ? 'Free' : undefined}
+      badge={e.cost ? costLabel(e.cost) ?? undefined : undefined}
       onPress={() => openEvent(e.id)}
     />
   );
@@ -253,7 +253,8 @@ export default function ExploreScreen() {
   const resultRow = (e: ExploreEvent) => {
     const reason = eventReason(e);
     const start = new Date(e.date_time);
-    const cost = costLabel(e.cost);
+    // Only a price is worth a tag; no payment asked is the norm (and the Free filter).
+    const cost = e.cost ? costLabel(e.cost) : null;
     return (
       <PlainRow key={e.id} thumbUrl={e.cover_image} thumbSize="lg" title={e.title} onPress={() => openEvent(e.id)}>
         <RowText>{[formatWhen(e.date_time), placeLabel(e.location_type, e.location)].join(' · ')}</RowText>

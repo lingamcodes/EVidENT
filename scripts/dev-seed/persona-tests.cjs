@@ -1115,7 +1115,81 @@ const JPEG = Buffer.from(
     check('Orgs to follow say how many friends follow and what they host', Number(hallRow?.friends_follow) >= 1
       && hallRow?.top_category === 'music', JSON.stringify(hallRow));
 
+    // For you skips events you've been invited to (they're on Home already).
+    const { data: before } = await dev.rpc('get_explore_events', { p_order: 'score' });
+    await hall.from('event_invites').insert({ event_id: evId, invitee_id: ID.dev, invited_by: ID.hall });
+    const { data: after } = await dev.rpc('get_explore_events', { p_order: 'score' });
+    check("For you skips events you're already invited to", ids(before).includes(evId) && !ids(after).includes(evId));
+
     await hall.from('events').delete().in('id', [evId, privId]);
+  }
+
+  // ── How to pay (2026-12-15) ─────────────────────────────────────────
+  section = 'How to pay';
+  {
+    const day = 86400e3;
+    const base = { status: 'published', visibility: 'public', location: 'Hall lounge',
+      date_time: new Date(Date.now() + 4 * day).toISOString() };
+    const { data: evId, error: saveErr } = await hall.rpc('save_event', {
+      p_event: { ...base, title: 'Paid jam', cost: '5', payment: { details: 'PayNow 9123 4567, your name as ref', qr_path: '' } },
+      p_questions: [],
+    });
+    const { data: hostSees } = await hall.from('event_payments').select('details').eq('event_id', evId);
+    check('The host saves how to pay', !saveErr && hostSees?.[0]?.details?.startsWith('PayNow'), errMsg(saveErr) || JSON.stringify(hostSees));
+    const { data: pub } = await rachel.from('events').select('cost').eq('id', evId).single();
+    check('Everyone sees the amount', Number(pub?.cost) === 5, JSON.stringify(pub));
+
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' }); // approval on → a request
+    const { data: asking } = await dev.from('event_payments').select('details').eq('event_id', evId);
+    check("Someone still asking to join can't see how to pay", asking?.length === 0, JSON.stringify(asking));
+    const { data: outsider } = await rachel.from('event_payments').select('details').eq('event_id', evId);
+    check("Someone not going can't see how to pay", outsider?.length === 0);
+    await hall.rpc('respond_to_join_request', { p_event: evId, p_user: ID.dev, p_accept: true });
+    const { data: going } = await dev.from('event_payments').select('details').eq('event_id', evId);
+    check('Once confirmed going, they see how to pay', going?.length === 1, JSON.stringify(going));
+    const { error: forge } = await rachel.from('event_payments').upsert({ event_id: evId, details: 'Pay me instead' });
+    check("Only the host can set how to pay", !!forge, errMsg(forge));
+
+    const { error: notGoingPaid } = await rachel.rpc('mark_paid', { p_event: evId, p_paid: true });
+    const { error: paidErr } = await dev.rpc('mark_paid', { p_event: evId, p_paid: true });
+    const { data: hostRow } = await hall.from('rsvps').select('paid_at').eq('event_id', evId).eq('user_id', ID.dev).single();
+    check('"I\'ve paid": guests going can tick it, the host sees it', !paidErr && !!hostRow?.paid_at && !!notGoingPaid,
+      errMsg(paidErr) || JSON.stringify(hostRow));
+    const { error: guestSets } = await dev.rpc('set_guest_paid', { p_event: evId, p_user: ID.dev, p_paid: false });
+    const { error: hostUndo } = await hall.rpc('set_guest_paid', { p_event: evId, p_user: ID.dev, p_paid: false });
+    const { data: undone } = await hall.from('rsvps').select('paid_at').eq('event_id', evId).eq('user_id', ID.dev).single();
+    check('Only the host can change someone else\'s paid tick', !!guestSets && !hostUndo && undone?.paid_at === null,
+      errMsg(hostUndo) || JSON.stringify(undone));
+
+    // QR code: private bucket; the host's own folder; readable by confirmed guests only.
+    const qr = `${ID.hall}/${evId}-test.jpg`;
+    const { error: upErr } = await hall.storage.from('event-payments').upload(qr, JPEG, { contentType: 'image/jpeg', upsert: true });
+    const { error: qrSave } = await hall.rpc('save_event', {
+      p_event: { ...base, id: evId, title: 'Paid jam', cost: '5', payment: { details: 'PayNow 9123 4567', qr_path: qr } }, p_questions: [],
+    });
+    const { data: devUrl } = await dev.storage.from('event-payments').createSignedUrl(qr, 60);
+    const { data: rachelUrl } = await rachel.storage.from('event-payments').createSignedUrl(qr, 60);
+    const { data: publicUrl } = hall.storage.from('event-payments').getPublicUrl(qr);
+    const publicRes = await fetch(publicUrl.publicUrl);
+    check('The QR code opens for confirmed guests only (not by public link)', !upErr && !qrSave && !!devUrl?.signedUrl
+      && !rachelUrl?.signedUrl && !publicRes.ok, errMsg(upErr) || errMsg(qrSave) || JSON.stringify({ dev: !!devUrl, rachel: !!rachelUrl, pub: publicRes.status }));
+    const { error: sneakyUp } = await rachel.storage.from('event-payments').upload(`${ID.hall}/${evId}-x.jpg`, JPEG, { contentType: 'image/jpeg' });
+    const { error: sneakyPath } = await hall.rpc('save_event', {
+      p_event: { ...base, id: evId, title: 'Paid jam', payment: { details: 'x', qr_path: `${ID.rachel}/a.jpg` } }, p_questions: [],
+    });
+    check("Nobody can put a QR code in someone else's folder or point at one", !!sneakyUp && !!sneakyPath,
+      errMsg(sneakyUp) + ' / ' + errMsg(sneakyPath));
+
+    // Free filter: asking for payment (even without an amount) isn't Free.
+    const { data: noAmount } = await hall.rpc('save_event', {
+      p_event: { ...base, title: 'Pay what you can', payment: { details: 'PayNow any amount', qr_path: '' } }, p_questions: [],
+    });
+    const { data: freeList } = await dev.rpc('get_explore_events', { p_free: true });
+    const freeIds = (freeList ?? []).map((r) => r.id);
+    check('The Free filter leaves out events that ask for payment', !freeIds.includes(evId) && !freeIds.includes(noAmount));
+
+    await hall.storage.from('event-payments').remove([qr]);
+    await hall.from('events').delete().in('id', [evId, noAmount]);
   }
 
   // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──
