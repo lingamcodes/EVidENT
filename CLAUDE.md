@@ -31,7 +31,8 @@ copy or onboarding with it.
 2. Event creation
 3. RSVP management
 4. ~~PayNow integration~~ — scrapped on 2026-12-15 (Isaac). The events.paynow_*
-   columns stay unused; don't build payments.
+   columns stay unused; don't build payments. Instead (2026-12-15): an optional
+   "Cost to join" (events.cost) — information only, nothing is collected in the app.
 5. Announcements-only event page — no comment thread, no in-app chat
 6. Post-event photo/video upload → auto-sync to uploader's profile
 7. Profile memory timeline
@@ -41,6 +42,14 @@ Brought in on 2026-12-14 (both founders): **Explore tab** — search people, org
 public events, "On this week" (public events in the next 7 days) and orgs to follow.
 Public, published events only; no map or geographic discovery (src/lib/explore.ts,
 get_suggested_orgs).
+Extended on 2026-12-15 (Isaac; Danzel to confirm): filter chips (This weekend, Free and
+12 fixed **categories**), a rules-based **"For you"** row that always says why (friends
+going, hosts you follow, categories of events you went to — get_explore_events; NOT AI),
+"On this week" as a carousel split by day, and orgs to follow with a reason. Categories
+are ticked automatically from words in the title / notes / place (fixed word lists in
+src/lib/categories.ts, no AI); the host can change them (max 3) and add up to 3 tags of
+their own (existing tags suggested first). Tapping a category/tag on an event opens
+Explore filtered by it.
 
 ## Explicitly out of scope — do not add even if it seems natural
 
@@ -54,7 +63,8 @@ get_suggested_orgs).
 - Any platform take-rate logic
 - Web app (mobile only)
 - Analytics dashboard for organisers
-- AI-generated event suggestions or photo curation
+- AI-generated event suggestions or photo curation (the rules-based "For you" and
+  word-list categories above are not AI and are in scope)
 - Third-party calendar sync. (Brought in on 2026-12-02: "Add to calendar" — the phone's
   own add-event sheet, a one-off copy — and an on-device clash warning before "I'm
   going"; plus a Planner "Sync" button that copies hosting/going events one way into
@@ -134,7 +144,13 @@ events
   cover_image, capacity, visibility ('public' | 'followers' | 'private'),
   paynow_amount, paynow_reference, external_chat_link, created_at,
   ends_at, rsvp_by, map_link, status ('draft' | 'published'),
-  allow_guest_invites, invite_code (unique), updated_at, approve_guests
+  allow_guest_invites, invite_code (unique), updated_at, approve_guests,
+  categories (text[] of the 12 keys, ≤ 3), tags (text[], host's own, lowercase ≤ 24 chars, ≤ 3),
+  cost (numeric; null = not said, 0 = Free; information only)
+  -- categories/tags: public events only (the app saves [] for private). Suggested from the
+  --   title/notes/place by src/lib/categories.ts; checks on the table enforce the limits.
+  --   Explore reads them via get_explore_events(from, to, categories, tag, free, order),
+  --   tag suggestions via get_popular_tags(prefix).
   -- invite_code is NOT readable directly: column grants on events list every other
   --   column (new events columns must be added to that grant, and never select '*'
   --   from events). Read it via get_invite_code(event) — host, or guests allowed to

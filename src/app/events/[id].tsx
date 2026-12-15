@@ -4,6 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { FlatList, Linking, Pressable, ScrollView, Share, View } from 'react-native';
 
 import {
+  Chip,
   ActionTile,
   Avatar,
   AvatarStack,
@@ -45,6 +46,7 @@ import {
   type Person,
 } from '@/lib/events';
 import { addToCalendar, confirmNoClash } from '@/lib/calendar';
+import { categoryLabel, costLabel } from '@/lib/categories';
 import { formatEventWhen, relativeUntil, timeAgo } from '@/lib/format';
 import {
   addEventPhotos,
@@ -541,6 +543,17 @@ export default function EventScreen() {
         )}
       </View>
 
+      {page.cost !== null && (
+        <>
+          <Divider fullBleed />
+          <View style={{ gap: spacing.xs }}>
+            <Text variant="eyebrow">Cost to join</Text>
+            <Text variant="heading">{costLabel(page.cost)}</Text>
+            {page.cost > 0 && <Text variant="small" tone="muted">Pay the host the way they ask — not through Evlore.</Text>}
+          </View>
+        </>
+      )}
+
       {!page.isHost && social && <GuestStatus social={social} busy={replying} onRespond={respond} />}
 
       {published && (page.isHost || !!announcements?.length) && (
@@ -586,6 +599,24 @@ export default function EventScreen() {
           <View style={{ gap: spacing.sm }}>
             <Text variant="eyebrow">Notes from the host</Text>
             <Text variant="body" tone="strong">{page.notes}</Text>
+          </View>
+        </>
+      )}
+
+      {/* Public events: tap a category or tag to see more like it in Explore. */}
+      {page.visibility === 'public' && (page.categories.length > 0 || page.tags.length > 0) && (
+        <>
+          <Divider fullBleed />
+          <View style={{ gap: spacing.sm }}>
+            <Text variant="eyebrow">Find more like this</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              {page.categories.map((c) => (
+                <Chip key={c} label={categoryLabel(c)} onPress={() => router.navigate({ pathname: '/explore', params: { category: c } })} />
+              ))}
+              {page.tags.map((t) => (
+                <Chip key={t} label={`#${t}`} onPress={() => router.navigate({ pathname: '/explore', params: { tag: t } })} />
+              ))}
+            </View>
           </View>
         </>
       )}

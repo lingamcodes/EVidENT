@@ -1,3 +1,4 @@
+import { categoryLabel, weekendRange } from './categories';
 import { supabase } from './supabase';
 import type { Relation } from './profiles';
 
@@ -6,6 +7,10 @@ import type { Relation } from './profiles';
  * and orgs you don't follow yet. Plain queries under the existing RLS
  * (users rows are readable unless blocked; events through can_view_event).
  * Only PUBLIC, published events show here — no discovery of private ones.
+ *
+ * Event lists (For you, On this week, filters) come from get_explore_events: rules-based,
+ * never AI — friends going, hosts you follow, categories of events you went to — and every
+ * suggestion says why ("Rachel + 2 friends going").
  */
 
 export type ExplorePerson = {
@@ -16,9 +21,36 @@ export type ExplorePerson = {
   bio: string | null;
   account_type: 'individual' | 'org';
   relation: Relation;
+  /** Orgs to follow: "Music · 3 friends follow". */
+  reason?: string;
 };
 
+type Face = { id: string; name: string; avatar_url: string | null };
+
+/** An upcoming public event with why it might suit you (get_explore_events). */
 export type ExploreEvent = {
+  id: string;
+  title: string;
+  date_time: string;
+  ends_at: string | null;
+  location: string | null;
+  location_type: string;
+  cover_image: string | null;
+  categories: string[];
+  tags: string[];
+  cost: number | null;
+  host: Face | null;
+  going_count: number;
+  friends_count: number;
+  /** Up to 3 people you follow who are going. */
+  friends: Face[];
+  host_followed: boolean;
+  /** A past event of yours sharing a category. */
+  because: string | null;
+};
+
+/** Search results: just what an event card needs. */
+export type SearchEvent = {
   id: string;
   title: string;
   date_time: string | null;
@@ -86,7 +118,7 @@ export async function searchPeople(myId: string, query: string, limit = 20): Pro
 }
 
 /** Upcoming public events whose title or place matches. */
-export async function searchEvents(query: string, limit = 20): Promise<ExploreEvent[]> {
+export async function searchEvents(query: string, limit = 20): Promise<SearchEvent[]> {
   const q = clean(query);
   if (!q) return [];
   const { data, error } = await supabase
@@ -99,29 +131,90 @@ export async function searchEvents(query: string, limit = 20): Promise<ExploreEv
     .order('date_time')
     .limit(limit);
   if (error) throw error;
-  return data as unknown as ExploreEvent[];
+  return data as unknown as SearchEvent[];
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function exploreEvents(args: {
+  from?: Date;
+  to?: Date | null;
+  categories?: string[];
+  tag?: string | null;
+  free?: boolean;
+  order: 'date' | 'friends' | 'score';
+  limit?: number;
+}): Promise<ExploreEvent[]> {
+  const { data, error } = await supabase.rpc('get_explore_events', {
+    p_from: (args.from ?? new Date()).toISOString(),
+    p_to: args.to ? args.to.toISOString() : undefined,
+    p_categories: args.categories ?? [],
+    p_tag: args.tag ?? undefined,
+    p_free: args.free ?? false,
+    p_order: args.order,
+    p_limit: args.limit ?? 40,
+  });
+  if (error) throw error;
+  return (data as unknown as ExploreEvent[]).map((e) => ({ ...e, cost: e.cost === null ? null : Number(e.cost) }));
+}
+
+/** "For you": upcoming public events with a reason (not yours, not ones you've answered), best first. */
+export const loadForYou = () =>
+  exploreEvents({ to: new Date(Date.now() + 60 * DAY_MS), order: 'score', limit: 10 });
 
 /** Public events starting in the next 7 days, soonest first. */
-export async function loadThisWeek(limit = 20): Promise<ExploreEvent[]> {
-  const now = new Date();
-  const weekOut = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const { data, error } = await supabase
-    .from('events')
-    .select(EVENT_COLS)
-    .eq('status', 'published')
-    .eq('visibility', 'public')
-    .gte('date_time', now.toISOString())
-    .lt('date_time', weekOut.toISOString())
-    .order('date_time')
-    .limit(limit);
-  if (error) throw error;
-  return data as unknown as ExploreEvent[];
+export const loadThisWeek = () => exploreEvents({ to: new Date(Date.now() + 7 * DAY_MS), order: 'date', limit: 40 });
+
+export type ExploreFilters = { categories: string[]; weekend: boolean; free: boolean; tag: string | null };
+
+export const hasFilters = (f: ExploreFilters) => f.categories.length > 0 || f.weekend || f.free || !!f.tag;
+
+/** Upcoming public events matching the chips (any of the categories), friends' picks first. */
+export function loadFiltered(f: ExploreFilters) {
+  const weekend = f.weekend ? weekendRange() : null;
+  return exploreEvents({
+    from: weekend?.from,
+    to: weekend?.to ?? null,
+    categories: f.categories,
+    tag: f.tag,
+    free: f.free,
+    order: 'friends',
+    limit: 50,
+  });
 }
 
-/** Org accounts you don't follow yet (newest first), filtered on the server. */
+/** Why an event is suggested, in a few words — or null. */
+export function eventReason(e: ExploreEvent) {
+  if (e.friends_count > 0) {
+    const first = e.friends[0]?.name.split(' ')[0] ?? 'A friend';
+    const others = e.friends_count - 1;
+    return others > 0 ? `${first} + ${others} ${others === 1 ? 'friend' : 'friends'} going` : `${first} is going`;
+  }
+  if (e.host_followed && e.host) return `From ${e.host.name}, who you follow`;
+  if (e.because) return `Because you went to ${e.because}`;
+  if (e.going_count > 0) return `${e.going_count} going`;
+  return null;
+}
+
+/** Org accounts you don't follow yet — ones your friends follow first — with why. */
 export async function loadSuggestedOrgs(myId: string, limit = 8): Promise<ExplorePerson[]> {
   const { data, error } = await supabase.rpc('get_suggested_orgs', { p_limit: limit });
   if (error) throw error;
-  return withRelations(myId, data as Omit<ExplorePerson, 'relation'>[]);
+  const rows = (data ?? []).map(({ friends_follow, top_category, ...p }) => {
+    const n = Number(friends_follow);
+    const reason = [top_category ? categoryLabel(top_category) : null, n > 0 ? `${n} ${n === 1 ? 'friend follows' : 'friends follow'}` : null]
+      .filter(Boolean)
+      .join(' · ');
+    return { ...p, reason: reason || undefined };
+  });
+  return withRelations(myId, rows as Omit<ExplorePerson, 'relation'>[]);
+}
+
+/** Tags already used on public events that start with what's typed, most used first. */
+export async function loadPopularTags(prefix: string): Promise<{ tag: string; uses: number }[]> {
+  const p = prefix.trim().toLowerCase();
+  if (!p) return [];
+  const { data, error } = await supabase.rpc('get_popular_tags', { p_prefix: p, p_limit: 6 });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ tag: r.tag, uses: Number(r.uses) }));
 }

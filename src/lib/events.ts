@@ -2,6 +2,7 @@ import * as Linking from 'expo-linking';
 
 import type { Question, QuestionType } from '@/components/questionnaire/types';
 import { sizes } from '@/theme/tokens';
+import { CATEGORIES, effectiveCategories, suggestCategories, type CategoryKey } from './categories';
 import { combineDateAndTime } from './format';
 import { pickAndUploadImage } from './images';
 import { markDataChanged } from './freshness';
@@ -56,6 +57,16 @@ export type EventForm = {
   invitees: Person[];
   questions: Question[] | null;
   notes: string;
+  /**
+   * Categories the host ticked (true) or unticked (false). Untouched ones follow the
+   * suggestions from the title / notes / place (src/lib/categories.ts). Public only.
+   */
+  categoryChoices: Partial<Record<CategoryKey, boolean>>;
+  /** The host's own tags (lowercase, ≤ 3). Public only. */
+  tags: string[];
+  /** Cost to join, information only: not said, free, or an amount. */
+  costMode: 'unset' | 'free' | 'paid';
+  cost: string;
 };
 
 export const emptyEventForm = (): EventForm => ({
@@ -84,7 +95,25 @@ export const emptyEventForm = (): EventForm => ({
   invitees: [],
   questions: null,
   notes: '',
+  categoryChoices: {},
+  tags: [],
+  costMode: 'unset',
+  cost: '',
 });
+
+/** Categories the form will save, given what's typed and what the host ticked. */
+export function formCategories(form: EventForm): CategoryKey[] {
+  if (form.visibility !== 'public') return [];
+  const place = form.locationType === 'place' ? form.location : '';
+  return effectiveCategories(suggestCategories(form.title, form.notes, place), form.categoryChoices);
+}
+
+/** "12", "12.5", "$8" → 8; null if it isn't a usable amount. */
+export function parseCost(text: string) {
+  const v = text.replace(/[$\s,]/g, '');
+  if (!/^\d{1,5}(\.\d{1,2})?$/.test(v)) return null;
+  return Number(v);
+}
 
 /* ── Form ⇄ database ─────────────────────────────────────────────────── */
 
@@ -134,7 +163,7 @@ function capacity(form: EventForm) {
   return Number.isFinite(n) ? n : null;
 }
 
-export type FormErrors = Partial<Record<'title' | 'start' | 'end' | 'rsvpBy' | 'location' | 'capacity' | 'questions', string>>;
+export type FormErrors = Partial<Record<'title' | 'start' | 'end' | 'rsvpBy' | 'location' | 'capacity' | 'questions' | 'cost', string>>;
 
 /** An online event's meeting link that isn't a usable link (checked for drafts too). */
 export function onlineLinkProblem(form: EventForm) {
@@ -165,6 +194,8 @@ export function validateForPublish(form: EventForm): FormErrors {
   const wantsCap = form.visibility === 'public' ? form.capacityMode === 'limit' : form.allowGuestInvites;
   if (wantsCap && (!cap || cap < 1)) errors.capacity = 'Enter a number of at least 1';
 
+  if (form.costMode === 'paid' && !parseCost(form.cost)) errors.cost = 'Enter the amount, e.g. 5 or 12.50 (or pick Free)';
+
   if (form.questions?.some((q) => !q.text.trim())) errors.questions = 'Every question needs text';
   else if (form.questions?.some((q) => q.type !== 'short' && q.options.filter((o) => o.label.trim()).length === 0)) {
     errors.questions = 'Choice questions need at least one option';
@@ -193,6 +224,10 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
     status,
     allow_guest_invites: form.visibility === 'private' && form.allowGuestInvites,
     approve_guests: form.approveGuests,
+    // Private events never show in Explore: no categories or tags for them.
+    categories: formCategories(form),
+    tags: form.visibility === 'public' ? form.tags : [],
+    cost: form.costMode === 'free' ? '0' : form.costMode === 'paid' ? (parseCost(form.cost)?.toString() ?? '') : '',
   };
   const questions = (form.questions ?? []).map((q) => ({
     id: q.id,
@@ -211,7 +246,7 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
  * get_invite_code, for people allowed to invite), so never select '*' from events.
  */
 const EVENT_COLUMNS =
-  'allow_guest_invites, approve_guests, capacity, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, rsvp_by, status, title, updated_at, visibility';
+  'allow_guest_invites, approve_guests, capacity, categories, cost, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, rsvp_by, status, tags, title, updated_at, visibility';
 
 /** The invite code, if you may invite people (host, or a guest allowed to); else null. */
 export async function loadInviteCode(eventId: string): Promise<string | null> {
@@ -278,6 +313,14 @@ export async function loadEventForm(id: string): Promise<EventForm> {
     invitees: (inviteRows ?? []).map((r) => r.users).filter((u): u is Person => !!u),
     questions: questions.length ? questions : null,
     notes: event.description ?? '',
+    // A saved event keeps its categories (every one is the host's choice from here on);
+    // one saved without any still gets suggestions.
+    categoryChoices: event.categories.length
+      ? Object.fromEntries(CATEGORIES.map((c) => [c.key, event.categories.includes(c.key)]))
+      : {},
+    tags: event.tags,
+    costMode: event.cost === null ? 'unset' : Number(event.cost) === 0 ? 'free' : 'paid',
+    cost: event.cost !== null && Number(event.cost) > 0 ? String(Number(event.cost)) : '',
   };
 }
 
@@ -406,6 +449,10 @@ export type EventPage = {
   approveGuests: boolean;
   /** null unless you may invite people (host, or a guest allowed to). */
   inviteCode: string | null;
+  categories: string[];
+  tags: string[];
+  /** null = the host didn't say; 0 = free. */
+  cost: number | null;
   host: Person;
   isHost: boolean;
   going: Person[];
@@ -470,6 +517,9 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     allowGuestInvites: event.allow_guest_invites,
     approveGuests: event.approve_guests,
     inviteCode,
+    categories: event.categories,
+    tags: event.tags,
+    cost: event.cost === null ? null : Number(event.cost),
     host: event.host as Person,
     isHost: event.host_id === viewerId,
     going: byStatus('yes'),

@@ -239,6 +239,8 @@ export type Database = {
           allow_guest_invites: boolean
           approve_guests: boolean
           capacity: number | null
+          categories: string[]
+          cost: number | null
           cover_image: string | null
           created_at: string
           date_time: string | null
@@ -258,6 +260,7 @@ export type Database = {
           paynow_reference: string | null
           rsvp_by: string | null
           status: string
+          tags: string[]
           title: string
           updated_at: string
           visibility: Database["public"]["Enums"]["event_visibility"]
@@ -267,6 +270,8 @@ export type Database = {
           allow_guest_invites?: boolean
           approve_guests?: boolean
           capacity?: number | null
+          categories?: string[]
+          cost?: number | null
           cover_image?: string | null
           created_at?: string
           date_time?: string | null
@@ -286,6 +291,7 @@ export type Database = {
           paynow_reference?: string | null
           rsvp_by?: string | null
           status?: string
+          tags?: string[]
           title: string
           updated_at?: string
           visibility?: Database["public"]["Enums"]["event_visibility"]
@@ -294,6 +300,8 @@ export type Database = {
           allow_guest_invites?: boolean
           approve_guests?: boolean
           capacity?: number | null
+          categories?: string[]
+          cost?: number | null
           cover_image?: string | null
           created_at?: string
           date_time?: string | null
@@ -313,6 +321,7 @@ export type Database = {
           paynow_reference?: string | null
           rsvp_by?: string | null
           status?: string
+          tags?: string[]
           title?: string
           updated_at?: string
           visibility?: Database["public"]["Enums"]["event_visibility"]
@@ -826,6 +835,18 @@ export type Database = {
       }
       get_event_participants: { Args: { p_event_id: string }; Returns: Json }
       get_event_social: { Args: { p_event_id: string }; Returns: Json }
+      get_explore_events: {
+        Args: {
+          p_categories?: string[]
+          p_free?: boolean
+          p_from?: string
+          p_limit?: number
+          p_order?: string
+          p_tag?: string
+          p_to?: string
+        }
+        Returns: Json
+      }
       get_followers: {
         Args: { p_limit?: number; p_offset?: number; p_user: string }
         Returns: Json
@@ -868,6 +889,13 @@ export type Database = {
         }
       }
       get_planner: { Args: { p_from: string; p_to: string }; Returns: Json }
+      get_popular_tags: {
+        Args: { p_limit?: number; p_prefix: string }
+        Returns: {
+          tag: string
+          uses: number
+        }[]
+      }
       get_profile: { Args: { p_user: string }; Returns: Json }
       get_profile_events: {
         Args: {
@@ -884,8 +912,10 @@ export type Database = {
           account_type: Database["public"]["Enums"]["account_type"]
           avatar_url: string
           bio: string
+          friends_follow: number
           id: string
           name: string
+          top_category: string
           username: string
         }[]
       }

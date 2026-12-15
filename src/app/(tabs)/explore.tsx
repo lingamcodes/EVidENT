@@ -1,76 +1,144 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import {
+  AvatarStack,
   Button,
   Card,
+  Chip,
+  ChipRow,
+  DayCarousel,
   EventCard,
   EventCarousel,
   EventCarouselSkeleton,
+  Input,
   PersonListSkeleton,
   PersonRow,
+  PlainRow,
+  RowText,
   Screen,
   SectionHeader,
+  Tag,
   Text,
-  Input,
 } from '@/components';
 import { useAuth } from '@/lib/auth';
+import { CATEGORIES, categoryLabel, costLabel, isThisWeekend } from '@/lib/categories';
+import { placeLabel } from '@/lib/events';
 import {
+  eventReason,
+  hasFilters,
+  loadFiltered,
+  loadForYou,
   loadSuggestedOrgs,
   loadThisWeek,
   searchEvents,
   searchPeople,
   type ExploreEvent,
+  type ExploreFilters,
   type ExplorePerson,
+  type SearchEvent,
 } from '@/lib/explore';
-import { formatWhen } from '@/lib/format';
+import { formatTime, formatWhen } from '@/lib/format';
 import { markDataChanged, needsReload } from '@/lib/freshness';
 import { follow, profileHref, relationButton, respondToRequest } from '@/lib/profiles';
-import { spacing } from '@/theme/tokens';
+import { sizes, spacing } from '@/theme/tokens';
 
 /** Wait this long after the last keystroke before searching. */
 const SEARCH_DELAY_MS = 300;
 
 const LOAD_ERROR = "Couldn't load this. Check your connection and try again.";
 
+const NO_FILTERS: ExploreFilters = { categories: [], weekend: false, free: false, tag: null };
+
+/** "Today · Wed 17", "Tomorrow · Thu 18", "Fri 19". */
+function dayLabel(d: Date, now = new Date()) {
+  const short = d.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric' });
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (d.toDateString() === now.toDateString()) return `Today · ${short}`;
+  if (d.toDateString() === tomorrow.toDateString()) return `Tomorrow · ${short}`;
+  return short;
+}
+
+/** This week's events by day, in order; days with nothing on are left out. */
+function byDay(events: ExploreEvent[]) {
+  const days: { key: string; date: Date; events: ExploreEvent[] }[] = [];
+  for (const e of events) {
+    const d = new Date(e.date_time);
+    const key = d.toDateString();
+    const last = days[days.length - 1];
+    if (last?.key === key) last.events.push(e);
+    else days.push({ key, date: d, events: [e] });
+  }
+  return days;
+}
+
+const toFaces = (faces: ExploreEvent['friends']) => faces.map((f) => ({ id: f.id, name: f.name, avatarUrl: f.avatar_url }));
+
 /**
- * Explore: search people, orgs and public events; otherwise what's on this week
- * and orgs to follow. Only public events — no map / geographic discovery (out of scope).
+ * Explore (design board 4): search people, orgs and public events; filter chips (This
+ * weekend, Free, the 12 categories); "For you" with why; this week as a carousel split by
+ * day; orgs to follow. Only public events — no map / geographic discovery (out of scope).
  */
 export default function ExploreScreen() {
   const { session, showNotice } = useAuth();
   const myId = session?.user.id;
+  // Tapping a tag on an event page opens Explore filtered by it.
+  const params = useLocalSearchParams<{ tag?: string; category?: string }>();
 
   const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState<ExploreFilters>(NO_FILTERS);
+  const [forYou, setForYou] = useState<ExploreEvent[] | null>(null);
   const [thisWeek, setThisWeek] = useState<ExploreEvent[] | null>(null);
   const [orgs, setOrgs] = useState<ExplorePerson[] | null>(null);
+  const [results, setResults] = useState<ExploreEvent[] | null>(null);
   const [people, setPeople] = useState<ExplorePerson[] | null>(null);
-  const [events, setEvents] = useState<ExploreEvent[] | null>(null);
+  const [events, setEvents] = useState<SearchEvent[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // Sections that failed to load (offline, etc.): say so instead of "nothing here".
-  const [failed, setFailed] = useState<Partial<Record<'week' | 'orgs' | 'people' | 'events', boolean>>>({});
+  const [failed, setFailed] = useState<Partial<Record<'forYou' | 'week' | 'orgs' | 'results' | 'people' | 'events', boolean>>>({});
   const fail = (key: keyof typeof failed) => setFailed((f) => ({ ...f, [key]: true }));
   const loadedAt = useRef(0);
+
+  useEffect(() => {
+    if (params.tag) setFilters({ ...NO_FILTERS, tag: params.tag });
+    else if (params.category) setFilters({ ...NO_FILTERS, categories: [params.category] });
+    if (params.tag || params.category) setQuery('');
+  }, [params.tag, params.category]);
 
   const reload = useCallback(() => {
     if (!myId) return;
     if (loadedAt.current && !needsReload(loadedAt.current)) return;
     loadedAt.current = Date.now();
-    setFailed((f) => ({ ...f, week: false, orgs: false }));
+    setFailed((f) => ({ ...f, forYou: false, week: false, orgs: false }));
     // On failure, try again next time the tab is opened.
-    loadThisWeek().then(setThisWeek).catch(() => {
+    const retry = (key: 'forYou' | 'week' | 'orgs') => {
       loadedAt.current = 0;
-      fail('week');
-      setThisWeek([]);
-    });
-    loadSuggestedOrgs(myId).then(setOrgs).catch(() => {
-      loadedAt.current = 0;
-      fail('orgs');
-      setOrgs([]);
-    });
+      fail(key);
+    };
+    loadForYou().then(setForYou).catch(() => (retry('forYou'), setForYou([])));
+    loadThisWeek().then(setThisWeek).catch(() => (retry('week'), setThisWeek([])));
+    loadSuggestedOrgs(myId).then(setOrgs).catch(() => (retry('orgs'), setOrgs([])));
   }, [myId]);
   useFocusEffect(reload);
+
+  // Filtered list: reloads whenever the chips change; a newer choice wins over a slower one.
+  const filtering = hasFilters(filters);
+  useEffect(() => {
+    if (!myId || !filtering) return;
+    setResults(null);
+    setFailed((f) => ({ ...f, results: false }));
+    let stale = false;
+    loadFiltered(filters)
+      .then((r) => !stale && setResults(r))
+      .catch(() => {
+        if (!stale) (fail('results'), setResults([]));
+      });
+    return () => {
+      stale = true;
+    };
+  }, [myId, filters, filtering]);
 
   // Search as you type (debounced); a newer query wins over a slower older one.
   const searching = query.trim().length > 0;
@@ -95,6 +163,12 @@ export default function ExploreScreen() {
   }, [myId, query, searching]);
 
   const openEvent = (id: string) => router.push({ pathname: '/events/[id]', params: { id } });
+
+  const toggleCategory = (key: string) =>
+    setFilters((f) => ({
+      ...f,
+      categories: f.categories.includes(key) ? f.categories.filter((k) => k !== key) : [...f.categories, key],
+    }));
 
   const updateRelation = (id: string, relation: ExplorePerson['relation']) => {
     const patch = (list: ExplorePerson[] | null) => list?.map((p) => (p.id === id ? { ...p, relation } : p)) ?? null;
@@ -122,19 +196,20 @@ export default function ExploreScreen() {
   };
 
   const personRow = (p: ExplorePerson) => (
-      <PersonRow
-        key={p.id}
-        onPress={() => router.push(profileHref(p.id))}
-        name={p.name}
-        avatarUrl={p.avatar_url}
-        subtitle={[p.account_type === 'org' ? 'Org' : null, p.username ? `@${p.username}` : null].filter(Boolean).join(' · ') || undefined}
-        action={
-          <Button {...relationButton(p.relation, p.account_type)} size="sm" onPress={() => press(p)} disabled={busy === p.id} />
-        }
-      />
+    <PersonRow
+      key={p.id}
+      onPress={() => router.push(profileHref(p.id))}
+      name={p.name}
+      avatarUrl={p.avatar_url}
+      subtitle={
+        p.reason ??
+        ([p.account_type === 'org' ? 'Org' : null, p.username ? `@${p.username}` : null].filter(Boolean).join(' · ') || undefined)
+      }
+      action={<Button {...relationButton(p.relation, p.account_type)} size="sm" onPress={() => press(p)} disabled={busy === p.id} />}
+    />
   );
 
-  const eventCard = (e: ExploreEvent) => (
+  const searchCard = (e: SearchEvent) => (
     <EventCard
       key={e.id}
       title={e.title}
@@ -143,6 +218,69 @@ export default function ExploreScreen() {
       onPress={() => openEvent(e.id)}
     />
   );
+
+  // "For you": big cards with friends' faces and the reason.
+  const forYouCard = (e: ExploreEvent) => (
+    <EventCard
+      key={e.id}
+      title={e.title}
+      meta={[formatWhen(e.date_time), placeLabel(e.location_type, e.location)].join(' · ')}
+      imageUrl={e.cover_image}
+      friends={toFaces(e.friends)}
+      friendsCount={e.friends_count}
+      badge={costLabel(e.cost) === 'Free' ? 'Free' : undefined}
+      reason={eventReason(e)}
+      onPress={() => openEvent(e.id)}
+    />
+  );
+
+  // On this week: smaller cards under their day's label (the day is already said).
+  const dayCard = (e: ExploreEvent) => (
+    <EventCard
+      key={e.id}
+      width={sizes.eventCardMinWidth}
+      title={e.title}
+      meta={[formatTime(new Date(e.date_time)), e.going_count ? `${e.going_count} going` : e.host?.name].filter(Boolean).join(' · ')}
+      imageUrl={e.cover_image}
+      friends={toFaces(e.friends)}
+      friendsCount={e.friends_count}
+      badge={costLabel(e.cost) === 'Free' ? 'Free' : undefined}
+      onPress={() => openEvent(e.id)}
+    />
+  );
+
+  // Filtered results: plain rows like Your events, with the reason and the event's tags.
+  const resultRow = (e: ExploreEvent) => {
+    const reason = eventReason(e);
+    const start = new Date(e.date_time);
+    const cost = costLabel(e.cost);
+    return (
+      <PlainRow key={e.id} thumbUrl={e.cover_image} thumbSize="lg" title={e.title} onPress={() => openEvent(e.id)}>
+        <RowText>{[formatWhen(e.date_time), placeLabel(e.location_type, e.location)].join(' · ')}</RowText>
+        {e.friends.length > 0 ? (
+          <AvatarStack people={toFaces(e.friends)} size="xs" label={reason ?? undefined} />
+        ) : (
+          !!reason && <RowText tone="muted">{reason}</RowText>
+        )}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+          {e.categories.map((c) => (
+            <Tag key={c} label={categoryLabel(c)} variant="secondary" />
+          ))}
+          {e.tags.map((t) => (
+            <Tag key={t} label={`#${t}`} variant="neutral" />
+          ))}
+          {cost && <Tag label={cost} variant="accent" />}
+          {isThisWeekend(start) && <Tag label="This weekend" variant="outline" />}
+        </View>
+      </PlainRow>
+    );
+  };
+
+  const filterSummary = () => {
+    if (results === null) return null;
+    const n = results.length;
+    return `${n} upcoming ${n === 1 ? 'event' : 'events'}${n > 1 ? " · friends' picks first" : ''}`;
+  };
 
   return (
     <Screen>
@@ -159,6 +297,28 @@ export default function ExploreScreen() {
             clearButtonMode="while-editing"
             accessibilityLabel="Search"
           />
+          {!searching && (
+            <ChipRow>
+              {filters.tag && (
+                <Chip label={`#${filters.tag}  ✕`} selected onPress={() => setFilters((f) => ({ ...f, tag: null }))} />
+              )}
+              <Chip label="All" selected={!filtering} onPress={() => setFilters(NO_FILTERS)} />
+              <Chip
+                label={filters.weekend ? 'This weekend  ✕' : 'This weekend'}
+                selected={filters.weekend}
+                onPress={() => setFilters((f) => ({ ...f, weekend: !f.weekend }))}
+              />
+              <Chip
+                label={filters.free ? 'Free  ✕' : 'Free'}
+                selected={filters.free}
+                onPress={() => setFilters((f) => ({ ...f, free: !f.free }))}
+              />
+              {CATEGORIES.map((c) => {
+                const on = filters.categories.includes(c.key);
+                return <Chip key={c.key} label={on ? `${c.label}  ✕` : c.label} selected={on} onPress={() => toggleCategory(c.key)} />;
+              })}
+            </ChipRow>
+          )}
         </View>
 
         {searching ? (
@@ -175,11 +335,36 @@ export default function ExploreScreen() {
               {events === null && <EventCarouselSkeleton />}
               {failed.events && <Text variant="body" tone="muted">{LOAD_ERROR}</Text>}
               {events?.length === 0 && !failed.events && <Text variant="body" tone="muted">No upcoming public events match.</Text>}
-              {!!events?.length && <EventCarousel>{events.map(eventCard)}</EventCarousel>}
+              {!!events?.length && <EventCarousel>{events.map(searchCard)}</EventCarousel>}
             </View>
           </>
+        ) : filtering ? (
+          <View style={{ gap: spacing.xs }}>
+            {results === null && <PersonListSkeleton rows={4} />}
+            {failed.results && <Text variant="body" tone="muted">{LOAD_ERROR}</Text>}
+            {results?.length === 0 && !failed.results && (
+              <Card>
+                <Text variant="body" tone="strong">Nothing upcoming matches these yet. Try fewer filters.</Text>
+              </Card>
+            )}
+            {!!results?.length && (
+              <>
+                <Text variant="small" tone="muted">{filterSummary()}</Text>
+                <View>{results.map(resultRow)}</View>
+              </>
+            )}
+          </View>
         ) : (
           <>
+            {/* Hidden when there's nothing with a reason yet (new accounts). */}
+            {(forYou === null || !!forYou.length || failed.forYou) && (
+              <View style={{ gap: spacing.sm }}>
+                <SectionHeader title="For you" />
+                {forYou === null && <EventCarouselSkeleton />}
+                {failed.forYou && <Text variant="body" tone="muted">{LOAD_ERROR}</Text>}
+                {!!forYou?.length && <EventCarousel>{forYou.map(forYouCard)}</EventCarousel>}
+              </View>
+            )}
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="On this week" />
               {thisWeek === null && <EventCarouselSkeleton />}
@@ -189,7 +374,11 @@ export default function ExploreScreen() {
                   <Text variant="body" tone="strong">Nothing public this week yet. Host something with the + below.</Text>
                 </Card>
               )}
-              {!!thisWeek?.length && <EventCarousel>{thisWeek.map(eventCard)}</EventCarousel>}
+              {!!thisWeek?.length && (
+                <DayCarousel
+                  days={byDay(thisWeek).map((d) => ({ key: d.key, label: dayLabel(d.date), children: d.events.map(dayCard) }))}
+                />
+              )}
             </View>
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="Orgs to follow" />

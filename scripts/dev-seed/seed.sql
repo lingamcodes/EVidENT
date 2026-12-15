@@ -144,6 +144,14 @@ begin
     (rachel, dev, now() - interval '4 hours'),
     (dev, rachel, now() - interval '4 hours');
 
+  -- Explore: categories, own tags and cost (Free / an amount) on the public events
+  update public.events set categories = '{sports,food}', tags = '{sunset run}', cost = 0 where id = e_5k;
+  update public.events set categories = '{sports}', tags = '{night run}' where id = e_kallang;
+  update public.events set categories = '{food,games,social}', cost = 0 where id = e_kopi;
+  update public.events set categories = '{music}', cost = 0 where id = e_concert;
+  update public.events set categories = '{food,social}', cost = 8 where id = e_supper;
+  update public.events set categories = '{outdoors,sports}' where id = e_hike;
+
   -- ── RSVPs ──────────────────────────────────────────────────────────────
   insert into public.rsvps (event_id, user_id, status, waitlist_position, created_at, updated_at) values
     (e_5k, rachel, 'yes', null, now() - interval '12 minutes', now() - interval '12 minutes'),

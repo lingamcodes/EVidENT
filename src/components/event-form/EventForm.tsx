@@ -6,6 +6,8 @@ import { useAuth } from '@/lib/auth';
 import {
   deleteEvent,
   endsAt,
+  formCategories,
+  parseCost,
   hasStarted,
   startsAt,
   onlineLinkProblem,
@@ -21,6 +23,8 @@ import {
 } from '@/lib/events';
 import { deleteFromArchive, RESTORE_HINT } from '@/lib/memories';
 import { findClashes } from '@/lib/calendar';
+import { CATEGORIES, MAX_CATEGORIES, MAX_TAGS, cleanTag, eventFacts, tagProblem, type CategoryKey } from '@/lib/categories';
+import { loadPopularTags } from '@/lib/explore';
 import { formatTime } from '@/lib/format';
 import { formatDate } from '@/lib/format';
 import { sizes, spacing } from '@/theme/tokens';
@@ -41,6 +45,7 @@ import { QuestionnaireSection } from '../questionnaire/QuestionnaireSection';
 import { SegmentedControl } from '../SegmentedControl';
 import { Screen } from '../Screen';
 import { Chevron } from '../Chevron';
+import { Chip } from '../Chip';
 import { LocationPicker } from './LocationPicker';
 import { Text } from '../Text';
 import { Toggle } from '../Toggle';
@@ -66,6 +71,10 @@ export function EventForm({ initial }: Props) {
   const [uploading, setUploading] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [categoryHint, setCategoryHint] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState('');
+  const [tagError, setTagError] = useState<string | null>(null);
+  const [tagSuggestions, setTagSuggestions] = useState<{ tag: string; uses: number }[]>([]);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -98,6 +107,50 @@ export function EventForm({ initial }: Props) {
     const rsvpConflict = rsvpByConflict(form);
     return rsvpConflict ? { ...found, rsvpBy: rsvpConflict } : found;
   }, [attempted, form]);
+
+  // Categories: suggested from the title / notes / place; the host's ticks win.
+  const categories = formCategories(form);
+  const toggleCategory = (key: CategoryKey) => {
+    setCategoryHint(null);
+    if (categories.includes(key)) {
+      set('categoryChoices', { ...form.categoryChoices, [key]: false });
+    } else if (categories.length >= MAX_CATEGORIES) {
+      setCategoryHint(`Up to ${MAX_CATEGORIES} — untick one first.`);
+    } else {
+      set('categoryChoices', { ...form.categoryChoices, [key]: true });
+    }
+  };
+
+  // Own tags: existing ones are suggested as you type, so "run" / "running" don't split.
+  const typedTag = cleanTag(tagDraft);
+  useEffect(() => {
+    if (!typedTag) {
+      setTagSuggestions([]);
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      loadPopularTags(typedTag)
+        .then((list) => live && setTagSuggestions(list.filter((t) => !form.tags.includes(t.tag))))
+        .catch(() => live && setTagSuggestions([]));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [typedTag, form.tags]);
+  const addTag = (raw: string) => {
+    const tag = cleanTag(raw);
+    const problem = tagProblem(tag, form.tags);
+    if (problem) {
+      setTagError(problem);
+      return;
+    }
+    set('tags', [...form.tags, tag]);
+    setTagDraft('');
+    setTagError(null);
+  };
+  const facts = eventFacts(startsAt(form), form.costMode === 'free' ? 0 : form.costMode === 'paid' ? parseCost(form.cost) : null);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -407,7 +460,7 @@ export function EventForm({ initial }: Props) {
         <View style={styles.row}>
           <OptionCard
             title="Public"
-            subtitle="Anyone can find it on your profile"
+            subtitle="Anyone can find it in Explore and on your profile"
             selected={form.visibility === 'public'}
             onPress={() => set('visibility', 'public')}
           />
@@ -485,6 +538,38 @@ export function EventForm({ initial }: Props) {
 
       <Divider />
 
+      {/* Cost to join: information only — nothing is collected in the app. */}
+      <View style={styles.stack}>
+        <Text variant="eyebrow">Cost to join (optional)</Text>
+        <SegmentedControl
+          options={[
+            { key: 'unset', label: 'Not set' },
+            { key: 'free', label: 'Free' },
+            { key: 'paid', label: 'Paid' },
+          ]}
+          value={form.costMode}
+          onChange={(v) => set('costMode', v)}
+        />
+        {form.costMode === 'paid' && (
+          <Input
+            size="sm"
+            value={form.cost}
+            onChangeText={(v) => set('cost', v.replace(/[^\d.]/g, ''))}
+            placeholder="Amount in $, e.g. 5 or 12.50"
+            keyboardType="decimal-pad"
+            accessibilityLabel="Cost to join in dollars"
+            error={errors.cost}
+          />
+        )}
+        <Text variant="small" tone="subtle">
+          {form.costMode === 'free'
+            ? 'Shows as Free, and in the Free filter in Explore.'
+            : 'Shown on the event so guests know. Collect payment the way you do now.'}
+        </Text>
+      </View>
+
+      <Divider />
+
       <View style={styles.stack}>
         <QuestionnaireSection questions={form.questions} onChange={(q) => set('questions', q)} />
         {errors.questions && <Text variant="small" tone="danger">{errors.questions}</Text>}
@@ -497,6 +582,65 @@ export function EventForm({ initial }: Props) {
         multiline
         accessibilityLabel="Additional notes"
       />
+
+      {/* What's it about: only public events show in Explore. */}
+      {form.visibility === 'public' && (
+        <>
+          <Divider />
+          <View style={styles.stack}>
+            <Text variant="eyebrow">What's it about?</Text>
+            <Text variant="small" tone="subtle">
+              {`Highlighted ones are suggested from your title and notes. Tap to change (up to ${MAX_CATEGORIES}).`}
+            </Text>
+            <View style={styles.wrap}>
+              {CATEGORIES.map((c) => (
+                <Chip key={c.key} label={c.label} selected={categories.includes(c.key)} onPress={() => toggleCategory(c.key)} />
+              ))}
+            </View>
+            {categoryHint && <Text variant="small" tone="accent">{categoryHint}</Text>}
+
+            <Text variant="eyebrow">Your own tags (optional)</Text>
+            {form.tags.length > 0 && (
+              <View style={styles.wrap}>
+                {form.tags.map((t) => (
+                  <Chip key={t} label={`${t}  ✕`} selected onPress={() => set('tags', form.tags.filter((x) => x !== t))} />
+                ))}
+              </View>
+            )}
+            {form.tags.length < MAX_TAGS && (
+              <Input
+                size="sm"
+                value={tagDraft}
+                onChangeText={(v) => {
+                  setTagDraft(v);
+                  setTagError(null);
+                }}
+                onSubmitEditing={() => addTag(tagDraft)}
+                placeholder="Add a tag, e.g. sunrise run"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                maxLength={40}
+                accessibilityLabel="Add your own tag"
+                error={tagError ?? undefined}
+              />
+            )}
+            {!!typedTag && (
+              <View style={styles.wrap}>
+                {tagSuggestions.map((t) => (
+                  <Chip key={t.tag} label={`${t.tag} · ${t.uses}`} onPress={() => addTag(t.tag)} />
+                ))}
+                {!tagSuggestions.some((t) => t.tag === typedTag) && (
+                  <Chip label={`+ Add “${typedTag}”`} onPress={() => addTag(typedTag)} />
+                )}
+              </View>
+            )}
+            {facts.length > 0 && (
+              <Text variant="small" tone="subtle">{`Added automatically: ${facts.join(' · ')}`}</Text>
+            )}
+          </View>
+        </>
+      )}
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
 

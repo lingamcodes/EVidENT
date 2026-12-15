@@ -8,6 +8,8 @@ export { Button } from './Button';
 export { Card } from './Card';
 export { Chevron } from './Chevron';
 export { Chip } from './Chip';
+export { ChipRow } from './ChipRow';
+export { DayCarousel } from './DayCarousel';
 export { ChoiceMarker } from './ChoiceMarker';
 export { ChoiceRow } from './ChoiceRow';
 export { CoverImage } from './CoverImage';

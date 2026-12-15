@@ -39,6 +39,16 @@ and current state that grew out of building it. Update it when something here ch
   same Claude grading its own work.
 
 ## Decisions (and why)
+- **Explore v2 (2026-12-15, Isaac — Danzel please confirm):** "For you" is rules-based,
+  never AI, and every suggestion shows its reason. Categories instead of hashtags: a fixed
+  list of 12, ticked automatically from the title / notes / place (all 12 shown, suggested
+  ones highlighted, host can change, max 3), plus up to 3 of the host's own tags with
+  existing tags suggested first so they don't split. The Explore chips stay the fixed
+  categories. Design: board 4 of the design canvas. Migration
+  `20261215160000_explore_categories` (it also re-creates `get_suggested_orgs` with new
+  columns — pull before touching Explore).
+- **Cost to join (2026-12-15):** optional amount or Free on the event, information only.
+  PayNow stays scrapped; hosts collect money the way they do now.
 - **Light mode only** for the MVP. No dark variants or theme switching.
 - **Design source:** the Claude Design deck "Gen Z Event Management Design" (Isaac has the
   link). Fonts Caprasimo (headings) + Figtree (body); sand / clay / sage palette.

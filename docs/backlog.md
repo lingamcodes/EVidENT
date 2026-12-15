@@ -35,5 +35,5 @@ live in `pre-launch-checklist.md` instead.
 - [ ] **Add to calendar** (4c/4e/11a) — CLAUDE.md lists calendar sync as out of scope;
       decide whether a one-off "add this event" counts
 - [ ] **Reset invite link** (new invite code) — forwarded links can't be revoked today
-- [ ] Payments section in the event form (PayNow approach still open)
+- [x] ~~Payments section~~ — PayNow scrapped; optional "Cost to join" (information only) added 2026-12-15
 - [ ] Raising capacity doesn't auto-promote the waitlist yet

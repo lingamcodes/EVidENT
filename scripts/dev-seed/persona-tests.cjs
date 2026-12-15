@@ -35,7 +35,7 @@ const EV = {
 const results = [];
 let section = '';
 // Every events column except invite_code (only readable via get_invite_code).
-const EVENT_COLS = 'allow_guest_invites, approve_guests, capacity, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, paynow_amount, paynow_reference, rsvp_by, status, title, updated_at, visibility';
+const EVENT_COLS = 'allow_guest_invites, approve_guests, capacity, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, paynow_amount, paynow_reference, rsvp_by, status, title, updated_at, visibility, categories, tags, cost';
 const check = (name, ok, detail = '') => results.push({ section, name, ok: !!ok, detail });
 const errMsg = (e) => (e ? e.message || String(e) : '');
 
@@ -1042,6 +1042,80 @@ const JPEG = Buffer.from(
     check('An org can list its followers (Suggested in Invite friends)', !fErr && hallFollowers?.some((r) => r.users.id === ID.rachel),
       errMsg(fErr) || JSON.stringify(hallFollowers));
     await hall.from('events').delete().in('id', [evId, ev2, ev3]);
+  }
+
+  // ── Explore: categories, own tags, cost, For you (2026-12-15) ─────────
+  section = 'Explore';
+  {
+    const day = 86400e3;
+    // Earlier sections end the seeded Rachel–Dev friendship (a block): make them friends again.
+    await rachel.rpc('follow_user', { p_target: ID.dev });
+    await dev.rpc('follow_user', { p_target: ID.rachel });
+    const base = { status: 'published', visibility: 'public', location: 'Hall lounge', approve_guests: false,
+      date_time: new Date(Date.now() + 3 * day).toISOString() };
+    const { data: evId, error: saveErr } = await hall.rpc('save_event', {
+      p_event: { ...base, title: 'Open mic night', categories: ['music', 'social'], tags: ['open mic'], cost: '0' },
+      p_questions: [],
+    });
+    const { data: ev } = await rachel.from('events').select('categories, tags, cost').eq('id', evId).single();
+    check('Categories, own tags and cost save and read back', !saveErr && ev?.categories?.join() === 'music,social'
+      && ev?.tags?.join() === 'open mic' && Number(ev?.cost) === 0, errMsg(saveErr) || JSON.stringify(ev));
+
+    const bad = async (extra) => (await hall.rpc('save_event', { p_event: { ...base, title: 'Bad', ...extra }, p_questions: [] })).error;
+    check('Unknown categories are refused', !!(await bad({ categories: ['nightlife'] })));
+    check('More than 3 categories are refused', !!(await bad({ categories: ['music', 'social', 'food', 'games'] })));
+    check('Tags must be lowercase words (≤ 24 characters)', !!(await bad({ tags: ['Hello!'] })) && !!(await bad({ tags: ['x'.repeat(25)] })));
+    check('More than 3 own tags are refused', !!(await bad({ tags: ['a', 'b', 'c', 'd'] })));
+    check('A negative cost is refused', !!(await bad({ cost: '-1' })));
+
+    // An older app version (no categories/tags/cost sent) keeps them.
+    await hall.rpc('save_event', { p_event: { ...base, id: evId, title: 'Open mic night!' }, p_questions: [] });
+    const { data: kept } = await hall.from('events').select('categories, tags, cost').eq('id', evId).single();
+    check('Saving without the new fields keeps them', kept?.categories?.length === 2 && kept?.tags?.length === 1 && Number(kept?.cost) === 0,
+      JSON.stringify(kept));
+
+    const { data: popular } = await rachel.rpc('get_popular_tags', { p_prefix: 'open' });
+    check('Existing tags are suggested while typing', popular?.some((t) => t.tag === 'open mic'), JSON.stringify(popular));
+
+    const ids = (rows) => (rows ?? []).map((r) => r.id);
+    const { data: music } = await dev.rpc('get_explore_events', { p_categories: ['music'] });
+    const { data: free } = await dev.rpc('get_explore_events', { p_free: true });
+    const { data: tagged } = await dev.rpc('get_explore_events', { p_tag: 'open mic' });
+    const { data: food } = await dev.rpc('get_explore_events', { p_categories: ['food'] });
+    check('Explore filters: category, Free and tag', ids(music).includes(evId) && ids(free).includes(evId) && ids(tagged).includes(evId)
+      && !ids(food).includes(evId), JSON.stringify({ music: ids(music).length, free: ids(free).length, tagged: ids(tagged).length }));
+
+    // Rachel (Dev's friend) goes → For you for Dev says so; not for Rachel (she's answered).
+    await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { data: devForYou } = await dev.rpc('get_explore_events', { p_order: 'score' });
+    const mine = devForYou?.find((r) => r.id === evId);
+    check('For you: a friend going is the reason, with their face', mine?.friends_count === 1 && mine?.friends?.[0]?.id === ID.rachel,
+      JSON.stringify(mine));
+    const { data: rachelForYou } = await rachel.rpc('get_explore_events', { p_order: 'score' });
+    check("For you skips events you've already answered", !ids(rachelForYou).includes(evId));
+    const { data: hallForYou } = await hall.rpc('get_explore_events', { p_order: 'score' });
+    check('For you skips your own events', !ids(hallForYou).includes(evId));
+    const { data: meiSees } = await mei.rpc('get_explore_events', { p_categories: ['music'] });
+    const meiRow = meiSees?.find((r) => r.id === evId);
+    check("Friends' faces only come from people you follow", meiRow && meiRow.friends_count === 0 && meiRow.going_count === 1,
+      JSON.stringify(meiRow));
+
+    const { data: privId } = await hall.rpc('save_event', {
+      p_event: { ...base, title: 'Private jam', visibility: 'private', categories: ['music'] }, p_questions: [],
+    });
+    const { data: devMusic } = await dev.rpc('get_explore_events', { p_categories: ['music'] });
+    check('Private events never show in Explore', !ids(devMusic).includes(privId));
+
+    const { data: anonRows, error: anonErr } = await createClient(URL, KEY).rpc('get_explore_events', {});
+    check('Explore needs a signed-in account', !!anonErr || !anonRows, errMsg(anonErr));
+
+    // Orgs to follow: Rachel (Dev's friend) follows Hall → "1 friend follows", and what Hall hosts.
+    const { data: orgs } = await dev.rpc('get_suggested_orgs', { p_limit: 8 });
+    const hallRow = orgs?.find((o) => o.id === ID.hall);
+    check('Orgs to follow say how many friends follow and what they host', Number(hallRow?.friends_follow) >= 1
+      && hallRow?.top_category === 'music', JSON.stringify(hallRow));
+
+    await hall.from('events').delete().in('id', [evId, privId]);
   }
 
   // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──
