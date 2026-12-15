@@ -30,8 +30,8 @@ copy or onboarding with it.
 1. Org profile & event management
 2. Event creation
 3. RSVP management
-4. PayNow integration — QR/deep-link generation ONLY. Not payment
-   processing. Not reconciliation. Platform takes no cut.
+4. ~~PayNow integration~~ — scrapped on 2026-12-15 (Isaac). The events.paynow_*
+   columns stay unused; don't build payments.
 5. Announcements-only event page — no comment thread, no in-app chat
 6. Post-event photo/video upload → auto-sync to uploader's profile
 7. Profile memory timeline
@@ -313,8 +313,6 @@ row rather than creating a duplicate. Same identity, multiple auth methods.
 
 ## Open items not yet resolved (do not assume — ask)
 
-- PayNow implementation approach (SGQR generation library vs. other) —
-  not yet confirmed buildable without a banking partnership
 - Push notification provider (Expo push vs. OneSignal)
 - Media compression approach before upload
 
