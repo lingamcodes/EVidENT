@@ -30,8 +30,8 @@ copy or onboarding with it.
 1. Org profile & event management
 2. Event creation
 3. RSVP management
-4. ~~PayNow integration~~ — scrapped on 2026-12-15 (Isaac). The events.paynow_*
-   columns stay unused; don't build payment processing. Instead (2026-12-15): an optional
+4. ~~PayNow integration~~ — scrapped on 2026-12-15 (Isaac). The old events.paynow_*
+   columns were dropped (2026-12-15); don't build payment processing. Instead (2026-12-15): an optional
    **How to pay** — the amount (events.cost, public) plus details / a PayNow QR photo that
    only the host and guests CONFIRMED going see (event_payments), and an "I've paid" tick
    (rsvps.paid_at). Nothing is paid or checked through Evlore.
@@ -144,7 +144,7 @@ reports                    -- insert-only for users; reviewed in the dashboard
 events
   id, host_id (→users), title, description, date_time, location,
   cover_image, capacity, visibility ('public' | 'followers' | 'private'),
-  paynow_amount, paynow_reference, external_chat_link, created_at,
+  external_chat_link, created_at,
   ends_at, rsvp_by, map_link, status ('draft' | 'published'),
   allow_guest_invites, invite_code (unique), updated_at, approve_guests,
   categories (text[] of the 12 keys, ≤ 3), tags (text[], host's own, lowercase ≤ 24 chars, ≤ 3),

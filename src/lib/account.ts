@@ -1,7 +1,8 @@
 import { signOut } from './auth';
 import { supabase } from './supabase';
 
-const BUCKETS = ['avatars', 'event-covers', 'event-media'] as const;
+// Every bucket with a folder per user (event-payments: hosts' PayNow QR codes).
+const BUCKETS = ['avatars', 'event-covers', 'event-media', 'event-payments'] as const;
 const PAGE = 1000;
 
 /** Every file in the user's own folder of a bucket (they may only list their own), page by page. */

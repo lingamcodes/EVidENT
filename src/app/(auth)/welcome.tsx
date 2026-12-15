@@ -29,7 +29,7 @@ export default function WelcomeScreen() {
         <Button label="New here? Sign up with email" variant="ghost" onPress={() => router.push('/sign-up')} fullWidth />
       </View>
 
-      <Text variant="caption" align="center">By continuing you agree to the community rules. Be normal.</Text>
+      <Text variant="caption" align="center">By continuing you confirm you're 13 or older and agree to the community rules. Be normal.</Text>
     </Screen>
   );
 }

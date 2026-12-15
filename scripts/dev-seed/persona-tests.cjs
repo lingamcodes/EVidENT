@@ -35,7 +35,7 @@ const EV = {
 const results = [];
 let section = '';
 // Every events column except invite_code (only readable via get_invite_code).
-const EVENT_COLS = 'allow_guest_invites, approve_guests, capacity, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, paynow_amount, paynow_reference, rsvp_by, status, title, updated_at, visibility, categories, tags, cost';
+const EVENT_COLS = 'allow_guest_invites, approve_guests, capacity, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, rsvp_by, status, title, updated_at, visibility, categories, tags, cost';
 const check = (name, ok, detail = '') => results.push({ section, name, ok: !!ok, detail });
 const errMsg = (e) => (e ? e.message || String(e) : '');
 

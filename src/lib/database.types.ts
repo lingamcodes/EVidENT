@@ -286,8 +286,6 @@ export type Database = {
           location_type: string
           location_updated_at: string | null
           map_link: string | null
-          paynow_amount: number | null
-          paynow_reference: string | null
           rsvp_by: string | null
           status: string
           tags: string[]
@@ -317,8 +315,6 @@ export type Database = {
           location_type?: string
           location_updated_at?: string | null
           map_link?: string | null
-          paynow_amount?: number | null
-          paynow_reference?: string | null
           rsvp_by?: string | null
           status?: string
           tags?: string[]
@@ -347,8 +343,6 @@ export type Database = {
           location_type?: string
           location_updated_at?: string | null
           map_link?: string | null
-          paynow_amount?: number | null
-          paynow_reference?: string | null
           rsvp_by?: string | null
           status?: string
           tags?: string[]
