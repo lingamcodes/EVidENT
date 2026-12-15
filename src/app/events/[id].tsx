@@ -70,6 +70,7 @@ import {
   loadParticipants,
   requestNotAcceptedText,
   letInFromWaitlist,
+  remindGuest,
   remindPending,
   respondToJoinRequest,
   rsvpHref,
@@ -229,10 +230,25 @@ export default function EventScreen() {
   };
 
   const [reminding, setReminding] = useState(false);
+  // Who you've reminded since opening the page (the button reads "Reminded"; tap again to resend).
+  const [reminded, setReminded] = useState<Set<string>>(new Set());
+  const remindOne = async (person: Person) => {
+    setAnswering(person.id);
+    try {
+      await remindGuest(id, person.id);
+      setReminded((r) => new Set(r).add(person.id));
+      showNotice(`Reminded ${person.name.split(' ')[0]}.`);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not send the reminder.');
+    } finally {
+      setAnswering(null);
+    }
+  };
   const remind = async () => {
     setReminding(true);
     try {
       const n = await remindPending(id);
+      if (page) setReminded(new Set(page.pending.map((p) => p.id)));
       showNotice(n ? `Reminded ${n} ${n === 1 ? 'person' : 'people'}.` : 'Everyone has replied.');
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not send the reminder.');
@@ -790,11 +806,30 @@ export default function EventScreen() {
                 : undefined
             }
           />
-          <GuestGroup onOpen={openProfile} title="Invited, no reply yet" people={page.pending} />
-          {published && !started && page.pending.length > 0 && (
+          <GuestGroup
+            onOpen={openProfile}
+            title="Invited, no reply yet"
+            people={page.pending}
+            // One person at a time, or everyone with "Remind all" below.
+            action={
+              published && !started
+                ? (p) => (
+                    <Button
+                      label={reminded.has(p.id) ? 'Reminded' : 'Remind'}
+                      variant={reminded.has(p.id) ? 'ghost' : 'secondary'}
+                      size="xs"
+                      onPress={() => remindOne(p)}
+                      disabled={answering === p.id}
+                      accessibilityLabel={`Remind ${p.name}`}
+                    />
+                  )
+                : undefined
+            }
+          />
+          {published && !started && page.pending.length > 1 && (
             <View style={{ alignItems: 'flex-start' }}>
               <Button
-                label={`Remind ${page.pending.length === 1 ? 'them' : `all ${page.pending.length}`}`}
+                label={`Remind all ${page.pending.length}`}
                 variant="secondary"
                 size="sm"
                 onPress={remind}

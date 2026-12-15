@@ -265,7 +265,7 @@ notifications
   --   hosted event while guest photos await review), 'announcement' (a host's update),
   --   'join_requests' (one unread row per hosted event while requests wait),
   --   'request_accepted' / 'request_declined', 'reminder' (host's Remind button for
-  --   invitees who haven't replied: remind_pending, no limit, one unread per person). Shown on the
+  --   invitees who haven't replied: remind_pending = Remind all, remind_guest = one person; no limit, one unread per person). Shown on the
   --   Notifications screen (bell on Home, dot when unread; src/lib/notifications.ts).
   --   Users may only update `read`. Push provider still undecided.
 

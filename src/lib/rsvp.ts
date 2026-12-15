@@ -225,6 +225,12 @@ export async function remindPending(eventId: string): Promise<number> {
   return Number(data ?? 0);
 }
 
+/** Host: remind one person who was invited and hasn't replied (no limit). */
+export async function remindGuest(eventId: string, userId: string) {
+  const { error } = await supabase.rpc('remind_guest', { p_event: eventId, p_user: userId });
+  if (error) throw error;
+}
+
 /** Host approving each guest: move someone from the waitlist to going (needs a free spot). */
 export async function letInFromWaitlist(eventId: string, userId: string): Promise<void> {
   const { error } = await supabase.rpc('let_in_from_waitlist', { p_event: eventId, p_user: userId });

@@ -1034,6 +1034,13 @@ const JPEG = Buffer.from(
     const { data: arjunRem } = await arjun.from('notifications').select('id').eq('related_event_id', ev3).eq('type', 'reminder');
     check('Remind reaches only people who haven\'t replied, host only, one at a time', !!notHostRemind && reminded === 2
       && devRem?.length === 1 && !arjunRem?.length, JSON.stringify({ reminded, dev: devRem?.length, arjun: arjunRem?.length }));
+    // One person at a time: only them, still one unread; not people who replied; host only.
+    const { error: oneErr } = await hall.rpc('remind_guest', { p_event: ev3, p_user: ID.dev });
+    const { data: devRem2 } = await dev.from('notifications').select('id').eq('related_event_id', ev3).eq('type', 'reminder');
+    const { error: repliedErr } = await hall.rpc('remind_guest', { p_event: ev3, p_user: ID.arjun });
+    const { error: guestErr } = await dev.rpc('remind_guest', { p_event: ev3, p_user: ID.rachel });
+    check('Remind one person: just them, host only, not people who replied', !oneErr && devRem2?.length === 1
+      && !!repliedErr && !!guestErr, errMsg(oneErr) || JSON.stringify({ dev: devRem2?.length }));
 
     // Invite friends → "Suggested": an org sees its followers.
     await rachel.rpc('follow_user', { p_target: ID.hall });

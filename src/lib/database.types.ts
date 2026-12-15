@@ -969,6 +969,10 @@ export type Database = {
         Returns: undefined
       }
       my_event_photo_count: { Args: { p_event: string }; Returns: number }
+      remind_guest: {
+        Args: { p_event: string; p_user: string }
+        Returns: undefined
+      }
       remind_pending: { Args: { p_event: string }; Returns: number }
       reset_invite_code: { Args: { p_event: string }; Returns: string }
       respond_to_join_request: {
