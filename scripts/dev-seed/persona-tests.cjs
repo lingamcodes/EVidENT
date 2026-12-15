@@ -1203,6 +1203,34 @@ const JPEG = Buffer.from(
     await hall.from('events').delete().in('id', [evId, noAmount]);
   }
 
+  // ── Host told when an invite is accepted (2026-12-15) ───────────────
+  section = 'Invite accepted';
+  {
+    const day = 86400e3;
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { title: 'Invite accept test', status: 'published', visibility: 'public', location: 'Hall',
+        date_time: new Date(Date.now() + 6 * day).toISOString(), capacity: '1', approve_guests: false },
+      p_questions: [],
+    });
+    await hall.from('event_invites').insert([
+      { event_id: evId, invitee_id: ID.dev, invited_by: ID.hall },
+      { event_id: evId, invitee_id: ID.mei, invited_by: ID.hall },
+    ]);
+    const accepted = async () => (await hall.from('notifications').select('actor_id, read')
+      .eq('related_event_id', evId).eq('type', 'invite_accepted')).data ?? [];
+    await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' }); // not invited: takes the only spot
+    check('No "accepted your invite" for someone who wasn\'t invited', (await accepted()).length === 0);
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' }); // invited, but full → waitlist
+    check('…nor while the invitee is only on the waitlist', (await accepted()).length === 0);
+    await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: null }); // Rachel leaves → Dev moves up
+    const afterMoveUp = await accepted();
+    check('The host is told when an invitee gets their spot (off the waitlist too)',
+      afterMoveUp.length === 1 && afterMoveUp[0].actor_id === ID.dev, JSON.stringify(afterMoveUp));
+    const { data: devSees } = await dev.from('notifications').select('id').eq('related_event_id', evId).eq('type', 'invite_accepted');
+    check('Only the host gets it', !devSees?.length);
+    await hall.from('events').delete().eq('id', evId);
+  }
+
   // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──
   section = 'Delete account';
   {

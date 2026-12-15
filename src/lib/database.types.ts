@@ -543,6 +543,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          actor_id: string | null
           announcement_id: string | null
           created_at: string
           id: string
@@ -553,6 +554,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          actor_id?: string | null
           announcement_id?: string | null
           created_at?: string
           id?: string
@@ -562,6 +564,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          actor_id?: string | null
           announcement_id?: string | null
           created_at?: string
           id?: string
@@ -571,6 +574,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "notifications_announcement_id_fkey"
             columns: ["announcement_id"]

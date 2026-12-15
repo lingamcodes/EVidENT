@@ -8,11 +8,12 @@ import { supabase } from './supabase';
  *  - 'photos_added': guests added photos to an event you host (until you review them)
  *  - 'join_requests': people asked to join an event you host (until you answer them)
  *  - 'request_accepted' / 'request_declined': the host answered your request
- * Push notifications come later (provider still undecided).
+ *  - 'invite_accepted': someone invited to your event accepted (actor = who)
+ * Push notifications come later (Expo Push, with the development build).
  */
 export type AppNotification = {
   id: string;
-  type: 'announcement' | 'photos_added' | 'join_requests' | 'request_accepted' | 'request_declined' | 'reminder' | string;
+  type: 'announcement' | 'photos_added' | 'join_requests' | 'request_accepted' | 'request_declined' | 'reminder' | 'invite_accepted' | string;
   read: boolean;
   created_at: string;
   event: {
@@ -25,6 +26,8 @@ export type AppNotification = {
     event_payments: { event_id: string } | null;
   } | null;
   announcement: { content: string } | null;
+  /** Who did it (invite_accepted). Null if they're blocked or gone. */
+  actor: { name: string } | null;
   /** join_requests: how many are still waiting. */
   requestCount?: number;
 };
@@ -37,7 +40,8 @@ export async function loadNotifications(): Promise<AppNotification[]> {
     .select(
       'id, type, read, created_at, ' +
         'event:events!notifications_related_event_id_fkey(id, title, cover_image, cost, host:users!events_host_id_fkey(name), event_payments(event_id)), ' +
-        'announcement:announcements!notifications_announcement_id_fkey(content)',
+        'announcement:announcements!notifications_announcement_id_fkey(content), ' +
+        'actor:users!notifications_actor_id_fkey(name)',
     )
     .order('created_at', { ascending: false })
     .limit(LIMIT);

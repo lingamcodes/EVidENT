@@ -12,7 +12,7 @@ import { requestNotAcceptedText } from '@/lib/rsvp';
 const PREVIEW_CHARS = 120;
 
 /** Read once you've seen them here (photo reviews and requests wait for the host). */
-const SEEN_ON_OPEN = new Set(['announcement', 'request_accepted', 'request_declined', 'reminder']);
+const SEEN_ON_OPEN = new Set(['announcement', 'request_accepted', 'request_declined', 'reminder', 'invite_accepted']);
 
 const preview = (text: string) => (text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS).trimEnd()}…` : text);
 
@@ -39,6 +39,8 @@ function sentence(n: AppNotification) {
       return <><RowBold>You're in!</RowBold> {n.event?.title}</>;
     case 'reminder':
       return <><RowBold>{n.event?.host?.name ?? 'The host'}</RowBold> is waiting for your reply to {title}</>;
+    case 'invite_accepted':
+      return <><RowBold>{n.actor?.name ?? 'Someone'}</RowBold> accepted your invite to {title}</>;
     case 'request_declined':
       return requestNotAcceptedText(n.event?.title ?? 'this event');
     default:
@@ -76,7 +78,7 @@ export default function NotificationsScreen() {
       params:
         n.type === 'photos_added'
           ? { id: n.event.id, review: '1' }
-          : n.type === 'join_requests'
+          : n.type === 'join_requests' || n.type === 'invite_accepted'
             ? { id: n.event.id, requests: '1' }
             : { id: n.event.id },
     });
