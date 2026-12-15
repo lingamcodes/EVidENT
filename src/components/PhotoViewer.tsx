@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +7,7 @@ import { Avatar } from './Avatar';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
+import { PhotoImage } from './PhotoImage';
 import { Text } from './Text';
 
 type Photo = { id: string; url: string };
@@ -63,7 +63,7 @@ export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onMomentumScrollEnd={(e) => setCurrent(Math.round(e.nativeEvent.contentOffset.x / width))}
           renderItem={({ item }) => (
-            <Image source={{ uri: item.url }} style={{ width, height }} contentFit="contain" accessibilityLabel="Photo" />
+            <PhotoImage uri={item.url} style={{ width, height }} contentFit="contain" accessibilityLabel="Photo" />
           )}
         />
         <View style={[styles.bar, { paddingTop: insets.top + spacing.sm }]} pointerEvents="box-none">

@@ -233,6 +233,12 @@ rsvps
 media
   id, event_id (→events), uploader_id (→users),
   type ('photo' | 'video'), url, thumbnail_url, created_at
+  -- PRIVATE FILES (2026-12-16): bucket 'event-media' is private. url keeps its
+  --   ".../object/public/event-media/<path>" form as the photo's id; the app shows it via a
+  --   1-hour signed link (components/PhotoImage, src/lib/signedUrls.ts). Storage read rule:
+  --   public.can_read_event_media(name) = uploader, or anyone who sees the album photo
+  --   (media rules) / the memory post (profile_events, not hidden). Never show event photos
+  --   with expo-image directly. Covers and avatars stay public buckets.
   -- the event's shared album (event page "Photos"; src/lib/media.ts): added by the
   --   host + guests confirmed going, any time; url must be in the
   --   uploader's own folder of Storage bucket 'event-media'; max 100/person/event.

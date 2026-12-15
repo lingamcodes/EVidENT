@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { colors, radii, sizes, spacing } from '@/theme/tokens';
+import { PhotoImage } from './PhotoImage';
 import { Tag } from './Tag';
 import { Text } from './Text';
 
@@ -76,9 +76,9 @@ export function CoverImage({
                   {titleCover}
                 </View>
               ) : (
-                <Image
+                <PhotoImage
                   key={`${i}:${photo}`}
-                  source={{ uri: photo }}
+                  uri={photo}
                   style={{ width, height: '100%' }}
                   contentFit="cover"
                   accessibilityLabel={accessibilityLabel && `${accessibilityLabel}, photo ${i + 1} of ${photos.length}`}
@@ -91,7 +91,7 @@ export function CoverImage({
           </View>
         </>
       ) : photos[0] ? (
-        <Image source={{ uri: photos[0] }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={accessibilityLabel} />
+        <PhotoImage uri={photos[0]} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={accessibilityLabel} />
       ) : photos[0] === null ? (
         <View style={StyleSheet.absoluteFill}>{titleCover}</View>
       ) : (

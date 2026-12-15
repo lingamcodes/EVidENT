@@ -82,9 +82,10 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] **Photo thumbnails** — grids/collages download full 1600px photos; save a ~400px
       thumbnail on upload and use it in grids (big egress saving). Consider lowering the
       50-photos-per-person-per-event limit while on the free plan
-- [ ] **Photo links are public** — anyone with a photo's URL can open it (album, post-only
-      and private-profile photos). Instagram uses expiring signed links; Supabase can do the
-      same (private buckets + `createSignedUrls`) at some cost in loading/caching
+- [x] **Photo links are private** (2026-12-16) — 'event-media' is a private bucket; the app
+      shows album and memory photos through 1-hour signed links (src/lib/signedUrls.ts).
+      Covers and profile photos stay public on purpose (the web invite page shows covers).
+      After the merge: check on prod that an old public photo link no longer opens
 - [ ] Testing moves off Expo Go to a development build (no more LAN-IP Site URL changes)
 
 ## Device testing

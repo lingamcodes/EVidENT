@@ -1,10 +1,10 @@
-import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { thumbOf } from '@/lib/images';
 import { colors, radii, sizes, spacing } from '@/theme/tokens';
 import { Card } from './Card';
+import { PhotoImage } from './PhotoImage';
 import { Text } from './Text';
 
 type Props = {
@@ -26,7 +26,7 @@ export function ActivityRow({ children, time, thumbUrl, thumbShape = 'rounded', 
     <Card onPress={onPress}>
       <View style={styles.row}>
         {thumbUrl ? (
-          <Image source={{ uri: thumbOf(thumbUrl) }} style={thumbStyle} contentFit="cover" />
+          <PhotoImage uri={thumbOf(thumbUrl)} style={thumbStyle} contentFit="cover" />
         ) : (
           <View style={[thumbStyle, styles.placeholder]} />
         )}

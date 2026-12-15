@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -10,6 +9,7 @@ import { AddTile } from './AddTile';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
+import { PhotoImage } from './PhotoImage';
 import { IconButton } from './IconButton';
 import { Bone, Skeleton } from './Skeleton';
 import { Tag } from './Tag';
@@ -212,7 +212,7 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged,
                     accessibilityLabel={n > 0 ? `Photo, shown ${n}${mine ? ', yours' : ''}` : `Photo, not shown${mine ? ', yours' : ''}`}
                     style={{ width: tile, height: tile }}
                   >
-                    <Image source={{ uri: thumbOf(url) }} style={[styles.photo, n === 0 && styles.unpicked]} contentFit="cover" />
+                    <PhotoImage uri={thumbOf(url)} style={[styles.photo, n === 0 && styles.unpicked]} contentFit="cover" />
                     {n > 0 && (
                       <View style={styles.number}>
                         <Text variant="badgeCount" tone="onAccent">{n}</Text>

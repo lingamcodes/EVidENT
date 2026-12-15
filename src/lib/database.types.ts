@@ -900,6 +900,7 @@ export type Database = {
         Args: { target_event_id: string }
         Returns: boolean
       }
+      can_read_event_media: { Args: { p_name: string }; Returns: boolean }
       can_view_event: { Args: { target_event_id: string }; Returns: boolean }
       check_account: { Args: { lookup_email: string }; Returns: Json }
       delete_from_archive: { Args: { p_event: string }; Returns: string[] }

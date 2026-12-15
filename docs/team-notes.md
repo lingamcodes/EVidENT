@@ -61,8 +61,13 @@ and current state that grew out of building it. Update it when something here ch
   **v2**: friends seeing when you're free (opt-in, busy blocks only, no titles) and live
   calendar feeds.
 - **Photos:** stay in Supabase Storage for now. Move event photos to **Cloudflare R2** (no
-  download fees) once download overage reaches ~$100–200/month. Thumbnails, a storage
-  clean-up job and private (expiring) photo links are on the pre-launch checklist.
+  download fees) once download overage reaches ~$100–200/month. A storage clean-up job is
+  on the pre-launch checklist.
+- **Private event photos** (2026-12-16): album + memory photos ('event-media') are private
+  files. The stored addresses didn't change (they're the photo's id); the app turns them
+  into 1-hour signed links (`PhotoImage` / src/lib/signedUrls.ts). Who can open a file =
+  who sees the photo in the app (`can_read_event_media`). Covers and profile photos stay
+  public. Any new screen showing event photos must use `PhotoImage`, not expo-image directly.
 - **Supabase free plan** (both projects): 1 GB storage, 5 GB downloads/month, a few auth
   emails an hour, pauses after a week idle, no backups. Raise the relevant limit when
   starting a feature that hits it; move to Pro before launch.

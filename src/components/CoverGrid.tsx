@@ -1,9 +1,9 @@
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { thumbOf } from '@/lib/images';
 import { colors, opacity, spacing } from '@/theme/tokens';
+import { PhotoImage } from './PhotoImage';
 import { Tag } from './Tag';
 import { Text } from './Text';
 
@@ -35,7 +35,7 @@ export function CoverGrid({ items, onPress }: { items: Item[]; onPress: (id: str
             style={({ pressed }) => [styles.cell, { width: cell, height: cell }, pressed && styles.pressed]}
           >
             {item.coverUrl ? (
-              <Image source={{ uri: thumbOf(item.coverUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <PhotoImage uri={thumbOf(item.coverUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
             ) : (
               <View style={styles.placeholder}>
                 <Text variant="cardTitle" tone="onAccent" align="center" numberOfLines={4}>{item.title}</Text>

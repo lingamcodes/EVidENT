@@ -1237,6 +1237,80 @@ const JPEG = Buffer.from(
     await hall.from('events').delete().eq('id', evId);
   }
 
+  // ── Private event photos (2026-12-16) ───────────────────────────────
+  section = 'Private photos';
+  {
+    const day = 86400e3;
+    const anonC = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const signs = async (who, path) => !!(await who.storage.from('event-media').createSignedUrl(path, 60)).data?.signedUrl;
+    const publicUrl = (path) => `${URL}/storage/v1/object/public/event-media/${path}`;
+
+    // Album photo on a PRIVATE event: host + guests can open it; nobody else.
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { title: 'Private photo test', status: 'published', visibility: 'private', location: 'Hall',
+        date_time: new Date(Date.now() + 2 * day).toISOString(), approve_guests: false },
+      p_questions: [],
+    });
+    await hall.from('event_invites').insert({ event_id: evId, invitee_id: ID.dev, invited_by: ID.hall });
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const path = `${ID.dev}/${evId}-private-0.m.jpg`;
+    const thumb = `${ID.dev}/${evId}-private-0.t.jpg`;
+    const { error: upErr } = await dev.storage.from('event-media').upload(path, JPEG, { contentType: 'image/jpeg' });
+    const { error: upThumb } = await dev.storage.from('event-media').upload(thumb, JPEG, { contentType: 'image/jpeg' });
+    const { error: rowErr } = await dev.from('media').insert({ event_id: evId, uploader_id: ID.dev, type: 'photo', url: publicUrl(path) });
+    check('Guests still upload album photos (and their small copies)', !upErr && !upThumb && !rowErr,
+      errMsg(upErr) || errMsg(upThumb) || errMsg(rowErr));
+    const pub = await fetch(publicUrl(path));
+    check('A public link to an event photo no longer opens', !pub.ok, `status ${pub.status}`);
+    check('The uploader and the host can open it (and its small copy)',
+      (await signs(dev, path)) && (await signs(hall, path)) && (await signs(hall, thumb)));
+    check("Someone not invited can't open it, signed in or not",
+      !(await signs(rachel, path)) && !(await signs(rachel, thumb)) && !(await signs(anonC, path)));
+    const { data: stored } = await dev.from('media').select('url').eq('event_id', evId);
+    check('The stored photo address is unchanged', stored?.[0]?.url === publicUrl(path), JSON.stringify(stored));
+
+    // Album photo on a PUBLIC event: anyone signed in who can see the event.
+    await hall.rpc('save_event', {
+      p_event: { id: evId, title: 'Private photo test', status: 'published', visibility: 'public', location: 'Hall',
+        date_time: new Date(Date.now() + 2 * day).toISOString(), approve_guests: false },
+      p_questions: [],
+    });
+    check('Public event: anyone signed in can open its photos, but not without signing in',
+      (await signs(rachel, path)) && !(await signs(anonC, path)));
+
+    // Deleting the photo row closes the file to others (the uploader still has their folder).
+    await dev.from('media').delete().eq('event_id', evId);
+    check('A removed photo no longer opens for others', !(await signs(rachel, path)) && !(await signs(hall, path)) && (await signs(dev, path)));
+    await dev.storage.from('event-media').remove([path, thumb]);
+    await hall.from('events').delete().eq('id', evId);
+
+    // A photo only on someone's memory post: whoever sees the post; not when it's hidden.
+    const memPath = `${ID.rachel}/${EV.past}-privmem-0.m.jpg`;
+    await rachel.storage.from('event-media').upload(memPath, JPEG, { contentType: 'image/jpeg' });
+    const { error: memErr } = await rachel.rpc('add_memory_photo', { p_event: EV.past, p_url: publicUrl(memPath) });
+    const hallSees = await signs(hall, memPath);
+    await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: true, p_photos: null });
+    const hallHidden = await signs(hall, memPath);
+    const ownHidden = await signs(rachel, memPath);
+    await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: null });
+    check('Memory photos open for people shown the post, not once it is hidden (the owner always)',
+      !memErr && hallSees && !hallHidden && ownHidden, errMsg(memErr) || JSON.stringify({ hallSees, hallHidden, ownHidden }));
+    await rachel.rpc('delete_memory_photo', { p_event: EV.past, p_url: publicUrl(memPath) });
+    await rachel.storage.from('event-media').remove([memPath]);
+
+    // Nothing else changed: covers and profile photos are still public.
+    const coverPath = `${ID.hall}/privtest-cover.jpg`;
+    const avatarPath = `${ID.hall}/privtest-avatar.jpg`;
+    await hall.storage.from('event-covers').upload(coverPath, JPEG, { contentType: 'image/jpeg', upsert: true });
+    await hall.storage.from('avatars').upload(avatarPath, JPEG, { contentType: 'image/jpeg', upsert: true });
+    const coverRes = await fetch(hall.storage.from('event-covers').getPublicUrl(coverPath).data.publicUrl);
+    const avatarRes = await fetch(hall.storage.from('avatars').getPublicUrl(avatarPath).data.publicUrl);
+    check('Covers and profile photos still open by public link', coverRes.ok && avatarRes.ok,
+      `cover ${coverRes.status}, avatar ${avatarRes.status}`);
+    await hall.storage.from('event-covers').remove([coverPath]);
+    await hall.storage.from('avatars').remove([avatarPath]);
+  }
+
   // ── "Please update" version check (2026-12-16) ──────────────────────
   section = 'App version';
   {
