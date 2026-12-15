@@ -11,7 +11,7 @@ import { requestNotAcceptedText } from '@/lib/rsvp';
 const PREVIEW_CHARS = 120;
 
 /** Read once you've seen them here (photo reviews and requests wait for the host). */
-const SEEN_ON_OPEN = new Set(['announcement', 'request_accepted', 'request_declined']);
+const SEEN_ON_OPEN = new Set(['announcement', 'request_accepted', 'request_declined', 'reminder']);
 
 const preview = (text: string) => (text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS).trimEnd()}…` : text);
 
@@ -31,6 +31,8 @@ function sentence(n: AppNotification) {
       );
     case 'request_accepted':
       return <><RowBold>You're in!</RowBold> {n.event?.title}</>;
+    case 'reminder':
+      return <><RowBold>{n.event?.host?.name ?? 'The host'}</RowBold> is waiting for your reply to {title}</>;
     case 'request_declined':
       return requestNotAcceptedText(n.event?.title ?? 'this event');
     default:

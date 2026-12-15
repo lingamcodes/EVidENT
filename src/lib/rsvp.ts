@@ -218,6 +218,13 @@ export async function respondToJoinRequest(eventId: string, userId: string, acce
   markDataChanged();
 }
 
+/** Host: nudge everyone invited who hasn't replied. Returns how many were reminded. */
+export async function remindPending(eventId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('remind_pending', { p_event: eventId });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
 /** Host approving each guest: move someone from the waitlist to going (needs a free spot). */
 export async function letInFromWaitlist(eventId: string, userId: string): Promise<void> {
   const { error } = await supabase.rpc('let_in_from_waitlist', { p_event: eventId, p_user: userId });

@@ -206,15 +206,30 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
 
 /* ── Reads ───────────────────────────────────────────────────────────── */
 
+/**
+ * Every events column the app reads. invite_code isn't readable directly (only via
+ * get_invite_code, for people allowed to invite), so never select '*' from events.
+ */
+const EVENT_COLUMNS =
+  'allow_guest_invites, approve_guests, capacity, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, rsvp_by, status, title, updated_at, visibility';
+
+/** The invite code, if you may invite people (host, or a guest allowed to); else null. */
+export async function loadInviteCode(eventId: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('get_invite_code', { p_event: eventId });
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
 export async function loadEventForm(id: string): Promise<EventForm> {
-  const [{ data: event, error }, { data: questionRows }, { data: inviteRows }] = await Promise.all([
-    supabase.from('events').select('*, event_links(url)').eq('id', id).single(),
+  const [{ data: event, error }, { data: questionRows }, { data: inviteRows }, { data: code }] = await Promise.all([
+    supabase.from('events').select(`${EVENT_COLUMNS}, event_links(url)`).eq('id', id).single(),
     supabase
       .from('event_questions')
       .select('id, text, type, image_url, important, position, event_question_options(id, label, position)')
       .eq('event_id', id)
       .order('position'),
     supabase.from('event_invites').select('users!event_invites_invitee_id_fkey(id, name, username, avatar_url)').eq('event_id', id),
+    supabase.rpc('get_invite_code', { p_event: id }),
   ]);
   if (error) throw error;
 
@@ -237,7 +252,7 @@ export async function loadEventForm(id: string): Promise<EventForm> {
 
   return {
     id: event.id,
-    inviteCode: event.invite_code,
+    inviteCode: (code as string | null) ?? undefined,
     status: event.status as EventForm['status'],
     title: event.title,
     coverUrl: event.cover_image,
@@ -370,7 +385,8 @@ export type EventPage = {
   allowGuestInvites: boolean;
   /** People ask to join; the host accepts each one. */
   approveGuests: boolean;
-  inviteCode: string;
+  /** null unless you may invite people (host, or a guest allowed to). */
+  inviteCode: string | null;
   host: Person;
   isHost: boolean;
   going: Person[];
@@ -388,10 +404,10 @@ export type EventPage = {
  * the host sees every RSVP and invite; a guest only their own.
  */
 export async function loadEventPage(id: string, viewerId: string): Promise<EventPage> {
-  const [{ data: event, error }, { data: rsvpRows }, { data: inviteRows }] = await Promise.all([
+  const [{ data: event, error }, { data: rsvpRows }, { data: inviteRows }, { data: codeData }] = await Promise.all([
     supabase
       .from('events')
-      .select('*, event_links(url), host:users!events_host_id_fkey(id, name, username, avatar_url)')
+      .select(`${EVENT_COLUMNS}, event_links(url), host:users!events_host_id_fkey(id, name, username, avatar_url)`)
       .eq('id', id)
       .single(),
     supabase
@@ -399,8 +415,10 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
       .select('status, waitlist_position, user:users!rsvps_user_id_fkey(id, name, username, avatar_url)')
       .eq('event_id', id),
     supabase.from('event_invites').select('invitee:users!event_invites_invitee_id_fkey(id, name, username, avatar_url)').eq('event_id', id),
+    supabase.rpc('get_invite_code', { p_event: id }),
   ]);
   if (error) throw error;
+  const inviteCode = (codeData as string | null) ?? null;
 
   const rsvps = (rsvpRows ?? []).filter((r): r is typeof r & { user: Person } => !!r.user);
   const byStatus = (status: string) =>
@@ -432,7 +450,7 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     capacity: event.capacity,
     allowGuestInvites: event.allow_guest_invites,
     approveGuests: event.approve_guests,
-    inviteCode: event.invite_code,
+    inviteCode,
     host: event.host as Person,
     isHost: event.host_id === viewerId,
     going: byStatus('yes'),

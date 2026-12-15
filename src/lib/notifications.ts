@@ -12,7 +12,7 @@ import { supabase } from './supabase';
  */
 export type AppNotification = {
   id: string;
-  type: 'announcement' | 'photos_added' | 'join_requests' | 'request_accepted' | 'request_declined' | string;
+  type: 'announcement' | 'photos_added' | 'join_requests' | 'request_accepted' | 'request_declined' | 'reminder' | string;
   read: boolean;
   created_at: string;
   event: { id: string; title: string; cover_image: string | null; host: { name: string } | null } | null;

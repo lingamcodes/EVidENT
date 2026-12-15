@@ -65,6 +65,7 @@ import {
   loadParticipants,
   requestNotAcceptedText,
   letInFromWaitlist,
+  remindPending,
   respondToJoinRequest,
   rsvpHref,
   setRsvp,
@@ -187,8 +188,20 @@ export default function EventScreen() {
       setAnswering(null);
     }
   };
+  const [reminding, setReminding] = useState(false);
+  const remind = async () => {
+    setReminding(true);
+    try {
+      const n = await remindPending(id);
+      showNotice(n ? `Reminded ${n} ${n === 1 ? 'person' : 'people'}.` : 'Everyone has replied.');
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not send the reminder.');
+    } finally {
+      setReminding(false);
+    }
+  };
   const copyLink = async () => {
-    if (!page) return;
+    if (!page?.inviteCode) return;
     await Clipboard.setStringAsync(inviteLink(page.inviteCode));
     showNotice('Link copied. Paste it into WhatsApp, Telegram or iMessage.');
   };
@@ -334,7 +347,7 @@ export default function EventScreen() {
   const when = formatEventWhen(page.dateTime, page.endsAt);
   const directions = directionsUrl(page);
   const share = () =>
-    Share.share({ message: `You're invited to ${page.title} on Evlore: ${inviteLink(page.inviteCode)}` });
+    page.inviteCode && Share.share({ message: `You're invited to ${page.title} on Evlore: ${inviteLink(page.inviteCode)}` });
 
   // Guests who are going can invite friends to public events, or to private ones the host opened up.
   const canInvite = published && (page.visibility === 'public' || page.allowGuestInvites);
@@ -582,7 +595,7 @@ export default function EventScreen() {
 
       {tab === 'guests' && (
         <>
-      {published && (page.isHost || canInvite) && (
+      {published && !!page.inviteCode && (
         <Card>
           <View style={{ gap: spacing.sm }}>
             <Text variant="label">Invite link</Text>
@@ -653,6 +666,18 @@ export default function EventScreen() {
             }
           />
           <GuestGroup onOpen={openProfile} title="Invited, no reply yet" people={page.pending} />
+          {published && !started && page.pending.length > 0 && (
+            <View style={{ alignItems: 'flex-start' }}>
+              <Button
+                label={`Remind ${page.pending.length === 1 ? 'them' : `all ${page.pending.length}`}`}
+                variant="secondary"
+                size="sm"
+                onPress={remind}
+                loading={reminding}
+                disabled={reminding}
+              />
+            </View>
+          )}
           <GuestGroup onOpen={openProfile} title="Can't go" people={page.notGoing} />
           {!page.going.length && !page.waitlist.length && !page.pending.length && !page.notGoing.length && !page.requests.length && (
             <Text variant="body" tone="muted">{guestDetail}</Text>

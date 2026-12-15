@@ -34,6 +34,8 @@ const EV = {
 
 const results = [];
 let section = '';
+// Every events column except invite_code (only readable via get_invite_code).
+const EVENT_COLS = 'allow_guest_invites, approve_guests, capacity, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, paynow_amount, paynow_reference, rsvp_by, status, title, updated_at, visibility';
 const check = (name, ok, detail = '') => results.push({ section, name, ok: !!ok, detail });
 const errMsg = (e) => (e ? e.message || String(e) : '');
 
@@ -101,7 +103,10 @@ const JPEG = Buffer.from(
     check('…and can\'t RSVP ("Event not found")', /not found/i.test(errMsg(r1)), errMsg(r1));
     const { data: draft } = await rachel.from('events').select('id').eq('id', EV.draft);
     check("Rachel can't see Arjun's draft", !draft?.length);
-    const { data: host } = await rachel.from('events').select('invite_code').eq('id', EV.supper).single();
+    const { data: hostCode } = await rachel.rpc('get_invite_code', { p_event: EV.supper });
+    const host = { invite_code: hostCode };
+    const { error: colErr } = await rachel.from('events').select('invite_code').eq('id', EV.supper);
+    check('The invite code column isn\'t readable directly', !!colErr, errMsg(colErr));
     const { data: preview } = await anon.rpc('get_invite_preview', { code: host.invite_code });
     check('Invite preview works signed out (title, location)', preview?.title === 'Supper run + prata' && !!preview?.location);
     check('Invite preview has no guest data', preview && !('going' in preview) && !('guests' in preview));
@@ -214,9 +219,9 @@ const JPEG = Buffer.from(
       p_questions: [],
     });
     check('RSVP-by after the start is rejected by the database', !!bad, errMsg(bad));
-    const { data: del } = await rachel.from('events').delete().eq('id', evId).select();
+    const { data: del } = await rachel.from('events').delete().eq('id', evId).select('id');
     check("Rachel can't delete Arjun's event", !del?.length);
-    const { data: del2, error: delErr } = await arjun.from('events').delete().eq('id', evId).select();
+    const { data: del2, error: delErr } = await arjun.from('events').delete().eq('id', evId).select('id');
     check('Arjun (host) can delete it', del2?.length === 1, errMsg(delErr));
   }
 
@@ -225,7 +230,7 @@ const JPEG = Buffer.from(
   {
     const count = async () => (await sundown.from('rsvp_answers').select('id, rsvps!inner(event_id)').eq('rsvps.event_id', EV.fiveK)).data?.length ?? 0;
     const before = await count();
-    const { data: ev } = await sundown.from('events').select('*').eq('id', EV.fiveK).single();
+    const { data: ev } = await sundown.from('events').select(EVENT_COLS).eq('id', EV.fiveK).single();
     const { data: qs } = await sundown
       .from('event_questions').select('id, text, type, position, event_question_options(id, label, position)')
       .eq('event_id', EV.fiveK).order('position');
@@ -972,7 +977,7 @@ const JPEG = Buffer.from(
       p_questions: [],
     });
     await kopi.rpc('set_rsvp', { p_event_id: ev2, p_status: 'yes' });
-    const { data: full2 } = await hall.from('events').select('*').eq('id', ev2).single();
+    const { data: full2 } = await hall.from('events').select(EVENT_COLS).eq('id', ev2).single();
     await hall.from('events').update({ approve_guests: false }).eq('id', ev2);
     const { data: kopiSoc } = await kopi.rpc('get_event_social', { p_event_id: ev2 });
     check('Turning approval off lets everyone waiting in', !!full2 && kopiSoc?.my_status === 'yes', JSON.stringify(kopiSoc));
@@ -1001,7 +1006,12 @@ const JPEG = Buffer.from(
     check('Approval off: raising capacity moves the waitlist up', meiUp?.my_status === 'yes' && meiUp?.my_waitlist_rank === 0, JSON.stringify(meiUp));
 
     // Reset invite link: a new code, the old link stops working; only the host can.
-    const { data: before } = await hall.from('events').select('invite_code').eq('id', ev3).single();
+    const { data: beforeCode } = await hall.rpc('get_invite_code', { p_event: ev3 });
+    const before = { invite_code: beforeCode };
+    const { data: kopiCode } = await kopi.rpc('get_invite_code', { p_event: ev3 });
+    const { data: arjunCode } = await arjun.rpc('get_invite_code', { p_event: ev3 });
+    check('Going guests of a public event get the invite code; others don\'t', !!kopiCode && !arjunCode,
+      JSON.stringify({ kopiCode: !!kopiCode, arjunCode }));
     const { error: notHostReset } = await kopi.rpc('reset_invite_code', { p_event: ev3 });
     const { data: newCode, error: resetErr } = await hall.rpc('reset_invite_code', { p_event: ev3 });
     const { error: oldJoin } = await rachel.rpc('join_event_by_code', { code: before?.invite_code });
@@ -1009,6 +1019,21 @@ const JPEG = Buffer.from(
     check('Reset invite link: new code works, old one doesn\'t, host only', !!notHostReset && !resetErr && !!newCode
       && newCode !== before?.invite_code && !!oldJoin && !newJoin,
       [errMsg(notHostReset), errMsg(resetErr), errMsg(oldJoin), errMsg(newJoin)].join(' | '));
+
+    // Remind: everyone invited who hasn't replied (Dev, and Rachel who joined by link);
+    // repeat reminders replace the old one.
+    await hall.from('event_invites').insert([
+      { event_id: ev3, invitee_id: ID.dev, invited_by: ID.hall },
+      { event_id: ev3, invitee_id: ID.arjun, invited_by: ID.hall },
+    ]);
+    await arjun.rpc('set_rsvp', { p_event_id: ev3, p_status: 'no' });
+    const { error: notHostRemind } = await dev.rpc('remind_pending', { p_event: ev3 });
+    const { data: reminded } = await hall.rpc('remind_pending', { p_event: ev3 });
+    await hall.rpc('remind_pending', { p_event: ev3 });
+    const { data: devRem } = await dev.from('notifications').select('id').eq('related_event_id', ev3).eq('type', 'reminder');
+    const { data: arjunRem } = await arjun.from('notifications').select('id').eq('related_event_id', ev3).eq('type', 'reminder');
+    check('Remind reaches only people who haven\'t replied, host only, one at a time', !!notHostRemind && reminded === 2
+      && devRem?.length === 1 && !arjunRem?.length, JSON.stringify({ reminded, dev: devRem?.length, arjun: arjunRem?.length }));
     await hall.from('events').delete().in('id', [evId, ev2, ev3]);
   }
 

@@ -831,6 +831,7 @@ export type Database = {
         Returns: Json
       }
       get_home_feed: { Args: { p_limit?: number }; Returns: Json }
+      get_invite_code: { Args: { p_event: string }; Returns: string }
       get_invite_preview: { Args: { code: string }; Returns: Json }
       get_memory: { Args: { p_event: string }; Returns: Json }
       get_my_all_events: {
@@ -901,6 +902,7 @@ export type Database = {
         Returns: undefined
       }
       my_event_photo_count: { Args: { p_event: string }; Returns: number }
+      remind_pending: { Args: { p_event: string }; Returns: number }
       reset_invite_code: { Args: { p_event: string }; Returns: string }
       respond_to_join_request: {
         Args: { p_accept: boolean; p_event: string; p_user: string }
