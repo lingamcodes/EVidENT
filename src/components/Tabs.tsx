@@ -16,7 +16,7 @@ type Props<K extends string> = {
   onChange: (key: K) => void;
   /** 'lg' = bigger labels (Home's Friends | Invites). */
   size?: 'md' | 'lg';
-  /** 'underline' (default) or 'pills': each tab a bubble, the chosen one filled dark. */
+  /** 'underline' (default) or 'pills': one connected pill track, the chosen tab filled dark. */
   variant?: 'underline' | 'pills';
 };
 
@@ -63,7 +63,14 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   active: { borderBottomColor: colors.text },
-  pillRow: { flexDirection: 'row', gap: spacing.sm },
+  // One connected track (like the Planner's Calendar / Map), the chosen tab filled dark.
+  pillRow: {
+    flexDirection: 'row',
+    gap: spacing.xxs,
+    padding: spacing.xxs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+  },
   pill: {
     flex: 1,
     alignItems: 'center',
@@ -71,7 +78,6 @@ const styles = StyleSheet.create({
     minHeight: layout.touchTarget,
     paddingHorizontal: spacing.sm,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
   },
   pillActive: { backgroundColor: colors.text },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 1 },

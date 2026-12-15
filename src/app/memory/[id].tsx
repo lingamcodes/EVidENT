@@ -135,7 +135,7 @@ export default function MemoryScreen() {
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <View style={{ flex: 1 }}>
           <Button
-            label={adding?.total ? `Adding ${Math.min(adding.done + 1, adding.total)} of ${adding.total}…` : 'Add photos'}
+            label={adding?.total ? `Adding ${Math.min(adding.done + 1, adding.total)} of ${adding.total}…` : 'Add photos for all'}
             onPress={addPhotos}
             loading={!!adding && !adding.total}
             disabled={!!adding}
@@ -171,7 +171,7 @@ export default function MemoryScreen() {
         />
       ) : (
         <Text variant="body" tone="muted">
-          {filter === 'yours' ? "You haven't added any photos yet." : 'No photos yet. Add the first ones.'}
+          {filter === 'yours' ? "You haven't added any photos yet." : 'No photos yet. Photos you add here are shared with everyone at the event.'}
         </Text>
       )}
 
