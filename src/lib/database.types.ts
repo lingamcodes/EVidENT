@@ -896,7 +896,12 @@ export type Database = {
         Args: { p_event: string; p_ids?: string[] }
         Returns: undefined
       }
+      let_in_from_waitlist: {
+        Args: { p_event: string; p_user: string }
+        Returns: undefined
+      }
       my_event_photo_count: { Args: { p_event: string }; Returns: number }
+      reset_invite_code: { Args: { p_event: string }; Returns: string }
       respond_to_join_request: {
         Args: { p_accept: boolean; p_event: string; p_user: string }
         Returns: undefined

@@ -552,6 +552,14 @@ export function pickAndUploadCover(userId: string) {
 /* ── Invite links ────────────────────────────────────────────────────── */
 
 /** https://<vercel site>/invite/CODE once the web page is set up; an app link until then. */
+/** Host: a new invite code — the old link stops working. Returns the new code. */
+export async function resetInviteCode(eventId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('reset_invite_code', { p_event: eventId });
+  if (error) throw error;
+  markDataChanged();
+  return data as string;
+}
+
 export function inviteLink(code: string) {
   const base = process.env.EXPO_PUBLIC_INVITE_BASE_URL?.replace(/\/$/, '');
   return base ? `${base}/invite/${code}` : Linking.createURL(`/invite/${code}`);

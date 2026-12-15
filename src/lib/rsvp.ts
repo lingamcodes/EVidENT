@@ -218,5 +218,12 @@ export async function respondToJoinRequest(eventId: string, userId: string, acce
   markDataChanged();
 }
 
+/** Host approving each guest: move someone from the waitlist to going (needs a free spot). */
+export async function letInFromWaitlist(eventId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc('let_in_from_waitlist', { p_event: eventId, p_user: userId });
+  if (error) throw error;
+  markDataChanged();
+}
+
 /** What a guest sees once a request was declined, or wasn't answered in time. */
 export const requestNotAcceptedText = (title: string) => `Your request for ${title} wasn't accepted`;

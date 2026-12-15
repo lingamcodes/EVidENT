@@ -7,6 +7,7 @@ import { Button } from '../Button';
 import { Card } from '../Card';
 import { Chip } from '../Chip';
 import { ChoiceMarker } from '../ChoiceMarker';
+import { Icon } from '../Icon';
 import { IconButton } from '../IconButton';
 import { Input } from '../Input';
 import { Text } from '../Text';
@@ -38,7 +39,7 @@ export function QuestionEditor({ question, onChange, onDelete }: Props) {
             />
           </View>
           <IconButton
-            icon={<Text variant="label" tone={question.hasPhoto ? 'accent' : 'muted'}>▣</Text>}
+            icon={<Icon name={{ ios: 'camera', android: 'photo_camera' }} size="sm" tone={question.hasPhoto ? 'accent' : 'muted'} />}
             onPress={() => update({ hasPhoto: !question.hasPhoto })}
             accessibilityLabel={question.hasPhoto ? 'Remove question photo' : 'Add question photo'}
             variant="bordered"

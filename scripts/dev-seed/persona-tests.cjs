@@ -976,7 +976,40 @@ const JPEG = Buffer.from(
     await hall.from('events').update({ approve_guests: false }).eq('id', ev2);
     const { data: kopiSoc } = await kopi.rpc('get_event_social', { p_event_id: ev2 });
     check('Turning approval off lets everyone waiting in', !!full2 && kopiSoc?.my_status === 'yes', JSON.stringify(kopiSoc));
-    await hall.from('events').delete().in('id', [evId, ev2]);
+
+    // Raising capacity: approving each guest keeps the waitlist; the host lets people in.
+    await hall.from('events').update({ capacity: 2 }).eq('id', evId);
+    const { data: rachelStill } = await rachel.rpc('get_event_social', { p_event_id: evId });
+    check('Approval on: raising capacity keeps people on the waitlist', rachelStill?.my_waitlist_rank === 1, JSON.stringify(rachelStill));
+    const { error: notHostLetIn } = await dev.rpc('let_in_from_waitlist', { p_event: evId, p_user: ID.rachel });
+    check('Only the host can let someone in from the waitlist', !!notHostLetIn, errMsg(notHostLetIn));
+    const { error: letErr } = await hall.rpc('let_in_from_waitlist', { p_event: evId, p_user: ID.rachel });
+    const { data: rachelIn } = await rachel.rpc('get_event_social', { p_event_id: evId });
+    check('The host lets them in from the waitlist', !letErr && rachelIn?.my_status === 'yes' && rachelIn?.my_waitlist_rank === 0,
+      errMsg(letErr) || JSON.stringify(rachelIn));
+
+    // Approval off: raising capacity moves the waitlist up by itself.
+    const { data: ev3 } = await hall.rpc('save_event', {
+      p_event: { approve_guests: false, title: 'Capacity test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), capacity: '1' },
+      p_questions: [],
+    });
+    await kopi.rpc('set_rsvp', { p_event_id: ev3, p_status: 'yes' });
+    await mei.rpc('set_rsvp', { p_event_id: ev3, p_status: 'yes' });
+    await hall.from('events').update({ capacity: 2 }).eq('id', ev3);
+    const { data: meiUp } = await mei.rpc('get_event_social', { p_event_id: ev3 });
+    check('Approval off: raising capacity moves the waitlist up', meiUp?.my_status === 'yes' && meiUp?.my_waitlist_rank === 0, JSON.stringify(meiUp));
+
+    // Reset invite link: a new code, the old link stops working; only the host can.
+    const { data: before } = await hall.from('events').select('invite_code').eq('id', ev3).single();
+    const { error: notHostReset } = await kopi.rpc('reset_invite_code', { p_event: ev3 });
+    const { data: newCode, error: resetErr } = await hall.rpc('reset_invite_code', { p_event: ev3 });
+    const { error: oldJoin } = await rachel.rpc('join_event_by_code', { code: before?.invite_code });
+    const { error: newJoin } = await rachel.rpc('join_event_by_code', { code: newCode });
+    check('Reset invite link: new code works, old one doesn\'t, host only', !!notHostReset && !resetErr && !!newCode
+      && newCode !== before?.invite_code && !!oldJoin && !newJoin,
+      [errMsg(notHostReset), errMsg(resetErr), errMsg(oldJoin), errMsg(newJoin)].join(' | '));
+    await hall.from('events').delete().in('id', [evId, ev2, ev3]);
   }
 
   // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──

@@ -1,5 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import * as Clipboard from 'expo-clipboard';
 import { FlatList, Linking, Pressable, ScrollView, Share, View } from 'react-native';
 
 import {
@@ -33,6 +34,7 @@ import { useAuth } from '@/lib/auth';
 import {
   directionsUrl,
   inviteLink,
+  resetInviteCode,
   inviteToEvent,
   isPlaceTbc,
   loadEventPage,
@@ -62,6 +64,7 @@ import {
   loadEventSocial,
   loadParticipants,
   requestNotAcceptedText,
+  letInFromWaitlist,
   respondToJoinRequest,
   rsvpHref,
   setRsvp,
@@ -112,6 +115,7 @@ export default function EventScreen() {
   // Host updates (newest first) and the one the host is about to delete.
   const [announcements, setAnnouncements] = useState<Announcement[] | null>(null);
   const [deletingAnnouncement, setDeletingAnnouncement] = useState<Announcement | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   // Reload on focus so edits made in the editor show up when coming back.
   useFocusEffect(
@@ -167,6 +171,35 @@ export default function EventScreen() {
       showNotice(e instanceof Error ? e.message : 'Could not answer that request.');
     } finally {
       setAnswering(null);
+    }
+  };
+  /** Host approving each guest: move someone up from the waitlist when there's room. */
+  const letIn = async (person: Person) => {
+    setAnswering(person.id);
+    try {
+      await letInFromWaitlist(id, person.id);
+      if (userId) setPage(await loadEventPage(id, userId));
+      setSocial(await loadEventSocial(id));
+      showNotice(`${person.name.split(' ')[0]} is in.`);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not let them in.');
+    } finally {
+      setAnswering(null);
+    }
+  };
+  const copyLink = async () => {
+    if (!page) return;
+    await Clipboard.setStringAsync(inviteLink(page.inviteCode));
+    showNotice('Link copied. Paste it into WhatsApp, Telegram or iMessage.');
+  };
+  const resetLink = async () => {
+    setConfirmReset(false);
+    try {
+      await resetInviteCode(id);
+      if (userId) setPage(await loadEventPage(id, userId));
+      showNotice('New invite link made. The old one no longer works.');
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not reset the link.');
     }
   };
   const openProfile = (userId: string) => router.push(profileHref(userId));
@@ -549,6 +582,19 @@ export default function EventScreen() {
 
       {tab === 'guests' && (
         <>
+      {published && (page.isHost || canInvite) && (
+        <Card>
+          <View style={{ gap: spacing.sm }}>
+            <Text variant="label">Invite link</Text>
+            <Text variant="small" tone="muted" numberOfLines={1} selectable>{inviteLink(page.inviteCode)}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <Button label="Copy link" size="sm" onPress={copyLink} />
+              <Button label="Share" variant="secondary" size="sm" onPress={share} />
+              {page.isHost && <Button label="Reset link" variant="ghost" size="sm" onPress={() => setConfirmReset(true)} />}
+            </View>
+          </View>
+        </Card>
+      )}
       {page.isHost && (
         <View style={{ gap: spacing.lg }}>
           <Text variant="label">
@@ -587,7 +633,25 @@ export default function EventScreen() {
             </View>
           )}
           <GuestGroup onOpen={openProfile} title={goingTitle} people={page.going} />
-          <GuestGroup onOpen={openProfile} title="Waitlist" people={page.waitlist} />
+          <GuestGroup
+            onOpen={openProfile}
+            title="Waitlist"
+            people={page.waitlist}
+            // Approving each guest: the host moves people up themselves when there's room.
+            action={
+              page.approveGuests
+                ? (p) => (
+                    <IconButton
+                      icon={<Icon name={{ ios: 'checkmark', android: 'check' }} tone="onAccent" />}
+                      onPress={() => letIn(p)}
+                      accessibilityLabel={`Let ${p.name} in`}
+                      variant="confirm"
+                      disabled={answering === p.id}
+                    />
+                  )
+                : undefined
+            }
+          />
           <GuestGroup onOpen={openProfile} title="Invited, no reply yet" people={page.pending} />
           <GuestGroup onOpen={openProfile} title="Can't go" people={page.notGoing} />
           {!page.going.length && !page.waitlist.length && !page.pending.length && !page.notGoing.length && !page.requests.length && (
@@ -762,6 +826,19 @@ export default function EventScreen() {
             showNotice(e instanceof Error ? e.message : 'Could not send the invites.');
           }
         }}
+      />
+
+      <Dialog
+        visible={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        title="Reset the invite link?"
+        message="The old link stops working, so anyone who has it can't use it to join. People already in stay in."
+        actions={
+          <>
+            <Button label="Keep" variant="secondary" size="sm" onPress={() => setConfirmReset(false)} />
+            <Button label="Reset link" variant="danger" size="sm" onPress={resetLink} />
+          </>
+        }
       />
 
       <Dialog
