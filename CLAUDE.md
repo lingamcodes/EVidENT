@@ -212,8 +212,9 @@ rsvps
   --   (feed "is going to" = PUBLIC events only until a privacy setting exists)
   -- Planner tab (design 7a): Calendar + Map (your events, one date at a time — not discovery):
   --   get_planner(from, to) → your events with status hosting | going | waitlist | invited
-  -- full participant list: get_event_participants(event) — only for confirmed
-  --   going guests (not waitlisted) and the host; everyone else gets []
+  -- full participant list: get_event_participants(event) — for confirmed
+  --   going guests (not waitlisted), the host, and anyone invited (before they reply,
+  --   since 2026-12-15); everyone else gets []
 
 media
   id, event_id (→events), uploader_id (→users),

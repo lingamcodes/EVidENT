@@ -1228,6 +1228,11 @@ const JPEG = Buffer.from(
       afterMoveUp.length === 1 && afterMoveUp[0].actor_id === ID.dev, JSON.stringify(afterMoveUp));
     const { data: devSees } = await dev.from('notifications').select('id').eq('related_event_id', evId).eq('type', 'invite_accepted');
     check('Only the host gets it', !devSees?.length);
+    // Invited people see who's going before they reply; people not invited still don't.
+    const { data: meiGoing } = await mei.rpc('get_event_participants', { p_event_id: evId });
+    const { data: arjunGoing } = await arjun.rpc('get_event_participants', { p_event_id: evId });
+    check("Invited people see who's going before replying (others don't)", meiGoing?.some((p) => p.id === ID.dev)
+      && Array.isArray(arjunGoing) && arjunGoing.length === 0, JSON.stringify({ mei: meiGoing, arjun: arjunGoing }));
     await hall.from('events').delete().eq('id', evId);
   }
 
