@@ -74,6 +74,9 @@ function byDay(events: ExploreEvent[]) {
   return days;
 }
 
+/** Card corner: "Invited" first (you're on the guest list), else a price. */
+const badgeFor = (e: ExploreEvent) => (e.invited ? 'Invited' : e.cost ? (costLabel(e.cost) ?? undefined) : undefined);
+
 const toFaces = (faces: ExploreEvent['friends']) => faces.map((f) => ({ id: f.id, name: f.name, avatarUrl: f.avatar_url }));
 
 /**
@@ -152,7 +155,7 @@ export default function ExploreScreen() {
       searchPeople(myId, query).then((r) => !stale && setPeople(r)).catch(() => {
         if (!stale) (fail('people'), setPeople([]));
       });
-      searchEvents(query).then((r) => !stale && setEvents(r)).catch(() => {
+      searchEvents(myId, query).then((r) => !stale && setEvents(r)).catch(() => {
         if (!stale) (fail('events'), setEvents([]));
       });
     }, SEARCH_DELAY_MS);
@@ -215,6 +218,7 @@ export default function ExploreScreen() {
       title={e.title}
       meta={[formatWhen(e.date_time), e.location, e.host && `By ${e.host.name}`].filter(Boolean).join(' · ')}
       imageUrl={e.cover_image}
+      badge={e.invited ? 'Invited' : undefined}
       onPress={() => openEvent(e.id)}
     />
   );
@@ -228,7 +232,7 @@ export default function ExploreScreen() {
       imageUrl={e.cover_image}
       friends={toFaces(e.friends)}
       friendsCount={e.friends_count}
-      badge={e.cost ? costLabel(e.cost) ?? undefined : undefined}
+      badge={badgeFor(e)}
       reason={eventReason(e)}
       onPress={() => openEvent(e.id)}
     />
@@ -244,7 +248,7 @@ export default function ExploreScreen() {
       imageUrl={e.cover_image}
       friends={toFaces(e.friends)}
       friendsCount={e.friends_count}
-      badge={e.cost ? costLabel(e.cost) ?? undefined : undefined}
+      badge={badgeFor(e)}
       onPress={() => openEvent(e.id)}
     />
   );
@@ -256,7 +260,14 @@ export default function ExploreScreen() {
     // Only a price is worth a tag; no payment asked is the norm (and the Free filter).
     const cost = e.cost ? costLabel(e.cost) : null;
     return (
-      <PlainRow key={e.id} thumbUrl={e.cover_image} thumbSize="lg" title={e.title} onPress={() => openEvent(e.id)}>
+      <PlainRow
+        key={e.id}
+        thumbUrl={e.cover_image}
+        thumbSize="lg"
+        title={e.title}
+        titleTag={e.invited ? <Tag label="Invited" variant="accent" /> : undefined}
+        onPress={() => openEvent(e.id)}
+      >
         <RowText>{[formatWhen(e.date_time), placeLabel(e.location_type, e.location)].join(' · ')}</RowText>
         {e.friends.length > 0 ? (
           <AvatarStack people={toFaces(e.friends)} size="xs" label={reason ?? undefined} />

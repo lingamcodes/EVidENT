@@ -47,6 +47,8 @@ export type ExploreEvent = {
   host_followed: boolean;
   /** A past event of yours sharing a category. */
   because: string | null;
+  /** You're invited and haven't answered yet ("Invited" tag). */
+  invited: boolean;
 };
 
 /** Search results: just what an event card needs. */
@@ -58,6 +60,8 @@ export type SearchEvent = {
   location: string | null;
   cover_image: string | null;
   host: { id: string; name: string; avatar_url: string | null } | null;
+  /** You're invited and haven't answered yet. */
+  invited?: boolean;
 };
 
 const PERSON_COLS = 'id, name, username, avatar_url, bio, account_type';
@@ -118,7 +122,7 @@ export async function searchPeople(myId: string, query: string, limit = 20): Pro
 }
 
 /** Upcoming public events whose title or place matches. */
-export async function searchEvents(query: string, limit = 20): Promise<SearchEvent[]> {
+export async function searchEvents(myId: string, query: string, limit = 20): Promise<SearchEvent[]> {
   const q = clean(query);
   if (!q) return [];
   const { data, error } = await supabase
@@ -131,7 +135,17 @@ export async function searchEvents(query: string, limit = 20): Promise<SearchEve
     .order('date_time')
     .limit(limit);
   if (error) throw error;
-  return data as unknown as SearchEvent[];
+  const rows = data as unknown as SearchEvent[];
+  // Invited and not answered yet: your own invites and RSVPs are readable.
+  const ids = rows.map((r) => r.id);
+  if (!ids.length) return rows;
+  const [{ data: inv }, { data: answered }] = await Promise.all([
+    supabase.from('event_invites').select('event_id').eq('invitee_id', myId).in('event_id', ids),
+    supabase.from('rsvps').select('event_id').eq('user_id', myId).in('event_id', ids),
+  ]);
+  const replied = new Set((answered ?? []).map((r) => r.event_id));
+  const invited = new Set((inv ?? []).map((r) => r.event_id).filter((id) => !replied.has(id)));
+  return rows.map((r) => ({ ...r, invited: invited.has(r.id) }));
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -1120,6 +1120,10 @@ const JPEG = Buffer.from(
     await hall.from('event_invites').insert({ event_id: evId, invitee_id: ID.dev, invited_by: ID.hall });
     const { data: after } = await dev.rpc('get_explore_events', { p_order: 'score' });
     check("For you skips events you're already invited to", ids(before).includes(evId) && !ids(after).includes(evId));
+    const { data: devList } = await dev.rpc('get_explore_events', { p_categories: ['music'] });
+    const { data: meiList } = await mei.rpc('get_explore_events', { p_categories: ['music'] });
+    check('Explore tags it "Invited" for the person invited, and only them', devList?.find((r) => r.id === evId)?.invited === true
+      && meiList?.find((r) => r.id === evId)?.invited === false);
 
     await hall.from('events').delete().in('id', [evId, privId]);
   }
