@@ -322,6 +322,8 @@ export default function EventScreen() {
     : {
         ...Object.fromEntries(sentInvites.map((p) => [p.id, 'Invited'])),
         ...Object.fromEntries(participants.map((p) => [p.id, 'Going'])),
+        // It's their event: they can't be invited to it.
+        [page.host.id]: 'Host',
       };
 
   // Participants row: [Invite + people you invited] · You · friends · everyone else. People you
@@ -335,15 +337,20 @@ export default function EventScreen() {
     ...others.filter((p) => !friendIds.has(p.id)),
   ].map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url }));
 
+  // Once it's over, "going" reads "went".
+  const endMs = page.endsAt ? new Date(page.endsAt).getTime() : startMs;
+  const ended = endMs !== null && endMs < Date.now();
+  const goingWord = ended ? 'went' : 'going';
+  const goingTitle = ended ? 'Went' : 'Going';
   const goingNames = page.going.slice(0, 2).map((p) => p.name.split(' ')[0]);
   const othersGoing = page.going.length - goingNames.length;
   const guestSummary = [
-    `${page.going.length} going`,
+    `${page.going.length} ${goingWord}`,
     page.pending.length ? `${page.pending.length} pending` : null,
     page.requests.length ? `${page.requests.length} asked to join` : null,
   ].filter(Boolean).join(' · ');
   const guestDetail = page.going.length
-    ? `${goingNames.join(', ')}${othersGoing > 0 ? ` + ${othersGoing} more` : ''} going`
+    ? `${goingNames.join(', ')}${othersGoing > 0 ? ` + ${othersGoing} more` : ''} ${goingWord}`
     : page.pending.length
       ? 'Waiting on replies'
       : published
@@ -410,6 +417,7 @@ export default function EventScreen() {
       {page.coverUrl && <CoverImage uri={page.coverUrl} accessibilityLabel="Event cover" />}
 
       <Tabs
+        variant="pills"
         tabs={[
           { key: 'details', label: 'Details' },
           { key: 'guests', label: `Guests · ${page.isHost ? page.going.length : (social?.going_count ?? participants.length)}`, badge: page.isHost ? page.requests.length : 0 },
@@ -578,7 +586,7 @@ export default function EventScreen() {
               )}
             </View>
           )}
-          <GuestGroup onOpen={openProfile} title="Going" people={page.going} />
+          <GuestGroup onOpen={openProfile} title={goingTitle} people={page.going} />
           <GuestGroup onOpen={openProfile} title="Waitlist" people={page.waitlist} />
           <GuestGroup onOpen={openProfile} title="Invited, no reply yet" people={page.pending} />
           <GuestGroup onOpen={openProfile} title="Can't go" people={page.notGoing} />
@@ -618,7 +626,7 @@ export default function EventScreen() {
           {participants.length > 0 ? (
             // You're going: see everyone who's going.
             <View style={{ gap: spacing.md }}>
-              <Text variant="eyebrow">{`Going · ${participants.length}`}</Text>
+              <Text variant="eyebrow">{`${goingTitle} · ${participants.length}`}</Text>
               <ParticipantGrid
                 people={orderedParticipants.slice(0, PREVIEW_COUNT)}
                 meId={userId}
@@ -657,7 +665,7 @@ export default function EventScreen() {
               {social.followed_going.length > 0 && (
                 <AvatarStack people={social.followed_going.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url }))} />
               )}
-              <Text variant="label" tone="muted">{socialLine(social)}</Text>
+              <Text variant="label" tone="muted">{socialLine(social, ended)}</Text>
             </View>
           )}
         </View>
@@ -799,7 +807,7 @@ export default function EventScreen() {
       <Dialog
         visible={allGoingOpen}
         onClose={() => setAllGoingOpen(false)}
-        title={`Going · ${participants.length}`}
+        title={`${goingTitle} · ${participants.length}`}
         actions={<Button label="Done" onPress={() => setAllGoingOpen(false)} fullWidth />}
       >
         {/* Virtualised: only the rows on screen are drawn, however big the event. */}

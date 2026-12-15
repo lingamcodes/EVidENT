@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Linking, Share, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import {
   deleteEvent,
+  endsAt,
   hasStarted,
+  startsAt,
   onlineLinkProblem,
   googleMapsSearchUrl,
   isPlaceTbc,
@@ -18,6 +20,8 @@ import {
   type FormErrors,
 } from '@/lib/events';
 import { deleteFromArchive, RESTORE_HINT } from '@/lib/memories';
+import { findClashes } from '@/lib/calendar';
+import { formatTime } from '@/lib/format';
 import { formatDate } from '@/lib/format';
 import { sizes, spacing } from '@/theme/tokens';
 import { AddTile } from '../AddTile';
@@ -54,6 +58,7 @@ export function EventForm({ initial }: Props) {
   const started = editing && hasStarted(initial);
   const editingLive = editing && initial.status === 'published';
 
+
   const [form, setForm] = useState<Form>(initial);
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState<'draft' | 'published' | null>(null);
@@ -63,6 +68,30 @@ export function EventForm({ initial }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  // Host: something already in the phone's calendar at this time? (Read on the phone only.)
+  const [clash, setClash] = useState<string | null>(null);
+  const clashStart = form.startTime ? startsAt(form) : null;
+  const clashEnd = endsAt(form);
+  const startKey = clashStart?.getTime() ?? null;
+  const endKey = clashEnd?.getTime() ?? null;
+  useEffect(() => {
+    if (!clashStart || started) {
+      setClash(null);
+      return;
+    }
+    let live = true;
+    findClashes({ title: form.title || initial.title, start: clashStart, end: clashEnd }).then((list) => {
+      if (!live) return;
+      const [first, ...rest] = list;
+      setClash(first ? `${first.title} at ${formatTime(first.start)}${rest.length ? ` and ${rest.length} more` : ''}` : null);
+    });
+    return () => {
+      live = false;
+    };
+    // Only when the times change, not on every keystroke in the title.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startKey, endKey, started]);
   const errors: FormErrors = useMemo(() => {
     const found = attempted ? validateForPublish(form) : {};
     // RSVP-by after the start is flagged as soon as it happens, not only on Publish.
@@ -262,6 +291,7 @@ export function EventForm({ initial }: Props) {
           </View>
         </View>
         {(errors.start || errors.end) && <Text variant="small" tone="danger">{errors.start ?? errors.end}</Text>}
+        {clash && <Text variant="small" tone="accent">{`Heads up: you have ${clash} in your calendar then.`}</Text>}
       </View>
 
       <Divider />

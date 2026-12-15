@@ -170,6 +170,8 @@ const JPEG = Buffer.from(
     check('Host sees the participant list', hostList?.length === 2, JSON.stringify(hostList));
     const { error: inv1 } = await mei.from('event_invites').insert({ event_id: EV.kallang, invitee_id: ID.kopi, invited_by: ID.mei });
     check('Mei (going, public event) can invite a friend', !inv1, errMsg(inv1));
+    const { error: invHost } = await mei.from('event_invites').insert({ event_id: EV.kallang, invitee_id: ID.sundown, invited_by: ID.mei });
+    check("Mei can't invite the host to their own event", !!invHost, errMsg(invHost));
     const { error: dup } = await arjun.from('event_invites').upsert(
       [{ event_id: EV.kallang, invitee_id: ID.kopi, invited_by: ID.arjun }],
       { onConflict: 'event_id,invitee_id', ignoreDuplicates: true },

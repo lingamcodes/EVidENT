@@ -60,13 +60,13 @@ export async function loadParticipants(eventId: string): Promise<FriendGoing[]> 
   return (data as unknown as FriendGoing[]) ?? [];
 }
 
-/** "Rachel, Dev + 6 you follow are going" / "43 going". */
-export function socialLine(social: EventSocial) {
+/** "Rachel, Dev + 6 you follow are going" / "43 going" — or "went" once it's over. */
+export function socialLine(social: EventSocial, ended = false) {
   const names = social.followed_going.slice(0, 2).map((p) => p.name.split(' ')[0]);
   const others = social.followed_going_count - names.length;
-  if (names.length) {
-    return `${names.join(', ')}${others > 0 ? ` + ${others} you follow` : ''} ${social.followed_going_count === 1 ? 'is' : 'are'} going`;
-  }
+  const verb = ended ? 'went' : social.followed_going_count === 1 ? 'is going' : 'are going';
+  if (names.length) return `${names.join(', ')}${others > 0 ? ` + ${others} you follow` : ''} ${verb}`;
+  if (ended) return social.going_count ? `${social.going_count} went` : 'No one went';
   return social.going_count ? `${social.going_count} going` : 'Be the first to say yes';
 }
 

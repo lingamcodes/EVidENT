@@ -92,7 +92,7 @@ export function startsAt(form: EventForm) {
   return form.startDate && form.startTime ? combineDateAndTime(form.startDate, form.startTime) : form.startDate;
 }
 
-function endsAt(form: EventForm) {
+export function endsAt(form: EventForm) {
   if (!form.endTime) return null;
   const day = form.multiDay ? form.endDate : form.startDate;
   return day ? combineDateAndTime(day, form.endTime) : null;
