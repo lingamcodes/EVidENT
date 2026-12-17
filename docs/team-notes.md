@@ -5,6 +5,11 @@ the locked product and technical rules; this file holds the decisions, working a
 and current state that grew out of building it. Update it when something here changes.
 
 ## Current state (2026-12-18)
+- **Website for people without the app** (`/web` on the Vercel site, `web/public/web*`) and
+  **log in with username or email** (app + web, Edge Function `sign-in-username`) are on
+  `profiles`, not merged yet. Fits phones and computers (two columns from 860px wide).
+  Questionnaires are answered on the web too, so hosts aren't penalised for guests without
+  the app.
 - **`profiles` was merged into `main` on 2026-12-17** (Isaac). Prod has every migration up to
   `20261217100000_remove_group_chat_link`. **Pull `main`.** Newer work continues on `profiles`.
 - Prod (free plan) pauses after about a week idle. If the Supabase check on a merge fails with

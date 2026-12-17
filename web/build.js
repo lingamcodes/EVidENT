@@ -14,5 +14,8 @@ if (!url || !key) {
 }
 
 const out = path.join(__dirname, 'public', 'config.js');
-fs.writeFileSync(out, `window.EVIDENT_CONFIG = ${JSON.stringify({ supabaseUrl: url, supabaseKey: key })};\n`);
+// Optional store links for the website's "Get the app" buttons (once the app is listed).
+const iosStoreUrl = (process.env.IOS_STORE_URL || '').trim() || undefined;
+const androidStoreUrl = (process.env.ANDROID_STORE_URL || '').trim() || undefined;
+fs.writeFileSync(out, `window.EVIDENT_CONFIG = ${JSON.stringify({ supabaseUrl: url, supabaseKey: key, iosStoreUrl, androidStoreUrl })};\n`);
 console.log('Wrote', out);

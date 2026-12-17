@@ -64,7 +64,14 @@ upcoming public events first, then those of your most recent events (get_categor
   (Friend requests + private profiles WERE brought into scope on 2026-12-02.)
 - Ticketing or payment processing beyond PayNow request links
 - Any platform take-rate logic
-- Web app (mobile only)
+- A full web app. (Brought in on 2026-12-18, Isaac: a LIMITED website at `/web` on the
+  Vercel site, `web/public/web.html` + `web/public/web/` — a bridge for invitees without
+  the app: sign in (email or username + password, or Google), sign up, onboarding (name +
+  unique username), your open invites and events you're going to, join by invite link, reply
+  (going / not going / ask to join) INCLUDING the questionnaire, and for confirmed guests the
+  online link and How to pay. Nothing else — no memories, photos, profiles, Explore,
+  hosting or announcements; every page points to the app. Vanilla JS, no build step,
+  supabase-js vendored in `web/public/vendor/`; all user text via textContent.)
 - Analytics dashboard for organisers
 - AI-generated event suggestions or photo curation (the rules-based "For you" and
   word-list categories above are not AI and are in scope)
@@ -365,6 +372,15 @@ table:
   password reset email. Do NOT build custom email verification-on-signup
   or custom password-reset UI beyond Supabase defaults — out of scope
   for MVP, not worth the build cost here.
+
+Username sign-in (2026-12-18): the log-in field takes an email OR a username (no "@" in
+it = username), in the app and on the website. Supabase Auth only knows emails, so the
+Edge Function `supabase/functions/sign-in-username` (service role, server side) finds the
+email and signs in, returning only the session — never the email. Same error for a wrong
+password and an unknown username; 10 failures per username / 30 per IP in 15 minutes
+(table `login_attempts`, no API access). Deploy changes with
+`npx supabase functions deploy sign-in-username --project-ref <dev-ref> --no-verify-jwt --use-api`
+(dev only — never CLI against prod).
 
 Account linking: if a user signs up via email/password and later logs in
 via Google/Apple using the same email, MERGE into a single account/user

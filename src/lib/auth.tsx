@@ -218,6 +218,25 @@ export async function signInWithEmail(email: string, password: string) {
   if (error) throw error;
 }
 
+/**
+ * Log in with a username: the Edge Function finds the email on the server (so nobody can
+ * look up someone's email from their username) and returns a session.
+ */
+export async function signInWithUsername(username: string, password: string) {
+  const { data, error } = await supabase.functions.invoke('sign-in-username', { body: { username, password } });
+  if (error) {
+    // Non-2xx: the function's own message ("Wrong username or password.", too many tries…).
+    let message = 'Could not log you in.';
+    try {
+      const body = await (error as { context?: Response }).context?.json();
+      if (body?.error) message = body.error;
+    } catch {}
+    throw new Error(message);
+  }
+  const { error: sessionError } = await supabase.auth.setSession(data as { access_token: string; refresh_token: string });
+  if (sessionError) throw sessionError;
+}
+
 export async function sendPasswordReset(email: string) {
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectTo() });
   if (error) throw error;

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Evlore</title>
+  <meta name="description" content="Reply to your Evlore invites on the web.">
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="#/">Evlore</a>
+    <nav id="nav" hidden>
+      <a href="#/">Your invites</a>
+      <button type="button" class="link" id="sign-out">Sign out</button>
+    </nav>
+  </header>
+  <main id="app" aria-live="polite"><p class="note">Loading…</p></main>
+  <footer class="foot">
+    <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
+  </footer>
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase-2.117.2.js"></script>
+  <script src="/web/app.js"></script>
+</body>
+</html>

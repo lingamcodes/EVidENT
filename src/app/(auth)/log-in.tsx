@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Chevron, Divider, IconButton, Input, Screen, Text } from '@/components';
-import { checkAccount, resendConfirmation, signInWithEmail, useGoogleSignIn } from '@/lib/auth';
+import { checkAccount, resendConfirmation, signInWithEmail, signInWithUsername, useGoogleSignIn } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
 
 type Problem = 'no-account' | 'unconfirmed' | 'google-only' | 'wrong-password' | 'other';
@@ -31,6 +31,18 @@ export default function LogInScreen() {
     setProblem(undefined);
     setDetail(undefined);
     setNotice(undefined);
+    // No "@": a username (the server looks up the email).
+    if (!email.includes('@')) {
+      try {
+        await signInWithUsername(email.trim(), password);
+      } catch (e) {
+        setProblem('other');
+        setDetail(e instanceof Error ? e.message : undefined);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       await signInWithEmail(email.trim(), password);
     } catch (e) {
@@ -66,18 +78,18 @@ export default function LogInScreen() {
 
       <View style={{ gap: spacing.xs }}>
         <Text variant="title">Welcome back</Text>
-        <Text variant="body" tone="muted">Log in with your email and password, or with Google.</Text>
+        <Text variant="body" tone="muted">Log in with your email or username and your password, or with Google.</Text>
       </View>
 
       <View style={{ gap: spacing.md }}>
         <Input
-          label="Email"
+          label="Email or username"
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType="emailAddress"
+          autoCorrect={false}
+          autoComplete="username"
+          textContentType="username"
         />
         <Input
           label="Password"
@@ -101,7 +113,7 @@ export default function LogInScreen() {
         <Button
           label="Forgot password?"
           variant="ghost"
-          onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
+          onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.includes('@') ? email.trim() : '' } })}
         />
       </View>
 

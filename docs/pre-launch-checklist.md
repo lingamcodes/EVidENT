@@ -37,6 +37,17 @@ Merging to `main` applies migrations automatically; auth settings are manual.
       `associatedDomains` / intent filters in `app.json`
 - [ ] Real App Store / Google Play links on the invite page ("Get the app")
 - [ ] Optional: custom domain (e.g. evident.sg) on Vercel
+- [ ] **Website (`/web`)**: add `https://<vercel-site>/web` to Supabase → Authentication →
+      URL Configuration → Redirect URLs (dev AND prod) so Google sign-in and password-reset
+      emails can come back to the site
+- [ ] After merging: check the Edge Function `sign-in-username` exists on **prod**
+      (Supabase → Edge Functions). If the GitHub integration didn't deploy it, Isaac deploys
+      it from the dashboard — never with the CLI against prod
+- [ ] Username log-ins all reach Supabase from the Edge Function's address, so Auth's
+      per-IP sign-in limit counts them together: raise it (Authentication → Rate Limits)
+      if people get "Too many tries"
+- [ ] Vercel env vars `IOS_STORE_URL` / `ANDROID_STORE_URL` once the app is in the stores
+      (the website's "Get the app" buttons)
 
 ## Nice-to-have once on a development build
 - [ ] **Share a Google Maps link straight into Evlore** (Maps → Share → Evlore) and have it

@@ -1364,6 +1364,24 @@ const JPEG = Buffer.from(
     await hall.from('events').delete().eq('id', evId);
   }
 
+  // ── Log in with a username (Edge Function sign-in-username, 2026-12-18) ──
+  section = 'Username log-in';
+  {
+    const call = (body) => fetch(`${URL}/functions/v1/sign-in-username`, {
+      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }).then(async (r) => ({ status: r.status, body: await r.json() }));
+    const ok = await call({ username: '@RachelTan', password: PW });
+    check('Username + password logs in (any case, with or without @)', ok.status === 200 && !!ok.body.access_token, JSON.stringify(ok.body).slice(0, 80));
+    const wrong = await call({ username: 'racheltan', password: 'not-it' });
+    const nobody = await call({ username: 'no_such_user_x', password: 'not-it' });
+    check('Wrong password and unknown username get the same answer', wrong.status === 400 && nobody.status === 400
+      && wrong.body.error === nobody.body.error, JSON.stringify([wrong.body, nobody.body]));
+    check("The reply never contains the account's email", !JSON.stringify([ok.body, wrong.body]).includes('@example.com'));
+    const { error: readAttempts } = await rachel.from('login_attempts').select('id').limit(1);
+    const { data: rows } = await rachel.from('login_attempts').select('id').limit(1);
+    check("Nobody can read the login-attempts table", !!readAttempts || !rows?.length, errMsg(readAttempts));
+  }
+
   // ── Private orgs, friends of private profiles, verified orgs (2026-12-18) ──
   section = 'Private orgs & verified';
   {

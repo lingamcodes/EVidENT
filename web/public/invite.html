@@ -59,6 +59,7 @@
       </div>
 
       <a id="open" class="btn btn-primary" href="#">Open in Evlore</a>
+      <a id="web" class="btn btn-secondary" href="#">No app? Reply on the web</a>
       <a class="btn btn-secondary" href="#" id="get" aria-disabled="true">Get the app — coming soon</a>
       <div class="card" style="align-items:center;text-align:center">
         <div class="eyebrow">Already have the app?</div>
@@ -117,6 +118,7 @@
 
           $('code').textContent = code;
           $('open').href = 'evident://invite/' + encodeURIComponent(code);
+          $('web').href = '/web#/join/' + encodeURIComponent(code);
           $('get').addEventListener('click', function (ev) { ev.preventDefault(); });
           $('copy').addEventListener('click', function () {
             navigator.clipboard && navigator.clipboard.writeText(code).then(function () { $('copy').textContent = 'Copied'; });
