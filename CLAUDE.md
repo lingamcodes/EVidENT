@@ -368,7 +368,11 @@ row rather than creating a duplicate. Same identity, multiple auth methods.
 
 ## Open items not yet resolved (do not assume — ask)
 
-- Media compression approach before upload
+- (none right now)
+
+Resolved: **media compression** (2026-12-17) — photos are re-saved on the phone as 1600px
+JPEG (quality 0.75; covers cropped square) with a 480px copy for grids (src/lib/images.ts),
+then uploaded. No server-side processing.
 
 ## Styling rules
 - All colours, font sizes, spacing, radii come from src/theme/tokens.ts. No hex codes or magic numbers anywhere else.
