@@ -110,12 +110,20 @@ const JPEG = Buffer.from(
     const { data: preview } = await anon.rpc('get_invite_preview', { code: host.invite_code });
     check('Invite preview works signed out (title, location)', preview?.title === 'Supper run + prata' && !!preview?.location);
     check('Invite preview has no guest data', preview && !('going' in preview) && !('guests' in preview));
+    const { data: st0 } = await arjun.rpc('get_invite_status', { p_code: host.invite_code });
+    check('Invite status before joining: "none", and no event id', st0?.status === 'none' && st0?.event_id === null, JSON.stringify(st0));
+    const { data: stHost } = await rachel.rpc('get_invite_status', { p_code: host.invite_code });
+    check('…the host gets "hosting" (no Join button)', stHost?.status === 'hosting' && stHost?.event_id === EV.supper, JSON.stringify(stHost));
+    const { error: stAnon } = await anon.rpc('get_invite_status', { p_code: host.invite_code });
+    check("…and it isn't callable signed out", !!stAnon);
     const { data: joined, error: jErr } = await arjun.rpc('join_event_by_code', { code: host.invite_code });
     check('Arjun joins with the invite code', joined === EV.supper, errMsg(jErr));
     const { data: seen2 } = await arjun.from('events').select('id').eq('id', EV.supper);
     check('…and can now see the event', seen2?.length === 1);
     const { data: r2, error: r2e } = await arjun.rpc('set_rsvp', { p_event_id: EV.supper, p_status: 'yes' });
     check('…and RSVP yes (no questionnaire)', r2?.status === 'yes', errMsg(r2e));
+    const { data: st1 } = await arjun.rpc('get_invite_status', { p_code: host.invite_code });
+    check('…after which the invite link says "going" (no Join button)', st1?.status === 'going' && st1?.event_id === EV.supper, JSON.stringify(st1));
     const { error: inv } = await dev.from('event_invites').insert({ event_id: EV.kopi, invitee_id: ID.arjun, invited_by: ID.dev });
     check("Dev (guest) can't invite others when the host doesn't allow it", !!inv, errMsg(inv));
     const { error: hostInv } = await kopi.from('event_invites').insert({ event_id: EV.kopi, invitee_id: ID.mei, invited_by: ID.kopi });
@@ -1287,6 +1295,30 @@ const JPEG = Buffer.from(
     const { error: bump } = await rachel.from('app_config').update({ min_version: '99.0.0' }).eq('id', true).select().single();
     const { data: after } = await anonC.from('app_config').select('min_version').maybeSingle();
     check("Nobody can change it through the app", !!bump && after?.min_version === cfg?.min_version, errMsg(bump));
+  }
+
+  // ── Explore chip order (2026-12-18) ─────────────────────────────────
+  section = 'Chip order';
+  {
+    const day = 86400e3;
+    const { data: evId, error: saveErr } = await hall.rpc('save_event', {
+      p_event: { title: 'Chip order test hike', status: 'published', visibility: 'public', location: 'MacRitchie',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), approve_guests: false, categories: ['outdoors'] },
+      p_questions: [],
+    });
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' }); // Dev is Rachel's friend
+    const { data: order, error: oErr } = await rachel.rpc('get_category_order');
+    const outdoors = (order ?? []).find((c) => c.category === 'outdoors');
+    check("A category with a friend going is in Rachel's chip order", !saveErr && !oErr && (outdoors?.friends_going ?? 0) >= 1,
+      errMsg(saveErr) || errMsg(oErr) || JSON.stringify(order));
+    check('…sorted by friends going', (order ?? []).every((c, i, a) => i === 0 || a[i - 1].friends_going >= c.friends_going));
+    const { data: hallOrder } = await hall.rpc('get_category_order');
+    const own = (hallOrder ?? []).find((c) => c.category === 'outdoors');
+    check("The host's own event counts as recent, not as friends going", !!own?.last_at && own.friends_going === 0, JSON.stringify(own));
+    const anonC = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error: anonErr } = await anonC.rpc('get_category_order');
+    check("It isn't callable signed out", !!anonErr);
+    await hall.from('events').delete().eq('id', evId);
   }
 
   // ── Host told when an invite is accepted (2026-12-15) ───────────────

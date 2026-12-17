@@ -90,7 +90,7 @@ export default function AnnounceScreen() {
         maxLength={ANNOUNCEMENT_MAX}
         autoFocus
         error={error}
-        hint={left <= ANNOUNCEMENT_HINT_AT ? `${left} characters left` : undefined}
+        hint={left <= ANNOUNCEMENT_HINT_AT ? `${left} characters left` : 'Links you paste can be tapped.'}
       />
     </Screen>
   );

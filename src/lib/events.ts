@@ -747,6 +747,18 @@ export async function getInvitePreview(code: string): Promise<InvitePreview | nu
   return (data as InvitePreview | null) ?? null;
 }
 
+/** Where you stand with an invite's event; event_id only when you're already involved. */
+export type InviteStatus = {
+  status: 'hosting' | 'going' | 'waitlist' | 'requested' | 'refused' | 'declined' | 'invited' | 'none';
+  event_id: string | null;
+};
+
+export async function getInviteStatus(code: string): Promise<InviteStatus> {
+  const { data, error } = await supabase.rpc('get_invite_status', { p_code: code });
+  if (error) throw error;
+  return (data as InviteStatus | null) ?? { status: 'none', event_id: null };
+}
+
 export async function joinByCode(code: string): Promise<string> {
   const { data, error } = await supabase.rpc('join_event_by_code', { code });
   if (error) throw error;

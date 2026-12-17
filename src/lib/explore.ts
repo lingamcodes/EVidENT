@@ -176,6 +176,17 @@ async function exploreEvents(args: {
 export const loadForYou = () =>
   exploreEvents({ to: new Date(Date.now() + 60 * DAY_MS), order: 'score', limit: 10 });
 
+/**
+ * Your own order for the category chips: categories with the most friends going to
+ * upcoming public events first, then those of your most recent events. Categories
+ * with neither aren't listed (the chip row keeps the usual order for them).
+ */
+export async function loadCategoryOrder(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('get_category_order');
+  if (error) throw error;
+  return ((data as { category: string }[] | null) ?? []).map((c) => c.category);
+}
+
 /** Public events starting in the next 7 days, soonest first. */
 export const loadThisWeek = () => exploreEvents({ to: new Date(Date.now() + 7 * DAY_MS), order: 'date', limit: 40 });
 

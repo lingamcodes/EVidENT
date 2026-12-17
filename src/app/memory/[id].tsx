@@ -164,9 +164,15 @@ export default function MemoryScreen() {
         />
       </View>
 
+      {shown.some((p) => p.source === 'post') && (
+        <Text variant="small" tone="muted">
+          "Post only" photos are just on your post. They're not in the event's photos.
+        </Text>
+      )}
+
       {shown.length ? (
         <CoverGrid
-          items={shown.map((p) => ({ id: p.id, title: 'Photo', coverUrl: p.url }))}
+          items={shown.map((p) => ({ id: p.id, title: 'Photo', coverUrl: p.url, tag: p.source === 'post' ? 'Post only' : undefined }))}
           onPress={(photoId) => setViewerIndex(shown.findIndex((p) => p.id === photoId))}
         />
       ) : (

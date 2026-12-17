@@ -51,7 +51,8 @@ going, hosts you follow, categories of events you went to — get_explore_events
 are ticked automatically from words in the title / notes / place (fixed word lists in
 src/lib/categories.ts, no AI); the host can change them (max 3) and add up to 3 tags of
 their own (existing tags suggested first). Tapping a category/tag on an event opens
-Explore filtered by it.
+Explore filtered by it. Chip order is personal (2026-12-18): categories with the most friends going to
+upcoming public events first, then those of your most recent events (get_category_order).
 
 ## Explicitly out of scope — do not add even if it seems natural
 
@@ -183,6 +184,8 @@ event_invites              -- who can see/join a private event
   --   or waitlisted) of PUBLIC events, and of PRIVATE events with allow_guest_invites
   -- invite links: join_event_by_code(code); public preview: get_invite_preview(code)
   --   (title, host, when, where, cover — never guests or media)
+  --   get_invite_status(code) (signed in): hosting | going | waitlist | requested | refused |
+  --   declined | invited | none — the invite screen shows "View event" instead of Join
 
 app_config                 -- one row: min_version ("Please update" screen, src/lib/appVersion.ts)
   -- readable by everyone, writable by nobody through the API; raise it in the SQL editor

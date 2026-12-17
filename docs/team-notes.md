@@ -4,18 +4,15 @@ Shared context for everyone working on Evlore, and their Claude Code. `CLAUDE.md
 the locked product and technical rules; this file holds the decisions, working agreements
 and current state that grew out of building it. Update it when something here changes.
 
-## Current state (2026-12-14)
-- `main` = everything through Home / RSVP / responses / Expo SDK 58. **Prod matches `main`.**
-- `profiles` = all newer work, **not merged yet**: profiles, friends + private profiles,
-  block/report, social links, Archive (collage → posts), Edit memory, event photos + host
-  review, Planner (calendar, map, Sync to the phone calendar), Add to calendar + clash
-  warning, place / online events, hosts inviting from the event page, started events locked,
-  and Danzel's Explore tab, Announcements and the rename to **Evlore**.
-  It adds 33 database migrations that so far exist **only on dev**.
-- Plan before merging: ~~migration replay~~ (2026-12-03) → ~~independent review of the
-  branch~~ (2026-12-04) → ~~whole-codebase review + review of Explore/Announcements~~
-  (2026-12-14, approved fixes in; a few items still being decided) → phone test → merge
-  (this updates **prod**, so both of us agree first).
+## Current state (2026-12-18)
+- **`profiles` was merged into `main` on 2026-12-17** (Isaac). Prod has every migration up to
+  `20261217100000_remove_group_chat_link`. **Pull `main`.** Newer work continues on `profiles`.
+- Prod (free plan) pauses after about a week idle. If the Supabase check on a merge fails with
+  "failed to connect to postgres", open that check on GitHub and click **Re-run**. An empty
+  commit doesn't retrigger it (no `supabase/` changes → skipped).
+- Prod Security Advisor (2026-12-17): 0 errors; 45 warnings, all "definer function callable",
+  which is how the app's RPCs work on purpose (only `check_account` and `get_invite_preview`
+  work signed out).
 - **Rename:** the app is called **Evlore** in everything users see. Internal names stay
   (`evIDent` Expo slug, `evident://` scheme, `evident-dev` project, storage keys) — changing
   them would break links, sign-in redirects and the Expo project.
@@ -43,8 +40,8 @@ and current state that grew out of building it. Update it when something here ch
   never AI, and every suggestion shows its reason. Categories instead of hashtags: a fixed
   list of 12, ticked automatically from the title / notes / place (all 12 shown, suggested
   ones highlighted, host can change, max 3), plus up to 3 of the host's own tags with
-  existing tags suggested first so they don't split. The Explore chips stay the fixed
-  categories. Design: board 4 of the design canvas. Migration
+  existing tags suggested first so they don't split. The category chips are ordered per person
+  (2026-12-18): most friends going first, then your most recent events' categories. Design: board 4 of the design canvas. Migration
   `20261215160000_explore_categories` (it also re-creates `get_suggested_orgs` with new
   columns — pull before touching Explore).
 - **How to pay (2026-12-15):** replaces putting PayNow numbers in the questionnaire (which
@@ -81,6 +78,14 @@ and current state that grew out of building it. Update it when something here ch
 - **Invite links in Explore search** (2026-12-17): pasting an invite link (or a bare
   12-character code) into the Explore search bar shows that invitation instead of search
   results; tapping it opens the invite screen (src/lib/events.ts inviteCodeInSearch).
+- **Invite screen** (2026-12-18): the host and anyone already in (going, waitlist, asked,
+  invited, declined) see where they stand and "View event", never "Join event"
+  (get_invite_status).
+- **Links in announcements** (2026-12-18): tappable, like notes.
+- **"Post only" photos** (2026-12-18): photos added in Edit memory are only on your post.
+  The memory page and Edit memory now tag them "Post only" and say they're not in the
+  event's photos. Hosts add to the event's photos from the event page or "Add photos for
+  all" (unchanged).
 - **Thumbnails** (2026-12-16): new photos upload a 480px copy (`.t.jpg`) beside the full one
   (`.m.jpg`); grids use the copy. Photos from before have none and load full size.
 - **"Please update"** (2026-12-16): `app_config.min_version`; apps older than it show only

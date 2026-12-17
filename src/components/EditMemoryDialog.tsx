@@ -190,7 +190,10 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged,
     >
       <Toggle label="Hide" value={hidden} onChange={setHidden} accessibilityLabel="Hide from others on my profile" />
 
-      <Text variant="label" tone="strong">Photos on your post</Text>
+      <View style={styles.heading}>
+        <Text variant="label" tone="strong">Photos on your post</Text>
+        <Text variant="small" tone="muted">Photos you add here go only on your post, not in the event's photos.</Text>
+      </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.section}>
         <View style={styles.grid} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
@@ -220,7 +223,7 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged,
                     )}
                     {mine && (
                       <View style={styles.mine} pointerEvents="none">
-                        <Tag label="Yours" variant="overlay" />
+                        <Tag label={source === 'post' ? 'Post only' : 'Yours'} variant="overlay" />
                       </View>
                     )}
                     {mine && (
@@ -260,6 +263,7 @@ export function EditMemoryDialog({ visible, userId, eventId, onClose, onChanged,
 
 const styles = StyleSheet.create({
   section: { gap: spacing.xs },
+  heading: { gap: spacing.xxs },
   delete: { alignItems: 'flex-start' },
   scroll: { maxHeight: sizes.memoryGridHeight },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

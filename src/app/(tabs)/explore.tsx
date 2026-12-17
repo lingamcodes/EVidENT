@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import {
@@ -12,6 +12,8 @@ import {
   EventCard,
   EventCarousel,
   EventCarouselSkeleton,
+  Icon,
+  IconButton,
   Input,
   PersonListSkeleton,
   PersonRow,
@@ -28,6 +30,7 @@ import { getInvitePreview, inviteCodeInSearch, placeLabel, type InvitePreview } 
 import {
   eventReason,
   hasFilters,
+  loadCategoryOrder,
   loadFiltered,
   loadForYou,
   loadSuggestedOrgs,
@@ -95,6 +98,8 @@ export default function ExploreScreen() {
   const [forYou, setForYou] = useState<ExploreEvent[] | null>(null);
   const [thisWeek, setThisWeek] = useState<ExploreEvent[] | null>(null);
   const [orgs, setOrgs] = useState<ExplorePerson[] | null>(null);
+  // Category chips in your own order (friends going, then your recent events); [] = usual order.
+  const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
   const [results, setResults] = useState<ExploreEvent[] | null>(null);
   const [people, setPeople] = useState<ExplorePerson[] | null>(null);
   const [events, setEvents] = useState<SearchEvent[] | null>(null);
@@ -125,6 +130,7 @@ export default function ExploreScreen() {
     loadForYou().then(setForYou).catch(() => (retry('forYou'), setForYou([])));
     loadThisWeek().then(setThisWeek).catch(() => (retry('week'), setThisWeek([])));
     loadSuggestedOrgs(myId).then(setOrgs).catch(() => (retry('orgs'), setOrgs([])));
+    loadCategoryOrder().then(setCategoryOrder).catch(() => {});
   }, [myId]);
   useFocusEffect(reload);
 
@@ -187,6 +193,15 @@ export default function ExploreScreen() {
   }, [myId, query, searching]);
 
   const openEvent = (id: string) => router.push({ pathname: '/events/[id]', params: { id } });
+
+  const categories = useMemo(() => {
+    const rank = (key: string) => {
+      const i = categoryOrder.indexOf(key);
+      return i < 0 ? categoryOrder.length : i;
+    };
+    // Stable sort: categories not in your order keep the usual order after the rest.
+    return [...CATEGORIES].sort((a, b) => rank(a.key) - rank(b.key));
+  }, [categoryOrder]);
 
   const toggleCategory = (key: string) =>
     setFilters((f) => ({
@@ -327,8 +342,18 @@ export default function ExploreScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
-            clearButtonMode="while-editing"
             accessibilityLabel="Search"
+            trailing={
+              typed ? (
+                <IconButton
+                  icon={<Icon name={{ ios: 'xmark', android: 'close' }} size="sm" tone="muted" />}
+                  onPress={() => setQuery('')}
+                  accessibilityLabel="Clear search"
+                  variant="ghost"
+                  size="xs"
+                />
+              ) : undefined
+            }
           />
           {!typed && (
             <ChipRow>
@@ -346,7 +371,7 @@ export default function ExploreScreen() {
                 selected={filters.free}
                 onPress={() => setFilters((f) => ({ ...f, free: !f.free }))}
               />
-              {CATEGORIES.map((c) => {
+              {categories.map((c) => {
                 const on = filters.categories.includes(c.key);
                 return <Chip key={c.key} label={on ? `${c.label}  ✕` : c.label} selected={on} onPress={() => toggleCategory(c.key)} />;
               })}

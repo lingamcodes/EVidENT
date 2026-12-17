@@ -890,6 +890,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_category_order: { Args: Record<PropertyKey, never>; Returns: Json }
       get_event_participants: { Args: { p_event_id: string }; Returns: Json }
       get_event_social: { Args: { p_event_id: string }; Returns: Json }
       get_explore_events: {
@@ -911,6 +912,7 @@ export type Database = {
       get_home_feed: { Args: { p_limit?: number }; Returns: Json }
       get_invite_code: { Args: { p_event: string }; Returns: string }
       get_invite_preview: { Args: { code: string }; Returns: Json }
+      get_invite_status: { Args: { p_code: string }; Returns: Json }
       get_memory: { Args: { p_event: string }; Returns: Json }
       get_my_all_events: {
         Args: { p_limit?: number; p_offset?: number }

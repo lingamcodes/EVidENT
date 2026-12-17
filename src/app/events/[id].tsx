@@ -666,7 +666,7 @@ export default function EventScreen() {
                         <Button label="Delete" variant="ghost" size="xs" onPress={() => setDeletingAnnouncement(a)} />
                       )}
                     </View>
-                    <Text variant="body" tone="strong">{a.content}</Text>
+                    <LinkText variant="body" tone="strong">{a.content}</LinkText>
                   </View>
                 </Card>
               ))
