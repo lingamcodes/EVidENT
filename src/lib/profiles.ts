@@ -21,6 +21,10 @@ export type Profile = {
   is_me: boolean;
   /** Private: others see only the friends and events they share with this person. */
   is_private: boolean;
+  /** You see everything: it's you, a public profile, or you're a friend / accepted follower. */
+  sees_all: boolean;
+  /** An org we've checked (set by us in the database); shown with a tick. */
+  verified: boolean;
   relation: Relation;
   /** You blocked them: the profile shows only Unblock. (If they blocked you, there's no profile.) */
   blocked_by_me: boolean;
@@ -56,7 +60,11 @@ export const followersLabel = (p: Pick<Profile, 'account_type'>) => (p.account_t
 /** The button for a person/org you see, by relation. */
 export function relationButton(relation: Relation, accountType: 'individual' | 'org') {
   if (accountType === 'org') {
-    return relation === 'following' ? { label: 'Following', variant: 'secondary' as const } : { label: 'Follow', variant: 'primary' as const };
+    // Private orgs: following is a request they accept.
+    if (relation === 'following') return { label: 'Following', variant: 'secondary' as const };
+    if (relation === 'requested') return { label: 'Requested', variant: 'secondary' as const };
+    if (relation === 'incoming') return { label: 'Accept request', variant: 'primary' as const };
+    return { label: 'Follow', variant: 'primary' as const };
   }
   switch (relation) {
     case 'friends':

@@ -527,8 +527,11 @@ const JPEG = Buffer.from(
     check('A stranger sees no events on a private profile (none shared)', !hallEvents?.length && !hallPast?.length && rHall.upcoming_count === 0,
       JSON.stringify(hallEvents?.map((e) => e.title)));
     const { data: devEvents } = await dev.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
-    check("A friend sees only shared events (the 5k both go to; not Kallang, where Dev isn't confirmed)",
-      devEvents?.some((e) => e.id === EV.fiveK) && !devEvents.some((e) => e.id === EV.kallang), JSON.stringify(devEvents?.map((e) => e.title)));
+    // (2026-12-18) Friends of a private profile see everything, not just shared events.
+    const { data: devOwn } = await dev.rpc('get_profile_events', { p_user: ID.dev, p_when: 'upcoming' });
+    const devIds = new Set((devOwn ?? []).map((e) => e.id));
+    check("A friend sees her events too, not only shared ones",
+      devEvents?.some((e) => e.id === EV.fiveK) && devEvents.some((e) => !devIds.has(e.id)), JSON.stringify(devEvents?.map((e) => e.title)));
     const { data: hallFriends } = await hall.rpc('get_followers', { p_user: ID.rachel });
     check('A stranger sees no friends on a private profile (none mutual)', Array.isArray(hallFriends) && hallFriends.length === 0, JSON.stringify(hallFriends));
     const { data: ownEvents } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
@@ -544,11 +547,12 @@ const JPEG = Buffer.from(
     await hall.rpc('follow_user', { p_target: ID.sundown });
     const { error: goErr } = await sundown.rpc('set_rsvp', { p_event_id: EV.hike, p_status: 'yes' });
     check('(setup) Sundown is going to the hike', !goErr, errMsg(goErr));
+    // (2026-12-18) Private accounts: accepted followers / friends see their activity.
     const { data: arjunFeed } = await arjun.rpc('get_home_feed', { p_limit: 50 });
-    check("Private account's \"going\" hidden from people it doesn't follow back",
-      !arjunFeed?.some((f) => f.verb === 'going' && f.actor_id === ID.sundown), JSON.stringify(arjunFeed?.filter((f) => f.actor_id === ID.sundown)));
+    check("A private org's \"going\" shows to its accepted followers (Arjun)",
+      arjunFeed?.some((f) => f.verb === 'going' && f.actor_id === ID.sundown), JSON.stringify(arjunFeed?.filter((f) => f.actor_id === ID.sundown)));
     const { data: hallFeed } = await hall.rpc('get_home_feed', { p_limit: 50 });
-    check('…but shown to those it follows back', hallFeed?.some((f) => f.verb === 'going' && f.actor_id === ID.sundown),
+    check("…but not while a follow request is still waiting (Hall)", !hallFeed?.some((f) => f.verb === 'going' && f.actor_id === ID.sundown),
       JSON.stringify(hallFeed?.filter((f) => f.actor_id === ID.sundown)));
     await sundown.rpc('set_rsvp', { p_event_id: EV.hike, p_status: null });
     await sundown.rpc('unfollow_user', { p_target: ID.hall });
@@ -1358,6 +1362,57 @@ const JPEG = Buffer.from(
     check("Invited people see who's going before replying (others don't)", meiGoing?.some((p) => p.id === ID.dev)
       && Array.isArray(arjunGoing) && arjunGoing.length === 0, JSON.stringify({ mei: meiGoing, arjun: arjunGoing }));
     await hall.from('events').delete().eq('id', evId);
+  }
+
+  // ── Private orgs, friends of private profiles, verified orgs (2026-12-18) ──
+  section = 'Private orgs & verified';
+  {
+    const { data: sugg } = await arjun.rpc('get_suggested_orgs', { p_limit: 50 });
+    const suggIds = (sugg ?? []).map((o) => o.id);
+    check('Orgs to follow lists only verified orgs (not Kopi Club)', !suggIds.includes(ID.kopi), JSON.stringify(suggIds));
+    const { error: selfVerify } = await kopi.from('users').update({ verified_at: new Date().toISOString() }).eq('id', ID.kopi).select().single();
+    const { data: kp } = await arjun.rpc('get_profile', { p_user: ID.kopi });
+    check("An org can't verify itself", !!selfVerify && kp?.verified === false, errMsg(selfVerify));
+    const { data: hp } = await arjun.rpc('get_profile', { p_user: ID.hall });
+    check('A verified org says so on its profile', hp?.verified === true);
+
+    // Kopi Club goes private: following it becomes a request.
+    await kopi.from('users').update({ is_private: true }).eq('id', ID.kopi);
+    await arjun.rpc('unfollow_user', { p_target: ID.kopi });
+    const { data: asked, error: askErr } = await arjun.rpc('follow_user', { p_target: ID.kopi });
+    check('Following a private org is a request', asked === 'requested', String(asked) + ' ' + errMsg(askErr));
+    const { data: kpOut } = await arjun.rpc('get_profile', { p_user: ID.kopi });
+    check('…and until accepted, the profile is limited', kpOut?.sees_all === false);
+    const { data: acc, error: accErr } = await kopi.rpc('respond_to_request', { p_requester: ID.arjun, p_accept: true });
+    const { data: rel } = await arjun.rpc('get_profile', { p_user: ID.kopi });
+    check('The org accepts → Arjun follows it', !accErr && rel?.relation === 'following', errMsg(accErr) || JSON.stringify(rel?.relation));
+    const { data: back } = await kopi.from('follows').select('id').eq('follower_id', ID.kopi).eq('target_id', ID.arjun);
+    check("…one way: the org doesn't follow Arjun back", !back?.length);
+    check('…and an accepted follower sees everything', rel?.sees_all === true);
+    const { data: allF } = await arjun.rpc('get_followers', { p_user: ID.kopi, p_limit: 200 });
+    check('…including the full followers list', (allF ?? []).length === Number(rel?.followers_count), `${allF?.length} of ${rel?.followers_count}`);
+
+    // Declining: Mei asks, Kopi declines → no follow.
+    await mei.rpc('unfollow_user', { p_target: ID.kopi });
+    await mei.rpc('follow_user', { p_target: ID.kopi });
+    await kopi.rpc('respond_to_request', { p_requester: ID.mei, p_accept: false });
+    const { data: meiRel } = await mei.rpc('get_profile', { p_user: ID.kopi });
+    check('A private org can decline', meiRel?.relation === 'none', meiRel?.relation);
+
+    // Going public lets waiting requests in.
+    await mei.rpc('follow_user', { p_target: ID.kopi });
+    await kopi.from('users').update({ is_private: false }).eq('id', ID.kopi);
+    const { data: meiRel2 } = await mei.rpc('get_profile', { p_user: ID.kopi });
+    check('When the org goes public, waiting requests are accepted', meiRel2?.relation === 'following', meiRel2?.relation);
+
+    // A private person: friends see everything, others only what they share.
+    await dev.from('users').update({ is_private: true }).eq('id', ID.dev);
+    const { data: asFriend } = await rachel.rpc('get_profile', { p_user: ID.dev }); // Rachel and Dev are friends
+    const { data: asOther } = await arjun.rpc('get_profile', { p_user: ID.dev });
+    check('Private person: a friend sees everything, others don\'t', asFriend?.sees_all === true && asOther?.sees_all === false);
+    const { data: fF } = await rachel.rpc('get_followers', { p_user: ID.dev, p_limit: 200 });
+    check("…the friend gets Dev's full friends list", (fF ?? []).length === Number(asFriend?.followers_count), `${fF?.length} of ${asFriend?.followers_count}`);
+    await dev.from('users').update({ is_private: false }).eq('id', ID.dev);
   }
 
   // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──

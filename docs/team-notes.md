@@ -78,6 +78,23 @@ and current state that grew out of building it. Update it when something here ch
 - **Invite links in Explore search** (2026-12-17): pasting an invite link (or a bare
   12-character code) into the Explore search bar shows that invitation instead of search
   results; tapping it opens the invite screen (src/lib/events.ts inviteCodeInSearch).
+- **Decisions of 2026-12-18 (Isaac):**
+  - **Reports:** both of us can check the `reports` table (prod Supabase dashboard) and act:
+    delete the content, ban the account (Auth → user → Ban), mark the report `actioned`.
+    Check daily on alternate days; Apple expects action within 24 hours. An email alert per
+    report comes once the custom email is set up.
+  - **Private orgs:** orgs can be private too. Public org = followed at once; private org =
+    follow requests it accepts or declines (one-way). Everyone can accept / decline.
+  - **Private profiles:** friends / accepted followers see everything (full list, all events,
+    activity). Others see only what they share. Public profiles: everyone signed in sees all.
+  - **Verified orgs:** `users.verified_at`, set by us in the SQL editor after checking (e.g.
+    an email from the CCA's official address). Only verified orgs are in "Orgs to follow";
+    unverified orgs still work. `update public.users set verified_at = now() where username = '…';`
+  - **Cover photos:** stay public (anyone with the exact link); no extra hint.
+  - **Time zone:** event times show in Singapore time in the app and on the invite page,
+    with "SGT" added when the phone/browser is in another zone. Pickers and the Planner
+    calendar still use the phone's own time.
+  - Home → Invites: the "paste an invite link" box is gone (Explore search does it).
 - **Invite screen** (2026-12-18): the host and anyone already in (going, waitlist, asked,
   invited, declined) see where they stand and "View event", never "Join event"
   (get_invite_status).

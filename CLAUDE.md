@@ -97,13 +97,16 @@ users
   last_seen_friends_at, last_seen_invites_at,  -- Home badge watermarks (private)
   instagram, linkedin,  -- optional social links: handle / full linkedin.com URL (checked);
                --   icons on the profile, readable like bio
-  is_private   -- private profile: others see only shared friends/events; "going"
-               --   activity shows only to people they follow back
+  is_private   -- private profile (people AND orgs, 2026-12-18): friends / accepted followers
+               --   see everything; others see only shared friends/events
+               --   (private.sees_all(me, owner); get_profile returns sees_all)
+  verified_at  -- verified org: set by us in the SQL editor only (never via the API).
+               --   Only verified orgs appear in "Orgs to follow"; the app shows a tick.
   -- avatar_url = profile photo. Storage bucket 'avatars' at <user_id>/avatar.jpg
   --   (512px JPEG)
   -- rows hidden between blocked pairs (users select policy)
   -- column grants: others can read only id, name, username, avatar_url, bio, city,
-  --   account_type, created_at, onboarded_at, is_private, instagram, linkedin. Own full row (email, has_password)
+  --   account_type, created_at, onboarded_at, is_private, instagram, linkedin, verified_at. Own full row (email, has_password)
   --   via RPC get_my_profile(). Users may update only name, username, avatar_url,
   --   bio, city, account_type, has_password, onboarded_at, is_private, instagram, linkedin;
   --   account_type and onboarded_at are locked after onboarding (trigger guard_user_update).
@@ -112,7 +115,9 @@ users
 follows
   id, target_id (→users), follower_id (→users),
   status ('pending' | 'accepted' | 'rejected'), created_at, decided_at
-  -- people are FRIENDS (request → accept, like LinkedIn); orgs are FOLLOWED (instant).
+  -- people are FRIENDS (request → accept, like LinkedIn); orgs are FOLLOWED: a public org
+  --   at once, a PRIVATE org by request it accepts/declines (one-way — accepting adds no
+  --   mirror row). An org going public accepts its waiting requests (private.org_went_public).
   --   Request = 'pending' row; accepting adds the mirror row, so a friendship is two
   --   'accepted' rows ("people I follow" queries must filter status = 'accepted').
   --   Declining deletes the request (asker sees "Add friend" again; 'rejected'
@@ -122,10 +127,11 @@ follows
   --   follow_user, unfollow_user, respond_to_request; rows readable by the two parties.
   --   private.relation(me, other) → 'me'|'friends'|'following'|'requested'|'incoming'|'none'
   -- profiles: get_profile(user), get_profile_events(user, 'upcoming'|'past')
-  --   (hosted + going; private profiles show others only shared events),
+  --   (hosted + going; private profiles show non-friends only shared events),
   --   past rows carry 'went' {count, faces}: faces = everyone if you went, else
   --   your friends/follows + the host (private.event_went),
-  --   get_followers(user) (private: mutual friends only). Requests appear at the
+  --   get_followers(user) (private: full list for friends / accepted followers, else
+  --   mutual only). Requests appear at the
   --   top of get_home_feed (verb 'request').
 
 blocks                     -- either side blocking hides both from each other

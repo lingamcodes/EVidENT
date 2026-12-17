@@ -1,5 +1,19 @@
 /** Display helpers matching the design's formats ("Tue 19 Aug 2026", "6.45pm"). */
 
+/**
+ * Event times are always shown in Singapore time (the web invite page does the same),
+ * so a phone set to another time zone shows the same time as everyone else, marked
+ * "SGT". Singapore has no daylight saving, so it's a fixed +8 hours.
+ * (Date/time pickers and the Planner calendar still use the phone's own time.)
+ */
+const SG_OFFSET_MIN = 8 * 60;
+
+/** A Date whose local fields read as Singapore time. */
+const inSg = (d: Date) => new Date(d.getTime() + (SG_OFFSET_MIN + d.getTimezoneOffset()) * 60_000);
+
+/** " SGT" when the phone isn't on Singapore time, otherwise nothing. */
+const sgSuffix = () => (new Date().getTimezoneOffset() === -SG_OFFSET_MIN ? '' : ' SGT');
+
 export function formatDate(date: Date) {
   return date.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
@@ -15,9 +29,9 @@ export function formatTime(date: Date) {
 /** "Sat 30 Aug · 7.30am", as used on event cards. */
 export function formatWhen(iso: string | null) {
   if (!iso) return 'Date not set';
-  const d = new Date(iso);
+  const d = inSg(new Date(iso));
   const day = d.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short' });
-  return `${day} · ${formatTime(d)}`;
+  return `${day} · ${formatTime(d)}${sgSuffix()}`;
 }
 
 /** Keeps the calendar day of `day` and the clock time of `time`. */
@@ -35,13 +49,14 @@ export function formatLongDate(date: Date) {
 /** Event page date + time lines, covering single-day and multi-day events. */
 export function formatEventWhen(startIso: string | null, endIso: string | null) {
   if (!startIso) return { date: 'Date to be confirmed', time: '' };
-  const start = new Date(startIso);
-  const end = endIso ? new Date(endIso) : null;
+  const start = inSg(new Date(startIso));
+  const end = endIso ? inSg(new Date(endIso)) : null;
+  const sgt = sgSuffix();
   if (end && end.toDateString() !== start.toDateString()) {
     const short = (d: Date) => d.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short' });
-    return { date: `${short(start)} – ${short(end)}`, time: `${formatTime(start)} – ${formatTime(end)}` };
+    return { date: `${short(start)} – ${short(end)}`, time: `${formatTime(start)} – ${formatTime(end)}${sgt}` };
   }
-  return { date: formatLongDate(start), time: end ? `${formatTime(start)} – ${formatTime(end)}` : formatTime(start) };
+  return { date: formatLongDate(start), time: `${end ? `${formatTime(start)} – ${formatTime(end)}` : formatTime(start)}${sgt}` };
 }
 
 const MINUTE = 60_000;

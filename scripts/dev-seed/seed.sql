@@ -91,6 +91,8 @@ begin
           account_type = f.account_type::public.account_type, onboarded_at = now() - interval '30 days'
       where id = f.id;
   end loop;
+  -- Verified orgs (shown in Explore's "Orgs to follow"); Kopi Club stays unverified.
+  update public.users set verified_at = now() where id in (sundown, hall);
 
   -- ── Profile photos: Rachel and Dev have one ──────────────────────────
   update public.users set avatar_url = 'https://picsum.photos/seed/evident-rachel-3/512/512',

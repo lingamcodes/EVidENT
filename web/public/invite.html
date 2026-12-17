@@ -82,7 +82,9 @@
         var day = d.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
         var time = d.toLocaleTimeString('en-SG', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Singapore' })
           .replace(':00', '').replace(':', '.').replace(/\s/g, '').toLowerCase();
-        return day + ' · ' + time;
+        // Same rule as the app: Singapore time, marked SGT when this device is elsewhere.
+        var sgt = new Date().getTimezoneOffset() === -480 ? '' : ' SGT';
+        return day + ' · ' + time + sgt;
       }
 
       if (!code || !window.EVIDENT_CONFIG) return show('invalid');

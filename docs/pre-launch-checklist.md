@@ -50,15 +50,15 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] **Rate limiting** on `check_account`, `get_invite_preview`, `join_event_by_code` — or drop
       `check_account`'s signed-out access so emails can't be tested in bulk
 - [x] **"Reset invite link"** for hosts — built 2026-12-15 (Guests tab → Reset link)
-- [ ] **Org verification**: anyone can pick "An organisation" — decide before orgs get any special visibility
-- [ ] Decide whether **who-follows-whom** should stay visible to every signed-in user
-- [ ] Accepted trade-off, re-confirm: private-event cover photos have public URLs (anyone with the exact link)
+- [x] **Org verification** — decided 2026-12-18: manual verified tick; only verified orgs in "Orgs to follow"
+- [x] **Who-follows-whom** — decided 2026-12-18: visible on public profiles; private ones show it only to friends / accepted followers
+- [x] Private-event cover photos keep public URLs — re-confirmed 2026-12-18
 
 ## Store & legal requirements
 - [ ] **Privacy Policy & Terms wording** — `web/public/privacy.html` / `terms.html` are marked
       DRAFT placeholders; replace with real text (PDPA: questionnaire answers can be health data)
 - [ ] **Support email** — set `EXPO_PUBLIC_SUPPORT_EMAIL` (Settings → Contact us / Report a problem)
-- [ ] **Review reports** — decide who checks the `reports` table and how often (block & report is built)
+- [x] **Review reports** — decided 2026-12-18: both founders, daily on alternate days (see team-notes)
 - [ ] **Report & block** for events, photos and profiles, plus a way to act on reports
       (Apple 1.2 / Google UGC policy — apps with user content are rejected without it)
 - [ ] **Privacy policy** (both stores require a URL) and **PDPA** compliance — questionnaire
@@ -71,7 +71,7 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] **Upgrade prod to Supabase Pro** before real users: free projects pause after ~1 week
       idle and have no restorable backups. **Keep "Spend cap" on** (Billing → Cost control) so
       usage can never run up an open-ended bill — a hard cap, not just an alert
-- [ ] Event times: app uses the phone's time zone, web invite page uses Singapore time — pick one rule
+- [x] Event times — decided 2026-12-18: Singapore time everywhere, "SGT" shown when the device is elsewhere
 - [ ] **Storage cleanup job** — files left behind with nothing pointing at them: covers of
       deleted events; event photos a host removed (only the uploader can delete the file);
       photos of guests who left / were removed; failed uploads. A scheduled job (Edge

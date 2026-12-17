@@ -820,6 +820,7 @@ export type Database = {
           name: string
           onboarded_at: string | null
           username: string | null
+          verified_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -839,6 +840,7 @@ export type Database = {
           name?: string
           onboarded_at?: string | null
           username?: string | null
+          verified_at?: string | null
         }
         Update: {
           account_type?: Database["public"]["Enums"]["account_type"]
@@ -857,6 +859,7 @@ export type Database = {
           name?: string
           onboarded_at?: string | null
           username?: string | null
+          verified_at?: string | null
         }
         Relationships: []
       }
@@ -939,6 +942,7 @@ export type Database = {
           name: string
           onboarded_at: string | null
           username: string | null
+          verified_at: string | null
         }[]
         SetofOptions: {
           from: "*"

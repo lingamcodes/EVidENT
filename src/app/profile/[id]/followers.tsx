@@ -35,7 +35,7 @@ export default function FollowersScreen() {
         .then((p) => {
           if (!p) return;
           if (p.is_me) setTitle(`Your ${followersLabel(p).toLowerCase()}`);
-          else if (p.is_private) setTitle(`Mutual friends with ${p.name.split(' ')[0]}`);
+          else if (!p.sees_all) setTitle(`Mutual friends with ${p.name.split(' ')[0]}`);
           else setTitle(`${p.name.split(' ')[0]}'s ${followersLabel(p).toLowerCase()}`);
         })
         .catch(() => {});

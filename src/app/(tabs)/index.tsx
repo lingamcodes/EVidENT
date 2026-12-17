@@ -13,7 +13,6 @@ import {
   EventCarouselSkeleton,
   Icon,
   IconButton,
-  Input,
   InviteCard,
   InviteCardSkeleton,
   PeekStrip,
@@ -25,7 +24,7 @@ import {
   Text,
 } from '@/components';
 import { useAuth } from '@/lib/auth';
-import { isPlaceTbc, loadMyEvents, parseInviteCode, type MyEvent } from '@/lib/events';
+import { isPlaceTbc, loadMyEvents, type MyEvent } from '@/lib/events';
 import { needsReload } from '@/lib/freshness';
 import { loadUnreadCount } from '@/lib/notifications';
 import { profileHref, respondToRequest } from '@/lib/profiles';
@@ -76,8 +75,6 @@ export default function HomeScreen() {
   const [busyRequest, setBusyRequest] = useState<string | null>(null);
   // Invites answered on this visit stay visible (for Undo) until Home reloads.
   const [justAnswered, setJustAnswered] = useState<Set<string>>(new Set());
-  const [inviteInput, setInviteInput] = useState('');
-  const [inviteError, setInviteError] = useState<string>();
 
   // ── Slide layout (measured, so it fits any phone) ──────────────────────
   const pagerRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -245,14 +242,6 @@ export default function HomeScreen() {
     } finally {
       setBusyRequest(null);
     }
-  };
-
-  const openInvite = () => {
-    const code = parseInviteCode(inviteInput);
-    if (!code) return setInviteError('Paste the whole invite link, or just the code.');
-    setInviteError(undefined);
-    setInviteInput('');
-    router.push({ pathname: '/invite/[code]', params: { code } });
   };
 
   // Only invites you haven't replied to (accepted ones live under "You're going").
@@ -475,21 +464,6 @@ export default function HomeScreen() {
 
             {tab === 'invites' && (
               <View style={{ height: listH, gap: spacing.sm, paddingTop: spacing.sm }}>
-                {/* Paste an invite link or code */}
-                <View style={{ gap: spacing.xs }}>
-                  <Input
-                    value={inviteInput}
-                    onChangeText={setInviteInput}
-                    placeholder="Got an invite link? Paste it here"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    error={inviteError}
-                    onSubmitEditing={openInvite}
-                    returnKeyType="go"
-                  />
-                  {!!inviteInput.trim() && <Button label="Open invite" variant="secondary" size="sm" onPress={openInvite} fullWidth />}
-                </View>
-
                 {shownInvites === null && <InviteCardSkeleton />}
                 {shownInvites?.length === 0 && <Text variant="body" tone="muted">No invites waiting for a reply.</Text>}
                 {!!shownInvites?.length && (

@@ -62,7 +62,7 @@ export function ProfileView({
   onSettings = () => router.push('/settings' as Href),
   onEdit = () => router.push('/settings/profile' as Href),
 }: Props) {
-  const { session, showNotice } = useAuth();
+  const { session, showNotice, profile: myProfile } = useAuth();
   const myId = session?.user.id;
 
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
@@ -153,7 +153,10 @@ export function ProfileView({
       case 'following':
         return act(() => unfollow(profile.id));
       default:
-        return act(() => follow(profile.id), profile.account_type === 'individual' ? 'Friend request sent.' : undefined);
+        return act(
+          () => follow(profile.id),
+          profile.account_type === 'individual' ? 'Friend request sent.' : profile.is_private ? 'Follow request sent.' : undefined,
+        );
     }
   };
 
@@ -263,6 +266,8 @@ export function ProfileView({
   }
 
   const first = profile.name.split(' ')[0];
+  // A private profile you're not a friend / accepted follower of: only what you share.
+  const limited = !profile.sees_all;
 
   if (profile.blocked_by_me) {
     return (
@@ -288,7 +293,14 @@ export function ProfileView({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <Avatar name={profile.name} uri={profile.avatar_url} size="xl" />
           <View style={{ flex: 1, gap: spacing.xxs }}>
-            <Text variant="title">{profile.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <Text variant="title">{profile.name}</Text>
+              {profile.verified && (
+                <View accessible accessibilityLabel="Verified organisation">
+                  <Icon name={{ ios: 'checkmark.seal.fill', android: 'verified' }} size="md" tone="accent" />
+                </View>
+              )}
+            </View>
             {!!profile.username && <Text variant="small" tone="muted">@{profile.username}</Text>}
             {(profile.instagram || profile.linkedin) && (
               <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs }}>
@@ -329,7 +341,7 @@ export function ProfileView({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
             <Icon name={{ ios: 'lock.fill', android: 'lock' }} size="sm" />
             <Text variant="small" tone="muted">
-              {profile.is_me ? 'Private profile' : 'Private · showing only friends and events you share'}
+              {limited ? 'Private · showing only what you share' : 'Private profile'}
             </Text>
           </View>
         )}
@@ -348,7 +360,9 @@ export function ProfileView({
         <Button label="Edit profile" variant="secondary" onPress={onEdit} fullWidth />
       ) : profile.relation === 'incoming' ? (
         <View style={{ gap: spacing.xs }}>
-          <Text variant="small" tone="muted" align="center">{`${first} wants to be friends`}</Text>
+          <Text variant="small" tone="muted" align="center">
+            {myProfile?.account_type === 'org' ? `${first} wants to follow you` : `${first} wants to be friends`}
+          </Text>
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
               <Button label="Accept" onPress={() => act(() => respondToRequest(profile.id, true))} disabled={busy} fullWidth />
@@ -370,7 +384,13 @@ export function ProfileView({
       <Dialog
         visible={confirmUnfriend !== null}
         onClose={() => setConfirmUnfriend(null)}
-        title={confirmUnfriend === 'remove' ? `Remove ${first} as a friend?` : 'Cancel your friend request?'}
+        title={
+          confirmUnfriend === 'remove'
+            ? `Remove ${first} as a friend?`
+            : profile.account_type === 'org'
+              ? 'Cancel your follow request?'
+              : 'Cancel your friend request?'
+        }
         message={
           confirmUnfriend === 'remove'
             ? "You'll stop seeing each other's activity. They aren't told."
@@ -424,7 +444,7 @@ export function ProfileView({
           <Text variant="body" tone="muted">
             {profile.is_me
               ? "You've no upcoming events. Tap + to host one."
-              : profile.is_private
+              : limited
                 ? 'No upcoming events you share.'
                 : 'No upcoming events.'}
           </Text>
@@ -454,7 +474,7 @@ export function ProfileView({
           <ProfileSkeleton />
         ) : past.length === 0 ? (
           <Text variant="body" tone="muted">
-            {!profile.is_me && profile.is_private ? 'No past events you share.' : 'No past events yet.'}
+            {limited ? 'No past events you share.' : 'No past events yet.'}
           </Text>
         ) : (
           // Flush against the tabs' underline (cancels the screen's gap), edge to edge.

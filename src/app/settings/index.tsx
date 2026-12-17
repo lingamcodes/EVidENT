@@ -88,9 +88,13 @@ export default function SettingsScreen() {
             trailing={<Toggle value={privateShown} onChange={setPrivate} accessibilityLabel="Private profile" />}
           />
           <Text variant="small" tone="muted">
-            {privateShown
-              ? "Others see only the friends and events you share, and only your friends see what you're going to."
-              : 'Anyone can see your friends and the events you host or go to.'}
+            {profile?.account_type === 'org'
+              ? privateShown
+                ? 'People ask to follow you. Only your followers see your followers and events.'
+                : 'Anyone can follow you and see your followers and events.'
+              : privateShown
+                ? 'Only your friends see your friends and events. Others see only what you share.'
+                : 'Anyone can see your friends and the events you host or go to.'}
           </Text>
           <ListRow label="Blocked accounts" onPress={() => router.push('/settings/blocked' as Href)} divided />
         </View>
