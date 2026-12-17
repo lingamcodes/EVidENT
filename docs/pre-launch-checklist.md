@@ -5,7 +5,7 @@ Play Store submission. Items came out of building sign-in and onboarding.
 
 ## Prod Supabase setup (EVidENT project, `geruengtswnxlobjvfid`)
 Merging to `main` applies migrations automatically; auth settings are manual.
-- [ ] Authentication → URL Configuration: **Site URL** `evident://`, **Redirect URLs** `evident://**`
+- [ ] Authentication → URL Configuration: **Site URL** `evlore://`, **Redirect URLs** `evlore://**`
 - [ ] Google Cloud → OAuth client → add redirect URI
       `https://geruengtswnxlobjvfid.supabase.co/auth/v1/callback`
 - [ ] Authentication → Providers → Google: on, with Client ID + secret
@@ -21,7 +21,7 @@ Merging to `main` applies migrations automatically; auth settings are manual.
       listed test users can use Google sign-in
 - [ ] **Custom SMTP** (e.g. Resend / Postmark) in Supabase for auth emails —
       the built-in sender is rate-limited and often lands in spam
-- [ ] **Test sign-in on a development build** (not Expo Go) so `evident://`
+- [ ] **Test sign-in on a development build** (not Expo Go) so `evlore://`
       links are verified end to end
 - [ ] **Crash & performance reporting** with EAS Observe (`expo-observe`) — set up together
       with the first development build (it doesn't run in Expo Go); needs `eas init`,

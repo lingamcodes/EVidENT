@@ -5,6 +5,10 @@ the locked product and technical rules; this file holds the decisions, working a
 and current state that grew out of building it. Update it when something here changes.
 
 ## Current state (2026-12-18)
+- **App ID `com.evlore.app` (iOS + Android), link scheme `evlore://`** (was `evident://`,
+  changed 2026-12-18 before the first build). Supabase Redirect URLs need `evlore://**` on dev
+  and prod. The Supabase projects keep their names (internal only). Store seller name:
+  ThePioneers.
 - **Website for people without the app** (`/web` on the Vercel site, `web/public/web*`) and
   **log in with username or email** (app + web, Edge Function `sign-in-username`) are on
   `profiles`, not merged yet. Fits phones and computers (two columns from 860px wide).
@@ -19,7 +23,7 @@ and current state that grew out of building it. Update it when something here ch
   which is how the app's RPCs work on purpose (only `check_account` and `get_invite_preview`
   work signed out).
 - **Rename:** the app is called **Evlore** in everything users see. Internal names stay
-  (`evIDent` Expo slug, `evident://` scheme, `evident-dev` project, storage keys) — changing
+  (`evIDent` Expo slug, `evident-dev` project, storage keys) — changing
   them would break links, sign-in redirects and the Expo project.
 - Dev was reset on 2026-12-03: everyone signs up again on dev; the test accounts are back.
   (A dev reset keeps Storage, so the buckets must be emptied and deleted first, or the
@@ -120,7 +124,7 @@ and current state that grew out of building it. Update it when something here ch
 - **Sign-in links on dev** (Google, email confirmation, password reset) return to the
   address in dev's Supabase **Site URL**, which is set to Isaac's laptop
   (`exp://<his-LAN-IP>:8081`). On another laptop, use email + password. The lasting fix is a
-  development build with the `evident://` scheme.
+  development build with the `evlore://` scheme.
 - **Expo Go "accounts need to match":** the Expo account in Expo Go must match the one the
   dev server runs under. Run the server from your own laptop, logged in as yourself.
 - **Test accounts:** `<username>@example.com` / `TestPass123!` — e.g. `racheltan`,

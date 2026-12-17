@@ -117,7 +117,7 @@
           var by = document.createElement('span'); by.textContent = 'Hosted by ' + e.host_name; host.appendChild(by);
 
           $('code').textContent = code;
-          $('open').href = 'evident://invite/' + encodeURIComponent(code);
+          $('open').href = 'evlore://invite/' + encodeURIComponent(code);
           $('web').href = '/web#/join/' + encodeURIComponent(code);
           $('get').addEventListener('click', function (ev) { ev.preventDefault(); });
           $('copy').addEventListener('click', function () {

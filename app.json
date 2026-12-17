@@ -6,10 +6,15 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "evident",
-    "userInterfaceStyle": "automatic",
+    "scheme": "evlore",
+    "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.evlore.app",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +23,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.evlore.app"
     },
     "web": {
       "output": "static",
@@ -46,6 +52,22 @@
         {
           "calendarPermission": "Evlore checks your calendar for anything on at the same time when you say you're going. Nothing leaves your phone.",
           "remindersPermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Evlore uses your photos when you choose one for an event cover, your profile picture or an event album.",
+          "cameraPermission": "Evlore uses the camera only when you choose to take a photo for an event or your profile.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Evlore uses your location only to show where you are on the map when you place an event.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
         }
       ]
     ],
