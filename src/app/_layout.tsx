@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
-import { Toast } from '@/components';
+import { Toast, UpdateRequired } from '@/components';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { useUpdateRequired } from '@/lib/appVersion';
 import { AuthProvider, useAuth } from '@/lib/auth';
 
 SplashScreen.preventAutoHideAsync();
@@ -35,6 +36,7 @@ export default function RootLayout() {
 /** Picks which part of the app is reachable: signed out, onboarding, or the app itself. */
 function RootNavigator() {
   const { session, profile, loading, passwordRecovery, notice, dismissNotice } = useAuth();
+  const updateRequired = useUpdateRequired();
 
   // Which part of the app is reachable. Decided only once the session AND that
   // account's profile are loaded; while a new profile loads (e.g. right after
@@ -55,6 +57,15 @@ function RootNavigator() {
   const routes = current ?? decided;
   if (!routes) return null;
   const { hasSession, recovery, signedIn, onboarded } = routes;
+  // Too old to keep working (app_config.min_version): only the update screen.
+  if (updateRequired) {
+    return (
+      <>
+        <UpdateRequired />
+        <AnimatedSplashOverlay />
+      </>
+    );
+  }
 
   return (
     <>
@@ -79,7 +90,17 @@ function RootNavigator() {
           <Stack.Screen name="events/[id]/edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="events/[id]/rsvp" />
           <Stack.Screen name="events/[id]/responses" />
+          <Stack.Screen name="events/[id]/announce" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="profile/[id]/index" />
+          <Stack.Screen name="profile/[id]/followers" />
+          <Stack.Screen name="settings/index" />
+          <Stack.Screen name="settings/profile" />
+          <Stack.Screen name="settings/blocked" />
+          <Stack.Screen name="settings/events" />
+          <Stack.Screen name="memory/[id]" />
+          <Stack.Screen name="settings/delete-account" />
+          <Stack.Screen name="report" />
           <Stack.Screen name="invite/[code]" />
           <Stack.Screen name="dev-components" />
         </Stack.Protected>

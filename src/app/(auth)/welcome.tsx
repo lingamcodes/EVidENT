@@ -11,7 +11,7 @@ export default function WelcomeScreen() {
   return (
     <Screen>
       <View style={{ gap: spacing.sm, paddingTop: spacing.xxxl }}>
-        <Text variant="display">Evident</Text>
+        <Text variant="display">Evlore</Text>
         <Text variant="body" tone="muted">
           Plans, in one place. Host, join and remember the things your people do together.
         </Text>
@@ -29,7 +29,7 @@ export default function WelcomeScreen() {
         <Button label="New here? Sign up with email" variant="ghost" onPress={() => router.push('/sign-up')} fullWidth />
       </View>
 
-      <Text variant="caption" align="center">By continuing you agree to the community rules. Be normal.</Text>
+      <Text variant="caption" align="center">By continuing you confirm you're 13 or older and agree to the community rules. Be normal.</Text>
     </Screen>
   );
 }

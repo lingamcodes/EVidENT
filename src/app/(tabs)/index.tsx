@@ -25,19 +25,24 @@ import {
   Text,
 } from '@/components';
 import { useAuth } from '@/lib/auth';
-import { loadMyEvents, parseInviteCode, type MyEvent } from '@/lib/events';
+import { isPlaceTbc, loadMyEvents, parseInviteCode, type MyEvent } from '@/lib/events';
 import { needsReload } from '@/lib/freshness';
+import { loadUnreadCount } from '@/lib/notifications';
+import { profileHref, respondToRequest } from '@/lib/profiles';
 import {
   addSeenKeys,
   advanceSeen,
   feedKey,
+  isPersonItem,
   isUnseen,
   loadFeed,
   loadSeenKeys,
-  verbText,
+  feedVerb,
+  photosText,
   type FeedItem,
   type SeenKind,
 } from '@/lib/feed';
+import { confirmNoClash } from '@/lib/calendar';
 import { formatLongDate, formatWhen, relativeUntil, timeAgo } from '@/lib/format';
 import { loadMyGoing, loadMyInvites, rsvpHref, setRsvp, type FriendGoing, type GoingEvent, type MyInvite, type RsvpStatus } from '@/lib/rsvp';
 import { sizes, spacing } from '@/theme/tokens';
@@ -68,6 +73,7 @@ export default function HomeScreen() {
   const [invites, setInvites] = useState<MyInvite[] | null>(null);
   const [tab, setTab] = useState<FeedTab>('friends');
   const [busyInvite, setBusyInvite] = useState<string | null>(null);
+  const [busyRequest, setBusyRequest] = useState<string | null>(null);
   // Invites answered on this visit stay visible (for Undo) until Home reloads.
   const [justAnswered, setJustAnswered] = useState<Set<string>>(new Set());
   const [inviteInput, setInviteInput] = useState('');
@@ -91,14 +97,21 @@ export default function HomeScreen() {
   const listH = Math.max(0, slide2H - tabsH);
 
   // Shrink (or grow back) the carousel cards so slide 1 fits one screen. A section's
-  // height changes 1:1 with card width (square photo), so one step converges.
+  // height changes about 1:1 with card width (square photo), so a step or two converges.
+  // Text can make it uneven, so each width is tried once per layout: without that it
+  // could bounce between two sizes forever ("Maximum update depth exceeded").
+  const triedWidths = useRef<{ key: string; widths: Set<number> }>({ key: '', widths: new Set() });
   useEffect(() => {
     if (!slide1BodyH || !slide1ContentH) return;
     const carousels = (going?.length ? 1 : 0) + (hosting?.length ? 1 : 0);
     if (!carousels) return;
+    const key = `${slide1BodyH}:${going?.length ?? 0}:${hosting?.length ?? 0}`;
+    if (triedWidths.current.key !== key) triedWidths.current = { key, widths: new Set([cardWidth]) };
     const target = cardWidth - (slide1ContentH - slide1BodyH) / carousels;
     const next = Math.round(Math.min(sizes.eventCard.width, Math.max(sizes.eventCardMinWidth, target)));
-    if (Math.abs(next - cardWidth) > 1) setCardWidth(next);
+    if (Math.abs(next - cardWidth) <= 1 || triedWidths.current.widths.has(next)) return;
+    triedWidths.current.widths.add(next);
+    setCardWidth(next);
   }, [slide1ContentH, slide1BodyH, going?.length, hosting?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goToEvents = () => pagerRef.current?.scrollTo({ y: 0, animated: true });
@@ -165,6 +178,8 @@ export default function HomeScreen() {
   // ── Data ───────────────────────────────────────────────────────────────
   // Skip reloading if Home loaded under 30 s ago for this account and nothing changed.
   const loaded = useRef<{ userId?: string; at: number }>({ at: 0 });
+  // Unread notifications (hosts' updates, photos to review): a dot on the bell.
+  const [unread, setUnread] = useState(0);
   const reload = useCallback(() => {
     if (!userId) return;
     if (loaded.current.userId === userId && !needsReload(loaded.current.at)) return;
@@ -173,6 +188,7 @@ export default function HomeScreen() {
     loadMyEvents(userId).then(setHosting).catch(() => setHosting([]));
     loadFeed(FEED_LIMIT).then(setFeed).catch(() => setFeed([]));
     loadMyInvites().then(setInvites).catch(() => setInvites([]));
+    loadUnreadCount().then(setUnread).catch(() => {});
     Promise.all([loadSeenKeys('friends'), loadSeenKeys('invites')])
       .then(([friends, invitesSeen]) => setSeenKeys({ friends, invites: invitesSeen }))
       .catch(() => setSeenKeys({ friends: new Set(), invites: new Set() }));
@@ -192,6 +208,11 @@ export default function HomeScreen() {
   const openEvent = (id: string) => router.push({ pathname: '/events/[id]', params: { id } });
 
   const reply = async (invite: MyInvite, status: RsvpStatus | null) => {
+    // Something else in the phone's calendar then? Ask before accepting.
+    if (status === 'yes' && invite.date_time) {
+      const ok = await confirmNoClash({ title: invite.title, start: new Date(invite.date_time) });
+      if (!ok) return;
+    }
     // With a questionnaire, Accept only opens the questions: you're going once you submit them.
     if (status === 'yes' && invite.has_questions) {
       router.push(rsvpHref(invite.event_id));
@@ -203,11 +224,26 @@ export default function HomeScreen() {
       setInvites((list) => list?.map((i) => (i.event_id === invite.event_id ? { ...i, my_status: result.status } : i)) ?? null);
       setJustAnswered((set) => new Set(set).add(invite.event_id));
       if (result.waitlisted) showNotice(`The event is full — you're #${result.waitlist_rank} on the waitlist.`);
+      if (result.status === 'requested' && status === 'yes') showNotice('Requested · waiting for the host');
       loadMyGoing().then(setGoing).catch(() => {});
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not save your reply.');
     } finally {
       setBusyInvite(null);
+    }
+  };
+
+  // A friend request in the Friends list: answer it and take it off the list.
+  const answerRequest = async (item: FeedItem, accept: boolean) => {
+    setBusyRequest(item.actor_id);
+    try {
+      await respondToRequest(item.actor_id, accept);
+      setFeed((list) => list?.filter((f) => !(f.verb === 'request' && f.actor_id === item.actor_id)) ?? null);
+      if (accept) showNotice(`You and ${item.actor_name.split(' ')[0]} are now friends.`);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not answer the request.');
+    } finally {
+      setBusyRequest(null);
     }
   };
 
@@ -259,7 +295,8 @@ export default function HomeScreen() {
                 <IconButton
                   icon={<Icon name={{ ios: 'bell', android: 'notifications' }} />}
                   onPress={() => router.push('/notifications')}
-                  accessibilityLabel="Notifications"
+                  showBadge={unread > 0}
+                  accessibilityLabel={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'}
                 />
               </View>
 
@@ -291,7 +328,7 @@ export default function HomeScreen() {
               </View>
 
               <View style={{ gap: spacing.sm }}>
-                <SectionHeader title="Your events" />
+                <SectionHeader title="Your events" actionLabel="See all" onAction={() => router.navigate('/you')} />
                 {hosting === null && <EventCarouselSkeleton cardWidth={cardWidth} />}
                 {hosting?.length === 0 && (
                   <Card>
@@ -308,7 +345,13 @@ export default function HomeScreen() {
                         meta={
                           e.status === 'draft'
                             ? [formatWhen(e.date_time), 'Draft'].join(' · ')
-                            : [formatWhen(e.date_time), `${e.goingCount} going`, e.pendingCount ? `${e.pendingCount} pending` : null]
+                            : [
+                                formatWhen(e.date_time),
+                                `${e.goingCount} going`,
+                                e.pendingCount ? `${e.pendingCount} pending` : null,
+                                // Reminder: the place still needs adding.
+                                isPlaceTbc(e.location) ? 'Place TBC' : null,
+                              ]
                                 .filter(Boolean)
                                 .join(' · ')
                         }
@@ -356,7 +399,9 @@ export default function HomeScreen() {
               >
                 {feed === null && <ActivityListSkeleton />}
                 {feed?.length === 0 && (
-                  <Text variant="body" tone="muted">When people you follow host or join public events, it shows up here.</Text>
+                  <Text variant="body" tone="muted">
+                    Friend requests show up here, and so does what your friends and the orgs you follow are up to.
+                  </Text>
                 )}
                 {feed?.map((item) => {
                   const key = feedKey(item);
@@ -371,10 +416,56 @@ export default function HomeScreen() {
                       <ActivityRow
                         time={timeAgo(item.at)}
                         thumbUrl={item.thumb}
-                        thumbShape={item.verb === 'followed' ? 'circle' : 'rounded'}
-                        onPress={item.event_id ? () => openEvent(item.event_id!) : undefined}
+                        thumbShape={isPersonItem(item) ? 'circle' : 'rounded'}
+                        onPress={
+                          item.event_id
+                            ? () => openEvent(item.event_id!)
+                            : item.target_user_id
+                              ? () => router.push(profileHref(item.target_user_id!))
+                              : undefined
+                        }
+                        actions={
+                          item.verb === 'photos' ? (
+                            <Button
+                              label="Review"
+                              size="sm"
+                              onPress={() =>
+                                router.push({ pathname: '/events/[id]', params: { id: item.event_id!, review: '1' } })
+                              }
+                            />
+                          ) : item.verb === 'request' && (
+                            <>
+                              <Button
+                                label="Accept"
+                                size="sm"
+                                onPress={() => answerRequest(item, true)}
+                                disabled={busyRequest === item.actor_id}
+                              />
+                              <Button
+                                label="Decline"
+                                variant="secondary"
+                                size="sm"
+                                onPress={() => answerRequest(item, false)}
+                                disabled={busyRequest === item.actor_id}
+                              />
+                            </>
+                          )
+                        }
                       >
-                        <Bold>{item.actor_name}</Bold> {verbText[item.verb]} <Bold>{item.target}</Bold>
+                        {item.verb === 'photos' ? (
+                          photosText(item)
+                        ) : (
+                          <>
+                            <Bold onPress={() => router.push(profileHref(item.actor_id))}>{item.actor_name}</Bold>{' '}
+                            {feedVerb(item)}
+                          </>
+                        )}
+                        {!!item.target && (
+                          <>
+                            {' '}
+                            <Bold>{item.target}</Bold>
+                          </>
+                        )}
                       </ActivityRow>
                     </View>
                   );
@@ -402,7 +493,7 @@ export default function HomeScreen() {
                 {shownInvites === null && <InviteCardSkeleton />}
                 {shownInvites?.length === 0 && <Text variant="body" tone="muted">No invites waiting for a reply.</Text>}
                 {!!shownInvites?.length && (
-                  <SlidePager height="content" onPullBack={goToEvents} onIndexChange={setInviteIndex}>
+                  <SlidePager height="remaining" onPullBack={goToEvents} onIndexChange={setInviteIndex}>
                     {shownInvites.map((i) => (
                       <InviteCard
                         key={i.event_id}
@@ -415,7 +506,7 @@ export default function HomeScreen() {
                         when={formatWhen(i.date_time)}
                         where={i.location}
                         rsvpBy={i.rsvp_by}
-                        status={i.my_status}
+                        status={i.my_status === 'maybe' ? null : i.my_status}
                         busy={busyInvite === i.event_id}
                         onAccept={() => reply(i, 'yes')}
                         onDecline={() => reply(i, 'no')}

@@ -42,6 +42,8 @@ export type EventSocial = {
   my_waitlist_rank: number;
   rsvp_open: boolean;
   has_questions: boolean;
+  /** The host approves each guest (and didn't invite you directly): "Ask to join". */
+  needs_approval: boolean;
 };
 
 /** Counts, "people you follow going" and your own RSVP — null if you can't see the event. */
@@ -58,13 +60,13 @@ export async function loadParticipants(eventId: string): Promise<FriendGoing[]> 
   return (data as unknown as FriendGoing[]) ?? [];
 }
 
-/** "Rachel, Dev + 6 you follow are going" / "43 going". */
-export function socialLine(social: EventSocial) {
+/** "Rachel, Dev + 6 you follow are going" / "43 going" — or "went" once it's over. */
+export function socialLine(social: EventSocial, ended = false) {
   const names = social.followed_going.slice(0, 2).map((p) => p.name.split(' ')[0]);
   const others = social.followed_going_count - names.length;
-  if (names.length) {
-    return `${names.join(', ')}${others > 0 ? ` + ${others} you follow` : ''} ${social.followed_going_count === 1 ? 'is' : 'are'} going`;
-  }
+  const verb = ended ? 'went' : social.followed_going_count === 1 ? 'is going' : 'are going';
+  if (names.length) return `${names.join(', ')}${others > 0 ? ` + ${others} you follow` : ''} ${verb}`;
+  if (ended) return social.going_count ? `${social.going_count} went` : 'No one went';
   return social.going_count ? `${social.going_count} going` : 'Be the first to say yes';
 }
 
@@ -208,3 +210,33 @@ export function missingAnswers(questions: GuestQuestion[], answers: Answers) {
     return q.type === 'short' ? !a?.text.trim() : !a?.optionIds.length;
   }).length;
 }
+
+/** Host approval: accept (going, or the waitlist if full) or decline someone's request. */
+export async function respondToJoinRequest(eventId: string, userId: string, accept: boolean): Promise<void> {
+  const { error } = await supabase.rpc('respond_to_join_request', { p_event: eventId, p_user: userId, p_accept: accept });
+  if (error) throw error;
+  markDataChanged();
+}
+
+/** Host: nudge everyone invited who hasn't replied. Returns how many were reminded. */
+export async function remindPending(eventId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('remind_pending', { p_event: eventId });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
+/** Host: remind one person who was invited and hasn't replied (no limit). */
+export async function remindGuest(eventId: string, userId: string) {
+  const { error } = await supabase.rpc('remind_guest', { p_event: eventId, p_user: userId });
+  if (error) throw error;
+}
+
+/** Host approving each guest: move someone from the waitlist to going (needs a free spot). */
+export async function letInFromWaitlist(eventId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc('let_in_from_waitlist', { p_event: eventId, p_user: userId });
+  if (error) throw error;
+  markDataChanged();
+}
+
+/** What a guest sees once a request was declined, or wasn't answered in time. */
+export const requestNotAcceptedText = (title: string) => `Your request for ${title} wasn't accepted`;

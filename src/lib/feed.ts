@@ -2,26 +2,46 @@ import { supabase } from './supabase';
 
 export type FeedItem = {
   at: string;
-  verb: 'going' | 'hosting' | 'followed';
+  /**
+   * request = someone asked you to be friends; photos = guests added photos to an event
+   * you host, waiting for your review. Both are always listed first, with buttons.
+   */
+  verb: 'going' | 'hosting' | 'followed' | 'friends' | 'accepted' | 'request' | 'photos';
   event_id: string | null;
-  /** Event title, or the followed person's name. */
-  target: string;
-  /** Event cover, or the followed person's avatar. */
+  /** Event title, or the other person's / org's name (empty for request / accepted). */
+  target: string | null;
+  /** Event cover, or a profile photo. */
   thumb: string | null;
   target_user_id: string | null;
   actor_id: string;
   actor_name: string;
   actor_avatar_url: string | null;
+  /** photos: how many are waiting for review. */
+  count: number | null;
 };
 
 export const verbText: Record<FeedItem['verb'], string> = {
   going: 'is going to',
   hosting: 'is hosting',
   followed: 'followed',
+  friends: 'is now friends with',
+  accepted: 'accepted your friend request',
+  request: 'wants to be friends',
+  photos: 'added photos to',
 };
 
+/** Photos items aren't credited to one person (several guests may have added them). */
+export const photosText = (f: FeedItem) =>
+  f.count && f.count > 1 ? `${f.count} new photos to review on` : '1 new photo to review on';
+
+/** The verb after the person's name (not used for photos items: see photosText). */
+export const feedVerb = (f: FeedItem) => verbText[f.verb];
+
+/** Rows about people (round photo, tap opens their profile) rather than events. */
+export const isPersonItem = (f: FeedItem) => !f.event_id;
+
 /**
- * What people you follow are up to. "Going" covers public events only; private
+ * Friend requests, then what your friends and the orgs you follow are up to. "Going" covers public events only; private
  * events never appear unless you can see them yourself (enforced in the database).
  */
 export async function loadFeed(limit = 30): Promise<FeedItem[]> {

@@ -1,16 +1,14 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Input, Screen, SegmentedControl, StepProgress, Text } from '@/components';
 import { signOut, useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { cleanUsername, useUsernameCheck, usernameMessage } from '@/lib/username';
 import { spacing } from '@/theme/tokens';
 
 type AccountType = 'individual' | 'org';
-type UsernameStatus = 'idle' | 'invalid' | 'checking' | 'taken' | 'available';
-
-const USERNAME_PATTERN = /^[a-z0-9_.]{3,20}$/;
 
 /** Onboarding 1 of 3 (design 10a): who you are and your handle. */
 export default function AccountStep() {
@@ -20,23 +18,10 @@ export default function AccountStep() {
   const [accountType, setAccountType] = useState<AccountType>(profile?.account_type ?? 'individual');
   const [name, setName] = useState(profile?.name ?? '');
   const [username, setUsername] = useState(profile?.username ?? '');
-  const [status, setStatus] = useState<UsernameStatus>('idle');
+  const [status, setStatus] = useUsernameCheck(username, userId, profile?.username);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
-
-  // Live availability check, debounced so we don't query on every keystroke.
-  useEffect(() => {
-    if (!username) return setStatus('idle');
-    if (!USERNAME_PATTERN.test(username)) return setStatus('invalid');
-    if (username === profile?.username) return setStatus('available');
-    setStatus('checking');
-    const timer = setTimeout(async () => {
-      const { data } = await supabase.from('users').select('id').eq('username', username).maybeSingle();
-      setStatus(data && data.id !== userId ? 'taken' : 'available');
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [username, userId, profile?.username]);
 
   const ready = name.trim().length > 0 && status === 'available';
 
@@ -58,13 +43,7 @@ export default function AccountStep() {
     router.push('/profile');
   };
 
-  const usernameMessage = {
-    idle: undefined,
-    invalid: '3–20 characters: lowercase letters, numbers, _ and .',
-    checking: 'Checking…',
-    taken: 'That one is taken',
-    available: 'Available',
-  }[status];
+  const message = usernameMessage[status];
 
   return (
     <Screen>
@@ -98,12 +77,12 @@ export default function AccountStep() {
           label="Username"
           prefix="@"
           value={username}
-          onChangeText={(v) => setUsername(v.toLowerCase().replace(/\s/g, ''))}
+          onChangeText={(v) => setUsername(cleanUsername(v))}
           autoCapitalize="none"
           autoCorrect={false}
-          success={status === 'available' ? usernameMessage : undefined}
-          error={status === 'invalid' || status === 'taken' ? usernameMessage : undefined}
-          hint={status === 'checking' ? usernameMessage : undefined}
+          success={status === 'available' ? message : undefined}
+          error={status === 'invalid' || status === 'taken' ? message : undefined}
+          hint={status === 'checking' ? message : undefined}
         />
       </View>
 

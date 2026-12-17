@@ -7,6 +7,7 @@ import { Button } from '../Button';
 import { Card } from '../Card';
 import { Chip } from '../Chip';
 import { ChoiceMarker } from '../ChoiceMarker';
+import { Icon } from '../Icon';
 import { IconButton } from '../IconButton';
 import { Input } from '../Input';
 import { Text } from '../Text';
@@ -33,12 +34,12 @@ export function QuestionEditor({ question, onChange, onDelete }: Props) {
               size="sm"
               value={question.text}
               onChangeText={(text) => update({ text })}
-              placeholder="Question"
+              placeholder="Type your question"
               accessibilityLabel="Question"
             />
           </View>
           <IconButton
-            icon={<Text variant="label" tone={question.hasPhoto ? 'accent' : 'muted'}>▣</Text>}
+            icon={<Icon name={{ ios: 'camera', android: 'photo_camera' }} size="sm" tone={question.hasPhoto ? 'accent' : 'muted'} />}
             onPress={() => update({ hasPhoto: !question.hasPhoto })}
             accessibilityLabel={question.hasPhoto ? 'Remove question photo' : 'Add question photo'}
             variant="bordered"
@@ -78,7 +79,7 @@ export function QuestionEditor({ question, onChange, onDelete }: Props) {
                       onChangeText={(label) =>
                         update({ options: options.map((o, j) => (j === i ? { ...o, label } : o)) })
                       }
-                      placeholder="Option"
+                      placeholder={`Option ${i + 1}`}
                       accessibilityLabel={`Option ${i + 1}`}
                     />
                   </View>
@@ -102,7 +103,7 @@ export function QuestionEditor({ question, onChange, onDelete }: Props) {
                 label="+ Add option"
                 variant="outline"
                 size="sm"
-                onPress={() => update({ options: [...options, newOption('New option')] })}
+                onPress={() => update({ options: [...options, newOption('')] })}
               />
             </View>
           </View>

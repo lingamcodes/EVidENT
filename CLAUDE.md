@@ -1,7 +1,11 @@
-# Evident — CLAUDE.md
+# Evlore — CLAUDE.md
 
 Read this file at the start of every session. It reflects locked product and
 technical decisions — do not deviate from scope without asking first.
+
+**Two people build Evlore** (renamed from Evident on 2026-12-11; code, project and
+database names still say evident/evIDent and stay that way). Also read `docs/team-notes.md` (current state, working
+agreements, past decisions and quirks) and, for a fresh laptop, `docs/dev-setup.md`.
 
 ## Product
 
@@ -26,26 +30,49 @@ copy or onboarding with it.
 1. Org profile & event management
 2. Event creation
 3. RSVP management
-4. PayNow integration — QR/deep-link generation ONLY. Not payment
-   processing. Not reconciliation. Platform takes no cut.
+4. ~~PayNow integration~~ — scrapped on 2026-12-15 (Isaac). The old events.paynow_*
+   columns were dropped (2026-12-15); don't build payment processing. Instead (2026-12-15): an optional
+   **How to pay** — the amount (events.cost, public) plus details / a PayNow QR photo that
+   only the host and guests CONFIRMED going see (event_payments), and an "I've paid" tick
+   (rsvps.paid_at). Nothing is paid or checked through Evlore.
 5. Announcements-only event page — no comment thread, no in-app chat
 6. Post-event photo/video upload → auto-sync to uploader's profile
 7. Profile memory timeline
 8. Org public event history
 
+Brought in on 2026-12-14 (both founders): **Explore tab** — search people, orgs and
+public events, "On this week" (public events in the next 7 days) and orgs to follow.
+Public, published events only; no map or geographic discovery (src/lib/explore.ts,
+get_suggested_orgs).
+Extended on 2026-12-15 (Isaac; Danzel to confirm): filter chips (This weekend, Free and
+12 fixed **categories**), a rules-based **"For you"** row that always says why (friends
+going, hosts you follow, categories of events you went to — get_explore_events; NOT AI),
+"On this week" as a carousel split by day, and orgs to follow with a reason. Categories
+are ticked automatically from words in the title / notes / place (fixed word lists in
+src/lib/categories.ts, no AI); the host can change them (max 3) and add up to 3 tags of
+their own (existing tags suggested first). Tapping a category/tag on an event opens
+Explore filtered by it.
+
 ## Explicitly out of scope — do not add even if it seems natural
 
 - In-app chat / comments on events (deferred, should-have for a later
   version)
-- Island map / geographic discovery
-- Followers-only event visibility gating and follow-request approval flow
-  (schema is reserved — see Data model — but no UI or logic in MVP)
+- Island map / geographic discovery (the Planner map of YOUR events is in, 2026-12-02;
+  discovering others' events on a map is not)
+- Followers-only event visibility ('followers' is reserved — see Data model).
+  (Friend requests + private profiles WERE brought into scope on 2026-12-02.)
 - Ticketing or payment processing beyond PayNow request links
 - Any platform take-rate logic
 - Web app (mobile only)
 - Analytics dashboard for organisers
-- AI-generated event suggestions or photo curation
-- Third-party calendar sync
+- AI-generated event suggestions or photo curation (the rules-based "For you" and
+  word-list categories above are not AI and are in scope)
+- Third-party calendar sync. (Brought in on 2026-12-02: "Add to calendar" — the phone's
+  own add-event sheet, a one-off copy — and an on-device clash warning before "I'm
+  going"; plus a Planner "Sync" button that copies hosting/going events one way into
+  an "Evlore" calendar on the phone (adds, updates, removes; event↔phone mapping kept
+  on the phone). src/lib/calendar.ts, nothing uploaded. Planned for v2: friends see when
+  you're free — opt-in, busy blocks only, no titles — and live calendar feeds.)
 
 ## Stack
 
@@ -66,41 +93,120 @@ copy or onboarding with it.
 users
   id, email, name, avatar_url, account_type ('individual' | 'org'), created_at,
   username (unique, lowercase), bio (≤120), city, has_password, onboarded_at,
-  last_seen_friends_at, last_seen_invites_at   -- Home badge watermarks (private)
-  -- avatars in Storage bucket 'avatars' at <user_id>/avatar.jpg (512px JPEG)
+  last_seen_friends_at, last_seen_invites_at,  -- Home badge watermarks (private)
+  instagram, linkedin,  -- optional social links: handle / full linkedin.com URL (checked);
+               --   icons on the profile, readable like bio
+  is_private   -- private profile: others see only shared friends/events; "going"
+               --   activity shows only to people they follow back
+  -- avatar_url = profile photo. Storage bucket 'avatars' at <user_id>/avatar.jpg
+  --   (512px JPEG)
+  -- rows hidden between blocked pairs (users select policy)
   -- column grants: others can read only id, name, username, avatar_url, bio, city,
-  --   account_type, created_at, onboarded_at. Own full row (email, has_password)
+  --   account_type, created_at, onboarded_at, is_private, instagram, linkedin. Own full row (email, has_password)
   --   via RPC get_my_profile(). Users may update only name, username, avatar_url,
-  --   bio, city, account_type, has_password, onboarded_at; account_type and
-  --   onboarded_at are locked after onboarding (trigger guard_user_update).
+  --   bio, city, account_type, has_password, onboarded_at, is_private, instagram, linkedin;
+  --   account_type and onboarded_at are locked after onboarding (trigger guard_user_update).
   --   New columns must be added to these grants explicitly.
 
 follows
   id, target_id (→users), follower_id (→users),
   status ('pending' | 'accepted' | 'rejected'), created_at, decided_at
-  -- schema only, no gating logic built in MVP
+  -- people are FRIENDS (request → accept, like LinkedIn); orgs are FOLLOWED (instant).
+  --   Request = 'pending' row; accepting adds the mirror row, so a friendship is two
+  --   'accepted' rows ("people I follow" queries must filter status = 'accepted').
+  --   Declining deletes the request (asker sees "Add friend" again; 'rejected'
+  --   is unused). Removing either side
+  --   removes both. Asking someone who asked you accepts theirs. Rules live in
+  --   triggers (private.before_follow / after_follow_*); writes only via RPCs
+  --   follow_user, unfollow_user, respond_to_request; rows readable by the two parties.
+  --   private.relation(me, other) → 'me'|'friends'|'following'|'requested'|'incoming'|'none'
+  -- profiles: get_profile(user), get_profile_events(user, 'upcoming'|'past')
+  --   (hosted + going; private profiles show others only shared events),
+  --   past rows carry 'went' {count, faces}: faces = everyone if you went, else
+  --   your friends/follows + the host (private.event_went),
+  --   get_followers(user) (private: mutual friends only). Requests appear at the
+  --   top of get_home_feed (verb 'request').
+
+blocks                     -- either side blocking hides both from each other
+  blocker_id (→users), blocked_id (→users), created_at
+  -- enforced via public.is_blocked_between(a, b) (answers only for the caller's
+  --   own pairs) in can_view_event, follows/invites insert, feed, invites,
+  --   participants, profiles, followers. Blocking removes follows both ways and
+  --   the blocked person's RSVPs/invites on the blocker's events (waitlist promoted)
+
+reports                    -- insert-only for users; reviewed in the dashboard
+  id, reporter_id, target_user_id | target_event_id, reason, details,
+  status ('open' | 'reviewed' | 'actioned'), created_at   -- max 20/day/person
+
+-- delete_my_account(): deletes the caller's auth user → cascades everything;
+--   the app removes their Storage files first (SQL can't delete storage objects)
 
 events
   id, host_id (→users), title, description, date_time, location,
   cover_image, capacity, visibility ('public' | 'followers' | 'private'),
-  paynow_amount, paynow_reference, external_chat_link, created_at,
+  external_chat_link, created_at,
   ends_at, rsvp_by, map_link, status ('draft' | 'published'),
-  allow_guest_invites, invite_code (unique), updated_at
+  allow_guest_invites, invite_code (unique), updated_at, approve_guests,
+  categories (text[] of the 12 keys, ≤ 3), tags (text[], host's own, lowercase ≤ 24 chars, ≤ 3),
+  cost (numeric, public amount; null / 0 = no amount. "Free" in Explore = no amount AND no
+  event_payments row)
+  -- categories/tags: public events only (the app saves [] for private). Suggested from the
+  --   title/notes/place by src/lib/categories.ts; checks on the table enforce the limits.
+  --   Explore reads them via get_explore_events(from, to, categories, tag, free, order),
+  --   tag suggestions via get_popular_tags(prefix).
+  -- invite_code is NOT readable directly: column grants on events list every other
+  --   column (new events columns must be added to that grant, and never select '*'
+  --   from events). Read it via get_invite_code(event) — host, or guests allowed to
+  --   invite. Hosts can reset it: reset_invite_code(event).
+  -- raising capacity moves the waitlist up (approve_guests off); with approval on they
+  --   stay waitlisted and the host lets them in (let_in_from_waitlist)
   -- MVP uses 'public' and 'private' only; 'followers' reserved for v2
+  -- location_type 'place' | 'online': a place needs a location to publish; "TBC"/"TBA"
+  --   typed as the place = not known yet (isPlaceTbc: no pin, host reminders). Online
+  --   stores location = 'Online'. Online links live
+  --   in event_links (readable by host + confirmed guests only). location_updated_at is
+  --   set when a published event's place changes ("Updated" for guests).
+  -- location_lat / location_lng: exact spot (both or neither), found by the phone's
+  --   geocoder from `location` in the event form (draggable pin; src/components/
+  --   event-form/LocationPicker.tsx). Used by the Planner map and Directions.
   -- description = "Additional notes"; capacity null = unlimited
   -- saved via RPC save_event(p_event, p_questions) in one transaction
-  -- cover photos: Storage bucket 'event-covers' at <user_id>/<ts>.jpg (1600px JPEG)
+  -- cover photos: Storage bucket 'event-covers' at <user_id>/<ts>.m.jpg (1600px JPEG)
+  -- thumbnails (since 2026-12-16): covers, album and memory photos are saved as <name>.m.jpg
+  --   with a 480px copy <name>.t.jpg beside it (uploaded first). Grids show thumbOf(url)
+  --   (src/lib/images.ts); older <name>.jpg files have no copy and show full size. Deleting a
+  --   photo deletes both (withThumbPath).
 
 event_invites              -- who can see/join a private event
   id, event_id (→events), invitee_id (→users), invited_by (→users), created_at
-  -- who may insert (can_invite_to_event): host; confirmed-going guests of PUBLIC
-  --   events; on PRIVATE events with allow_guest_invites, invited/RSVPed guests
+  -- who may insert (can_invite_to_event): host; guests CONFIRMED going (not just invited
+  --   or waitlisted) of PUBLIC events, and of PRIVATE events with allow_guest_invites
   -- invite links: join_event_by_code(code); public preview: get_invite_preview(code)
   --   (title, host, when, where, cover — never guests or media)
 
+app_config                 -- one row: min_version ("Please update" screen, src/lib/appVersion.ts)
+  -- readable by everyone, writable by nobody through the API; raise it in the SQL editor
+  --   only when old apps would break.
+
+event_payments             -- How to pay (optional): only the host + guests confirmed going read it
+  event_id (pk →events), details (≤ 300), qr_path, updated_at
+  -- saved by save_event (p_event.payment = {details, qr_path} | null). qr_path is in the
+  --   PRIVATE Storage bucket 'event-payments' at <host_id>/<event_id>-<ts>.jpg; the file is
+  --   readable by whoever can read the row (signed URLs, never public links).
+
 rsvps
   id, event_id (→events), user_id (→users),
-  status ('yes' | 'no' | 'maybe'), waitlist_position, created_at, updated_at
+  paid_at ("I've paid": mark_paid(event, paid) by a guest going; set_guest_paid(event,
+  user, paid) by the host),
+  status ('yes' | 'no' | 'requested' | 'refused'; 'maybe' is refused by a check since
+  2026-12-14), waitlist_position, created_at, updated_at
+  -- host approval (events.approve_guests, on by default; "Approve each guest" in the form):
+  --   "Ask to join" / the questionnaire makes a 'requested' row (no spot, answers kept).
+  --   People the host invited directly skip it (private.needs_approval). The host answers
+  --   with respond_to_join_request: accept → going (waitlist if full), decline → 'refused'
+  --   (can't ask again). Requests close at RSVP-by / start; unanswered ones read like a
+  --   decline ("Your request for X wasn't accepted this time"). Turning approval off lets
+  --   everyone waiting in. Notifications: join_requests (host), request_accepted/declined.
   -- written ONLY via RPC set_rsvp(event, status|null): visibility, RSVP-by,
   --   start time, capacity → waitlist (waitlist_position), auto-promotion.
   --   Guests can't insert/update/delete directly; hosts may update/delete.
@@ -112,18 +218,72 @@ rsvps
   -- other people's RSVPs are never readable directly; counts/feeds come from
   --   get_event_social, get_my_going, get_my_invites, get_home_feed
   --   (feed "is going to" = PUBLIC events only until a privacy setting exists)
-  -- full participant list: get_event_participants(event) — only for confirmed
-  --   going guests (not waitlisted) and the host; everyone else gets []
+  -- Planner tab (design 7a): Calendar + Map (your events, one date at a time — not discovery):
+  --   get_planner(from, to) → your events with status hosting | going | waitlist | invited
+  -- full participant list: get_event_participants(event) — for confirmed
+  --   going guests (not waitlisted), the host, and anyone invited (before they reply,
+  --   since 2026-12-15); everyone else gets []
 
 media
   id, event_id (→events), uploader_id (→users),
   type ('photo' | 'video'), url, thumbnail_url, created_at
+  -- PRIVATE FILES (2026-12-16): bucket 'event-media' is private. url keeps its
+  --   ".../object/public/event-media/<path>" form as the photo's id; the app shows it via a
+  --   1-hour signed link (components/PhotoImage, src/lib/signedUrls.ts). Storage read rule:
+  --   public.can_read_event_media(name) = uploader, or anyone who sees the album photo
+  --   (media rules) / the memory post (profile_events, not hidden). Never show event photos
+  --   with expo-image directly. Covers and avatars stay public buckets.
+  -- the event's shared album (event page "Photos"; src/lib/media.ts): added by the
+  --   host + guests confirmed going, any time; url must be in the
+  --   uploader's own folder of Storage bucket 'event-media'; max 100/person/event.
+  --   Readable with the event (minus blocked uploaders). Removed by the uploader or
+  --   the host. Shows on attendees' Archive posts by default (memories).
+  -- reviewed_at: guests' photos go live at once but start unreviewed; the host gets a
+  --   'photos' item at the top of the Home feed (+ a notifications row 'photos_added'
+  --   for push later) and reviews them on the event page: Keep (keep_event_photos)
+  --   or Delete. The host's own uploads are reviewed automatically (trigger).
 
-announcements
+memories                   -- "Edit memory" (··· on your own Archive posts, hosted or went)
+  user_id, event_id, hidden, deleted, photos (text[] of chosen URLs in order;
+  null = default), updated_at
+  -- deleted ("Delete from my archive" / host Delete once started, via
+  --   delete_from_archive; undone from Settings → Your events via restore_to_archive,
+  --   which lists everything you hosted/went to: get_my_all_events): gone from YOUR profile, Archive and counts; the event,
+  --   album, others' memories and your own photos stay (so a restore is complete). Events can't be deleted for everyone once started.
+  --   Once started, a published event's start is locked and it can't go back to draft
+  --   (trigger lock_started_event); its end time can still change.
+  -- photos per person per event: album + post-only ≤ 50 (my_event_photo_count);
+  --   a post shows ≤ 20 (save_memory). Choices order (private.memory_choices): the cover,
+  --   then your own photos newest first, then others' newest first; a post never edited
+  --   shows the first 20; new uploads past 20 wait unticked in Edit memory.
+  --   Leaving an event deletes your album photos (trigger).
+  -- hidden: others don't see the post or count it; the owner sees it tagged.
+  -- writes only via save_memory(event, hidden, photos); popup data via get_memory(event)
+  -- choices = cover + your memory_photos + shared album (private.memory_choices)
+
+memory_photos              -- your OWN photos of an event: only on your post, never the
+  id, user_id, event_id, url, created_at   -- shared album.
+  -- removed via delete_memory_photo(event, url) (app deletes the file)
+  -- added via add_memory_photo(event, url) after uploading to Storage bucket
+  --   'event-media' at <user_id>/<event_id>-<ts>-<n>.jpg (1600px JPEG)
+
+announcements              -- host updates on the event page (src/lib/announcements.ts)
   id, event_id (→events), posted_by (→users), content, created_at
+  -- readable by anyone who can see the event; only the host posts/deletes.
+  --   content 1–1000 chars (check), ≤ 50 per event (trigger); only content is updatable.
+  --   Posting notifies guests confirmed going ('announcement' notifications).
 
 notifications
   id, user_id (→users), type, related_event_id, read (boolean), created_at
+  announcement_id (→announcements, cascade)
+  -- written by triggers / definer functions only: 'photos_added' (one unread row per
+  --   hosted event while guest photos await review), 'announcement' (a host's update),
+  --   'join_requests' (one unread row per hosted event while requests wait),
+  --   'request_accepted' / 'request_declined', 'invite_accepted' (to the host when an invitee
+  --   gets a spot; actor_id = who), 'reminder' (host's Remind button for
+  --   invitees who haven't replied: remind_pending = Remind all, remind_guest = one person; no limit, one unread per person). Shown on the
+  --   Notifications screen (bell on Home, dot when unread; src/lib/notifications.ts).
+  --   Users may only update `read`. Push provider still undecided.
 
 seen_items                 -- Home badges: items viewed since the watermark (own rows only)
   user_id (→users), kind ('friends' | 'invites'), item_key, seen_at
@@ -201,12 +361,18 @@ Account linking: if a user signs up via email/password and later logs in
 via Google/Apple using the same email, MERGE into a single account/user
 row rather than creating a duplicate. Same identity, multiple auth methods.
 
+## Decided
+- Push notifications: **Expo Push** (decided 2026-12-15). Not built yet — needs a
+  development build (real push doesn't work in Expo Go). Plan: store device tokens,
+  send each new `notifications` row to the phone from Supabase.
+
 ## Open items not yet resolved (do not assume — ask)
 
-- PayNow implementation approach (SGQR generation library vs. other) —
-  not yet confirmed buildable without a banking partnership
-- Push notification provider (Expo push vs. OneSignal)
-- Media compression approach before upload
+- (none right now)
+
+Resolved: **media compression** (2026-12-17) — photos are re-saved on the phone as 1600px
+JPEG (quality 0.75; covers cropped square) with a 480px copy for grids (src/lib/images.ts),
+then uploaded. No server-side processing.
 
 ## Styling rules
 - All colours, font sizes, spacing, radii come from src/theme/tokens.ts. No hex codes or magic numbers anywhere else.

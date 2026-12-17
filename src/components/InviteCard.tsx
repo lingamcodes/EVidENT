@@ -8,7 +8,7 @@ import { Button } from './Button';
 import { CoverImage } from './CoverImage';
 import { Text } from './Text';
 
-type Status = 'yes' | 'maybe' | 'no' | null;
+type Status = 'yes' | 'no' | 'requested' | 'refused' | null;
 
 type Props = {
   inviterName: string;
@@ -33,8 +33,10 @@ type Props = {
 
 const resultText: Record<Exclude<Status, null>, string> = {
   yes: "You're going",
-  maybe: 'You said maybe',
   no: 'You declined',
+  // Events where the host approves each guest.
+  requested: 'Requested · waiting for the host',
+  refused: "Your request wasn't accepted",
 };
 
 /** Home "Invites" card (design 6b): who invited you, when/where, Accept · Decline, then Undo. */
@@ -59,7 +61,7 @@ export function InviteCard({
   const deadline = rsvpBy ? rsvpDeadline(rsvpBy) : null;
 
   // Everything flush left: inviter (face the size of the text), title, friends' faces.
-  const heading = (onPhoto: boolean) => (
+  const heading = (onPhoto: boolean, showTitle = true) => (
     <View style={styles.heading}>
       <View style={styles.inviterRow}>
         <Avatar name={inviterName} uri={inviterAvatarUrl} size="inline" />
@@ -69,9 +71,11 @@ export function InviteCard({
           </Text>
         </View>
       </View>
-      <Text variant="heading" tone={onPhoto ? 'onOverlay' : 'default'} numberOfLines={2}>
-        {title}
-      </Text>
+      {showTitle && (
+        <Text variant="heading" tone={onPhoto ? 'onOverlay' : 'default'} numberOfLines={2}>
+          {title}
+        </Text>
+      )}
       {friendsGoing.length > 0 && (
         <AvatarStack
           people={friendsGoing}
@@ -93,13 +97,10 @@ export function InviteCard({
         </View>
       )}
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${inviterName} invites you to ${title}`}>
-        {coverUrl ? (
-          <CoverImage uri={coverUrl} rounded={false}>
-            <View style={styles.overlay}>{heading(true)}</View>
-          </CoverImage>
-        ) : (
-          <View style={styles.plainHeading}>{heading(false)}</View>
-        )}
+        {/* No cover photo: the title is the cover, so the band skips it. */}
+        <CoverImage uri={coverUrl ?? null} rounded={false} title={title}>
+          <View style={styles.overlay}>{heading(true, !!coverUrl)}</View>
+        </CoverImage>
         <View style={styles.details}>
           <View style={styles.flex}>
             <Text variant="eyebrow">When</Text>
@@ -141,7 +142,9 @@ export function InviteCard({
       ) : (
         <View style={[styles.actions, styles.result]}>
           <Text variant="label" tone={status === 'yes' ? 'success' : 'muted'}>{resultText[status]}</Text>
-          <Button label="Undo" variant="ghost" size="sm" onPress={onUndo} disabled={busy} />
+          {status !== 'refused' && (
+            <Button label={status === 'requested' ? 'Cancel' : 'Undo'} variant="ghost" size="sm" onPress={onUndo} disabled={busy} />
+          )}
         </View>
       )}
     </View>
@@ -169,7 +172,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md + 2,
     backgroundColor: colors.overlay,
   },
-  plainHeading: { paddingTop: spacing.md + 2, paddingHorizontal: spacing.md + 2 },
   heading: { alignItems: 'flex-start', gap: spacing.xs },
   inviterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   shrink: { flexShrink: 1 },

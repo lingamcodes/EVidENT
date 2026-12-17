@@ -18,13 +18,14 @@ live in `pre-launch-checklist.md` instead.
 - [ ] "**Remind**" pending guests (11a guest list)
 - [ ] Notify invitees when they're invited to a private event
 
-## With profiles (3b org / 3c personal)
-- [ ] "followed" feed items link to the person's / org's profile
-- [ ] Host name on event pages links to their profile (already tappable — `openHostProfile`
-      in src/app/events/[id].tsx shows "coming soon"; point it at the profile route)
-- [ ] "See all" on Home's Your events
-- [ ] Settings screen: change password, sign out, delete account (store requirement),
-      edit profile, individual ↔ org switch (locked after onboarding today)
+## With profiles (3b org / 3c personal) — built 2026-12-01
+- [x] "followed" feed items link to the person's / org's profile
+- [x] Host name on event pages links to their profile
+- [x] "See all" on Home's Your events
+- [x] Settings screen: change password, sign out, delete account, edit profile
+- [ ] Individual ↔ org switch (locked after onboarding today) — decide if needed
+- [ ] Notification preferences in Settings (with notifications)
+- [ ] In-app review screen for reports (today: Supabase dashboard → `reports` table)
 
 ## With Explore (8a)
 - [ ] "**Suggested to invite**" in the host's guest list (11a)
@@ -34,5 +35,6 @@ live in `pre-launch-checklist.md` instead.
 - [ ] **Add to calendar** (4c/4e/11a) — CLAUDE.md lists calendar sync as out of scope;
       decide whether a one-off "add this event" counts
 - [ ] **Reset invite link** (new invite code) — forwarded links can't be revoked today
-- [ ] Payments section in the event form (PayNow approach still open)
+- [x] ~~Payments section~~ — PayNow scrapped; "How to pay" (confirmed guests only, "I've paid" tick) added 2026-12-15
+- [ ] Payment QR files aren't deleted from Storage when the host removes/changes the QR or deletes the event
 - [ ] Raising capacity doesn't auto-promote the waitlist yet

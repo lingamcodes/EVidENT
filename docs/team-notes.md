@@ -1,0 +1,108 @@
+# Team notes
+
+Shared context for everyone working on Evlore, and their Claude Code. `CLAUDE.md` holds
+the locked product and technical rules; this file holds the decisions, working agreements
+and current state that grew out of building it. Update it when something here changes.
+
+## Current state (2026-12-14)
+- `main` = everything through Home / RSVP / responses / Expo SDK 58. **Prod matches `main`.**
+- `profiles` = all newer work, **not merged yet**: profiles, friends + private profiles,
+  block/report, social links, Archive (collage → posts), Edit memory, event photos + host
+  review, Planner (calendar, map, Sync to the phone calendar), Add to calendar + clash
+  warning, place / online events, hosts inviting from the event page, started events locked,
+  and Danzel's Explore tab, Announcements and the rename to **Evlore**.
+  It adds 33 database migrations that so far exist **only on dev**.
+- Plan before merging: ~~migration replay~~ (2026-12-03) → ~~independent review of the
+  branch~~ (2026-12-04) → ~~whole-codebase review + review of Explore/Announcements~~
+  (2026-12-14, approved fixes in; a few items still being decided) → phone test → merge
+  (this updates **prod**, so both of us agree first).
+- **Rename:** the app is called **Evlore** in everything users see. Internal names stay
+  (`evIDent` Expo slug, `evident://` scheme, `evident-dev` project, storage keys) — changing
+  them would break links, sign-in redirects and the Expo project.
+- Dev was reset on 2026-12-03: everyone signs up again on dev; the test accounts are back.
+  (A dev reset keeps Storage, so the buckets must be emptied and deleted first, or the
+  migrations that create them fail.)
+
+## Working together
+- **Branches:** do new work on your own branch off `profiles` (e.g. `danzel/<feature>`),
+  then merge it into `profiles`. Don't commit straight to `main`.
+- **Database changes:** both of us share one dev database. Before writing a migration, say
+  so, so two don't land with clashing changes. Name it with the current timestamp
+  (`YYYYMMDDHHMMSS_name.sql`), run `npm run db:push-dev`, then `npm run db:types`, and commit
+  both. Never edit a migration that's already on `main`.
+- **Shared dev data:** `npm run test:dev` resets the test accounts' data, and a dev reset
+  wipes everything. Warn the other person first.
+- **Merging to `main`** applies migrations to prod immediately. Only with both of us agreeing.
+- **Never** run Supabase CLI commands against prod, or change tables in the dashboard.
+- **Every night after coding:** a security re-check (Supabase advisors + an audit of access
+  rules for what changed) and an independent code review of the day's changes — not the
+  same Claude grading its own work.
+
+## Decisions (and why)
+- **Explore v2 (2026-12-15, Isaac — Danzel please confirm):** "For you" is rules-based,
+  never AI, and every suggestion shows its reason. Categories instead of hashtags: a fixed
+  list of 12, ticked automatically from the title / notes / place (all 12 shown, suggested
+  ones highlighted, host can change, max 3), plus up to 3 of the host's own tags with
+  existing tags suggested first so they don't split. The Explore chips stay the fixed
+  categories. Design: board 4 of the design canvas. Migration
+  `20261215160000_explore_categories` (it also re-creates `get_suggested_orgs` with new
+  columns — pull before touching Explore).
+- **How to pay (2026-12-15):** replaces putting PayNow numbers in the questionnaire (which
+  everyone sees before they're accepted). Optional on the event: an amount (public), plus
+  details / a PayNow QR photo shown only to the host and guests confirmed going (also in the
+  "You're in!" notification), and an "I've paid" tick the host sees in the Guests tab. No
+  payment processing; PayNow integration stays scrapped. "For you" also skips events
+  you're already invited to.
+- **Light mode only** for the MVP. No dark variants or theme switching.
+- **Design source:** the Claude Design deck "Gen Z Event Management Design" (Isaac has the
+  link). Fonts Caprasimo (headings) + Figtree (body); sand / clay / sage palette.
+- **Scope additions** (all noted in `CLAUDE.md`): friends + private profiles, the Planner
+  map of your own events, Add to calendar, the clash warning and calendar Sync. Kept for
+  **v2**: friends seeing when you're free (opt-in, busy blocks only, no titles) and live
+  calendar feeds.
+- **Photos:** stay in Supabase Storage for now. Move event photos to **Cloudflare R2** (no
+  download fees) once download overage reaches ~$100–200/month. A storage clean-up job is
+  on the pre-launch checklist.
+- **Private event photos** (2026-12-16): album + memory photos ('event-media') are private
+  files. The stored addresses didn't change (they're the photo's id); the app turns them
+  into 1-hour signed links (`PhotoImage` / src/lib/signedUrls.ts). Who can open a file =
+  who sees the photo in the app (`can_read_event_media`). Covers and profile photos stay
+  public. Any new screen showing event photos must use `PhotoImage`, not expo-image directly.
+- **Supabase free plan** (both projects): 1 GB storage, 5 GB downloads/month, a few auth
+  emails an hour, pauses after a week idle, no backups. Raise the relevant limit when
+  starting a feature that hits it; move to Pro before launch.
+- **Crash reporting** (EAS Observe) is added when we move from Expo Go to development builds.
+- **Expo:** the project is `@meanddanzel/evIDent` on expo.dev (org `meanddanzel`).
+- **Links in notes** (2026-12-17): no separate group-chat field (built 12-16, removed 12-17).
+  Hosts paste links (WhatsApp group, Google Form…) into the notes; the event page makes
+  them tappable. Notes are visible to everyone who can see the event, so a group link in
+  the notes of a public event is public. There's no guests-only text field (only online
+  links and How to pay are guests-only).
+- **Invite links in Explore search** (2026-12-17): pasting an invite link (or a bare
+  12-character code) into the Explore search bar shows that invitation instead of search
+  results; tapping it opens the invite screen (src/lib/events.ts inviteCodeInSearch).
+- **Thumbnails** (2026-12-16): new photos upload a 480px copy (`.t.jpg`) beside the full one
+  (`.m.jpg`); grids use the copy. Photos from before have none and load full size.
+- **"Please update"** (2026-12-16): `app_config.min_version`; apps older than it show only
+  an update screen. Bump it in the SQL editor only when old apps would break, and bump
+  app.json `version` with every store release. Store links: `EXPO_PUBLIC_IOS_STORE_URL` /
+  `EXPO_PUBLIC_ANDROID_STORE_URL`.
+
+## Quirks worth knowing
+- **Don't run `npx expo lint`** — it installs ESLint into `package.json`.
+- **Sign-in links on dev** (Google, email confirmation, password reset) return to the
+  address in dev's Supabase **Site URL**, which is set to Isaac's laptop
+  (`exp://<his-LAN-IP>:8081`). On another laptop, use email + password. The lasting fix is a
+  development build with the `evident://` scheme.
+- **Expo Go "accounts need to match":** the Expo account in Expo Go must match the one the
+  dev server runs under. Run the server from your own laptop, logged in as yourself.
+- **Test accounts:** `<username>@example.com` / `TestPass123!` — e.g. `racheltan`,
+  `meiling` (hosts Bishan track night), `devkumar`, `hallensemble`, `kopiclub`,
+  `sundownrunners`, `arjunrao`.
+
+## Where things live
+- `CLAUDE.md` — product scope, data model, styling rules (read first).
+- `docs/dev-setup.md` — running the app on your own laptop.
+- `docs/backlog.md` — deferred pieces, grouped by the feature that unlocks them.
+- `docs/pre-launch-checklist.md` — everything to do before real users.
+- `scripts/dev-seed/` — test data and the regression test (`npm run test:dev`).

@@ -248,7 +248,7 @@ export function useGoogleSignIn() {
     try {
       const outcome = await signInWithGoogle();
       if (outcome === 'existing') {
-        showNotice('Welcome back! This Google email already had an Evident account, so you are signed in to it.');
+        showNotice('Welcome back! This Google email already had an Evlore account, so you are signed in to it.');
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Google sign-in failed.');

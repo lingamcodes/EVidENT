@@ -1,5 +1,5 @@
 /**
- * Design tokens — the single source of truth for how Evident looks.
+ * Design tokens — the single source of truth for how Evlore looks.
  * Values come from the "Gen Z Event Management Design" in Claude Design.
  *
  * Rules:
@@ -104,6 +104,10 @@ export const colors = {
 
   overlay: 'rgba(32, 30, 29, 0.72)',
   scrim: 'rgba(46, 43, 37, 0.5)',
+  /** Planner map: the date bar / date list floating over the map (sand, slightly see-through). */
+  backgroundFrosted: 'rgba(245, 234, 216, 0.94)',
+  /** Full-screen photo viewer background. */
+  viewer: 'rgb(18, 17, 16)',
   pressedTint: 'rgba(32, 30, 29, 0.14)',
   pressedAccentTint: 'rgba(198, 113, 57, 0.18)',
 } as const;
@@ -127,6 +131,9 @@ export const layout = {
 
 /* ── Radii ── */
 export const radii = {
+  /** Planner calendar chips / day cells. */
+  chip: 5,
+  cell: 10,
   sm: 8,
   thumb: 14,
   md: 16,
@@ -141,10 +148,16 @@ export const sizes = {
   iconButtonTiny: 26,
   choiceMarker: 17,
   questionPhoto: 96,
+  /** PayNow QR code in the event form and on the event page. */
+  paymentQr: 200,
+  /** Loading placeholder for a profile stat ("12 events attended"). */
+  skeletonStat: 60,
   icon: 19,
   iconSmall: 16,
   iconLarge: 28,
   thumb: 56,
+  /** Plain list rows: the picture on the left (notifications / events). */
+  listThumb: { md: 64, lg: 96 },
   textAreaMinHeight: 90,
   toggle: { width: 38, height: 22, inset: 2 },
   coverImage: 250,
@@ -153,6 +166,23 @@ export const sizes = {
    * shown in a square box everywhere (cards, invites, event page, form, web page).
    */
   coverRatio: [1, 1] as [number, number],
+  /** Edit memory popup: the photo grid scrolls past this height. */
+  memoryGridHeight: 320,
+  /** Planner: smallest height of a day in the month grid, and the colour bar on list rows. */
+  calendarCell: 52,
+  calendarChipPadding: 2,
+  /** Event form: the small map under "Where". */
+  mapPreview: 180,
+  /** Planner map: space kept around pins, and the most the date list / day's events take up. */
+  mapEdgePadding: 60,
+  /** Numbered map pins, and the matching number badge on the event row. */
+  mapPin: 26,
+  /** Planner map legend: the colour dots. */
+  legendDot: 8,
+  mapDatePicker: 280,
+  statusBar: 4,
+  /** Photo carousel page dots (Archive posts). */
+  carouselDot: 6,
   dialogListMax: 238,
   guestListMax: 430,
   paxInput: 84,
@@ -253,6 +283,16 @@ export const typography = {
   tabLarge: { fontFamily: fonts.bodyBold, fontSize: 16 },
   badgeCount: { fontFamily: fonts.bodyBold, fontSize: 11 },
   label: { fontFamily: fonts.bodyBold, fontSize: 14 },
+  /** Plain list rows (Your events, Notifications): bigger than cards' text. */
+  rowTitle: { fontFamily: fonts.bodyBold, fontSize: 17, lineHeight: 21 },
+  rowText: { fontFamily: fonts.body, fontSize: 15, lineHeight: 20 },
+  rowTextStrong: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20 },
+  /** Planner: list row titles, calendar day numbers (today in bold) and the chips under them. */
+  listTitle: { fontFamily: fonts.heading, fontSize: 17, lineHeight: 18 },
+  calendarDay: { fontFamily: fonts.body, fontSize: 11 },
+  calendarToday: { fontFamily: fonts.bodyBold, fontSize: 11 },
+  calendarChip: { fontFamily: fonts.bodyBold, fontSize: 8.5 },
+  statusTag: { fontFamily: fonts.bodyBold, fontSize: 8.5, letterSpacing: 0.7, textTransform: 'uppercase' },
   small: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
   caption: { fontFamily: fonts.body, fontSize: 11, lineHeight: 15 },
   meta: { fontFamily: fonts.body, fontSize: 10.5, lineHeight: 14 },

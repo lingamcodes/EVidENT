@@ -4,7 +4,7 @@ import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatDate, formatTime } from '@/lib/format';
-import { colors, radii, shadows, spacing } from '@/theme/tokens';
+import { colors, opacity, radii, shadows, spacing } from '@/theme/tokens';
 import { Button } from './Button';
 import { Input } from './Input';
 
@@ -21,9 +21,20 @@ type Props = {
   minimumDate?: Date;
   /** Latest selectable day (date mode) or time of day (time mode). */
   maximumDate?: Date;
+  /** Shown but can't be changed (e.g. a started event's start). */
+  disabled?: boolean;
 };
 
 const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
+/** Times are picked in 15-minute steps. */
+const MINUTE_STEP = 15;
+/** `d` moved to the nearest step (`up`: the next step at or after it). */
+const toStep = (d: Date, up = false) => {
+  const r = new Date(d);
+  const m = r.getMinutes() / MINUTE_STEP;
+  r.setMinutes((up ? Math.ceil(m) : Math.round(m)) * MINUTE_STEP, 0, 0);
+  return r;
+};
 /** `time`'s hours and minutes on `day`'s date. */
 const onDay = (day: Date, time: Date) => {
   const d = new Date(day);
@@ -32,16 +43,18 @@ const onDay = (day: Date, time: Date) => {
 };
 
 /** Input-looking field that opens the phone's native date or time picker. */
-export function DateTimeField({ mode, value, onChange, label, placeholder, error, hint, size, minimumDate, maximumDate }: Props) {
+export function DateTimeField({ mode, value, onChange, label, placeholder, error, hint, size, minimumDate, maximumDate, disabled = false }: Props) {
   const [iosOpen, setIosOpen] = useState(false);
   const [draft, setDraft] = useState<Date>(value ?? new Date());
   const insets = useSafeAreaInsets();
 
   // Time mode compares time of day only. iOS's spinner enforces the limits itself
   // (they're moved onto the picker's day); Android's clock can't, so picks are clamped.
-  const clamp = (d: Date) => {
-    if (mode !== 'time') return d;
-    if (minimumDate && minutesOf(d) < minutesOf(minimumDate)) return onDay(d, minimumDate);
+  // Android's clock has no minute steps, so its picks are rounded here too.
+  const clamp = (picked: Date) => {
+    if (mode !== 'time') return picked;
+    const d = toStep(picked);
+    if (minimumDate && minutesOf(d) < minutesOf(minimumDate)) return toStep(onDay(d, minimumDate), true);
     if (maximumDate && minutesOf(d) > minutesOf(maximumDate)) return onDay(d, maximumDate);
     return d;
   };
@@ -71,7 +84,14 @@ export function DateTimeField({ mode, value, onChange, label, placeholder, error
 
   return (
     <>
-      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={label ?? placeholder}>
+      <Pressable
+        onPress={open}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label ?? placeholder}
+        accessibilityState={{ disabled }}
+        style={disabled && styles.disabled}
+      >
         <Input
           label={label}
           value={text}
@@ -91,6 +111,7 @@ export function DateTimeField({ mode, value, onChange, label, placeholder, error
               value={draft}
               mode={mode}
               display="spinner"
+              minuteInterval={mode === 'time' ? MINUTE_STEP : undefined}
               minimumDate={limit(minimumDate)}
               maximumDate={limit(maximumDate)}
               onChange={(_e, picked) => picked && setDraft(picked)}
@@ -113,6 +134,7 @@ export function DateTimeField({ mode, value, onChange, label, placeholder, error
 }
 
 const styles = StyleSheet.create({
+  disabled: { opacity: opacity.disabled },
   scrim: { flex: 1, backgroundColor: colors.scrim },
   sheet: {
     gap: spacing.md,

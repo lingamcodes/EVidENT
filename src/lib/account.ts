@@ -1,0 +1,36 @@
+import { signOut } from './auth';
+import { supabase } from './supabase';
+
+// Every bucket with a folder per user (event-payments: hosts' PayNow QR codes).
+const BUCKETS = ['avatars', 'event-covers', 'event-media', 'event-payments'] as const;
+const PAGE = 1000;
+
+/** Every file in the user's own folder of a bucket (they may only list their own), page by page. */
+async function ownFiles(bucket: string, userId: string) {
+  const paths: string[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await supabase.storage.from(bucket).list(userId, { limit: PAGE, offset });
+    if (error) throw error;
+    paths.push(...(data ?? []).filter((f) => f.id).map((f) => `${userId}/${f.name}`));
+    if (!data || data.length < PAGE) return paths;
+  }
+}
+
+/**
+ * Permanently deletes the signed-in account. Files are listed first, then the account
+ * (which removes their events, RSVPs, follows and invites with it), then the files — so a
+ * failed delete never leaves a live account with its photos gone. If removing a file fails
+ * afterwards it's left for the storage clean-up job (pre-launch checklist).
+ */
+export async function deleteMyAccount(userId: string) {
+  const files: [string, string[]][] = [];
+  for (const bucket of BUCKETS) files.push([bucket, await ownFiles(bucket, userId)]);
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) throw error;
+  for (const [bucket, paths] of files) {
+    for (let i = 0; i < paths.length; i += PAGE) {
+      await supabase.storage.from(bucket).remove(paths.slice(i, i + PAGE)).catch(() => {});
+    }
+  }
+  await signOut();
+}

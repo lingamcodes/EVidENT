@@ -4,6 +4,8 @@
 -- Run: npm run db:unseed-dev
 
 delete from auth.users where id::text like 'f0000000-0000-4000-8000-%';
+-- Seeded archive events hosted by real accounts.
+delete from public.events where id::text like 'fe000000-0000-4000-8000-%';
 
 select json_build_object(
   'fake_accounts_left', (select count(*) from public.users where id::text like 'f0000000-0000-4000-8000-%'),

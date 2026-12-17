@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { borders, colors, spacing, typography } from '@/theme/tokens';
+import { borders, colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { CountBadge } from './CountBadge';
 
 type Tab<K extends string> = {
@@ -16,12 +16,15 @@ type Props<K extends string> = {
   onChange: (key: K) => void;
   /** 'lg' = bigger labels (Home's Friends | Invites). */
   size?: 'md' | 'lg';
+  /** 'underline' (default) or 'pills': one connected pill track, the chosen tab filled dark. */
+  variant?: 'underline' | 'pills';
 };
 
 /** Underlined tabs — "Friends / Invites", "Upcoming / Past" — with optional unseen badges. */
-export function Tabs<K extends string>({ tabs, value, onChange, size = 'md' }: Props<K>) {
+export function Tabs<K extends string>({ tabs, value, onChange, size = 'md', variant = 'underline' }: Props<K>) {
+  const pills = variant === 'pills';
   return (
-    <View style={styles.row} accessibilityRole="tablist">
+    <View style={pills ? styles.pillRow : styles.row} accessibilityRole="tablist">
       {tabs.map((tab) => {
         const active = tab.key === value;
         const count = tab.badge ?? 0;
@@ -32,11 +35,11 @@ export function Tabs<K extends string>({ tabs, value, onChange, size = 'md' }: P
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             accessibilityLabel={count ? `${tab.label}, ${count} new` : tab.label}
-            style={[styles.tab, active && styles.active]}
+            style={pills ? [styles.pill, active && styles.pillActive] : [styles.tab, active && styles.active]}
           >
             <View style={styles.labelRow}>
               <Text
-                style={[size === 'lg' ? typography.tabLarge : typography.tab, { color: active ? colors.text : colors.textSubtle }]}
+                style={[size === 'lg' ? typography.tabLarge : typography.tab, { color: pills ? (active ? colors.textOnAccent : colors.textStrong) : active ? colors.text : colors.textSubtle }]}
               >
                 {tab.label}
               </Text>
@@ -60,5 +63,22 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   active: { borderBottomColor: colors.text },
+  // One connected track (like the Planner's Calendar / Map), the chosen tab filled dark.
+  pillRow: {
+    flexDirection: 'row',
+    gap: spacing.xxs,
+    padding: spacing.xxs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+  },
+  pill: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: layout.touchTarget,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.pill,
+  },
+  pillActive: { backgroundColor: colors.text },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 1 },
 });

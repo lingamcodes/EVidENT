@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import {
   Button,
   Card,
+  Chevron,
   Dialog,
   Divider,
   Icon,
@@ -13,12 +14,13 @@ import {
   ResponsesSkeleton,
   Screen,
   SegmentedControl,
-  TallyRow,
   Tag,
+  TallyRow,
   Text,
 } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { loadEventPage, type EventPage } from '@/lib/events';
+import { respondToJoinRequest } from '@/lib/rsvp';
 import { PREVIEW_COUNT } from '@/lib/lists';
 import {
   answerText,
@@ -49,6 +51,8 @@ export default function ResponsesScreen() {
   const [view, setView] = useState<View_>('summary');
   const [open, setOpen] = useState<string | null>(null); // expanded option id
   const [guest, setGuest] = useState<GuestResponse | null>(null);
+  // Answering a request (host approval) from its answers.
+  const [answering, setAnswering] = useState(false);
   const [exporting, setExporting] = useState<'text' | 'csv' | null>(null);
   // Lists past PREVIEW_COUNT the host chose to expand (question / option / 'guests').
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -71,10 +75,27 @@ export default function ResponsesScreen() {
     }, [id, userId]),
   );
 
+  const isRequest = (g: GuestResponse | null) => !!g && !!data?.requests.some((r) => r.person.id === g.person.id);
+
+  /** Host approval: Accept → going (or the waitlist if full); Decline → they're told. */
+  const answerRequest = async (g: GuestResponse, accept: boolean) => {
+    setAnswering(true);
+    try {
+      await respondToJoinRequest(id, g.person.id, accept);
+      setGuest(null);
+      setData(await loadResponses(id));
+      showNotice(accept ? `${g.person.name.split(' ')[0]} is in.` : `Declined ${g.person.name.split(' ')[0]}'s request.`);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not answer that request.');
+    } finally {
+      setAnswering(false);
+    }
+  };
+
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const backButton = (
     <IconButton
-      icon={<Icon name={{ ios: 'chevron.left', android: 'chevron_left' }} size="lg" />}
+      icon={<Chevron direction="left" />}
       onPress={back}
       accessibilityLabel="Back"
       variant="ghost"
@@ -135,6 +156,23 @@ export default function ResponsesScreen() {
       {data && !data.questions.length && <Text variant="body" tone="muted">This event has no questions.</Text>}
       {data && !!data.questions.length && !data.guests.length && (
         <Text variant="body" tone="muted">No responses yet — they appear here as guests RSVP.</Text>
+      )}
+
+      {/* Asked to join (host approval): read their answers, then Accept / Decline. */}
+      {data && data.requests.length > 0 && (
+        <View style={{ gap: spacing.sm }}>
+          <Text variant="eyebrow">{`Asked to join · ${data.requests.length}`}</Text>
+          {data.requests.map((g) => (
+            <PersonRow
+              key={g.person.id}
+              onPress={() => setGuest(g)}
+              name={g.person.name}
+              avatarUrl={g.person.avatar_url}
+              subtitle={g.person.username ? `@${g.person.username}` : undefined}
+              action={g.flags.length ? <Tag label="Needs attention" variant="danger" /> : <Chevron direction="right" tone="subtle" />}
+            />
+          ))}
+        </View>
       )}
 
       {/* C: answers to important questions that need attention */}
@@ -224,7 +262,7 @@ export default function ResponsesScreen() {
                 name={g.person.name}
                 avatarUrl={g.person.avatar_url}
                 subtitle={g.waitlisted ? 'Waitlist' : g.person.username ? `@${g.person.username}` : undefined}
-                action={g.flags.length ? <Tag label="Needs attention" variant="danger" /> : <Text variant="label" tone="subtle">›</Text>}
+                action={g.flags.length ? <Tag label="Needs attention" variant="danger" /> : <Chevron direction="right" tone="subtle" />}
               />
             </Pressable>
           ))}
@@ -236,10 +274,20 @@ export default function ResponsesScreen() {
         visible={!!guest}
         onClose={() => setGuest(null)}
         title={guest?.person.name ?? ''}
-        actions={<Button label="Done" onPress={() => setGuest(null)} fullWidth />}
+        actions={
+          guest && isRequest(guest) ? (
+            <>
+              <Button label="Decline" variant="secondary" size="sm" onPress={() => answerRequest(guest, false)} disabled={answering} />
+              <Button label="Accept" size="sm" onPress={() => answerRequest(guest, true)} disabled={answering} />
+            </>
+          ) : (
+            <Button label="Done" onPress={() => setGuest(null)} fullWidth />
+          )
+        }
       >
         <ScrollView style={{ maxHeight: sizes.guestListMax }} contentContainerStyle={{ gap: spacing.md }}>
           {guest?.waitlisted && <Tag label="On the waitlist" variant="neutral" />}
+          {isRequest(guest) && <Tag label="Asked to join" variant="accent" />}
           {data?.questions.map((q, i) => (
             <View key={q.id} style={{ gap: spacing.xs }}>
               {i > 0 && <Divider />}

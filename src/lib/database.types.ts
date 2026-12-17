@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
@@ -22,6 +22,7 @@ export type Database = {
           id: string
           posted_by: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -53,6 +54,59 @@ export type Database = {
           },
         ]
       }
+      app_config: {
+        Row: {
+          id: boolean
+          min_version: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          min_version?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          min_version?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_invites: {
         Row: {
           created_at: string
@@ -61,6 +115,7 @@ export type Database = {
           invited_by: string
           invitee_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -99,6 +154,63 @@ export type Database = {
           },
         ]
       }
+      event_links: {
+        Row: {
+          event_id: string
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          event_id?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_links_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_payments: {
+        Row: {
+          details: string | null
+          event_id: string
+          qr_path: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          details?: string | null
+          event_id: string
+          qr_path?: string | null
+          updated_at?: string
+        }
+        Update: {
+          details?: string | null
+          event_id?: string
+          qr_path?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_payments_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_question_options: {
         Row: {
           id: string
@@ -106,6 +218,7 @@ export type Database = {
           position: number
           question_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           label: string
@@ -139,6 +252,7 @@ export type Database = {
           text: string
           type: Database["public"]["Enums"]["question_type"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -172,7 +286,10 @@ export type Database = {
       events: {
         Row: {
           allow_guest_invites: boolean
+          approve_guests: boolean
           capacity: number | null
+          categories: string[]
+          cost: number | null
           cover_image: string | null
           created_at: string
           date_time: string | null
@@ -183,18 +300,25 @@ export type Database = {
           id: string
           invite_code: string
           location: string | null
+          location_lat: number | null
+          location_lng: number | null
+          location_type: string
+          location_updated_at: string | null
           map_link: string | null
-          paynow_amount: number | null
-          paynow_reference: string | null
           rsvp_by: string | null
           status: string
+          tags: string[]
           title: string
           updated_at: string
           visibility: Database["public"]["Enums"]["event_visibility"]
         }
+        ComputedFields: never
         Insert: {
           allow_guest_invites?: boolean
+          approve_guests?: boolean
           capacity?: number | null
+          categories?: string[]
+          cost?: number | null
           cover_image?: string | null
           created_at?: string
           date_time?: string | null
@@ -205,18 +329,24 @@ export type Database = {
           id?: string
           invite_code?: string
           location?: string | null
+          location_lat?: number | null
+          location_lng?: number | null
+          location_type?: string
+          location_updated_at?: string | null
           map_link?: string | null
-          paynow_amount?: number | null
-          paynow_reference?: string | null
           rsvp_by?: string | null
           status?: string
+          tags?: string[]
           title: string
           updated_at?: string
           visibility?: Database["public"]["Enums"]["event_visibility"]
         }
         Update: {
           allow_guest_invites?: boolean
+          approve_guests?: boolean
           capacity?: number | null
+          categories?: string[]
+          cost?: number | null
           cover_image?: string | null
           created_at?: string
           date_time?: string | null
@@ -227,11 +357,14 @@ export type Database = {
           id?: string
           invite_code?: string
           location?: string | null
+          location_lat?: number | null
+          location_lng?: number | null
+          location_type?: string
+          location_updated_at?: string | null
           map_link?: string | null
-          paynow_amount?: number | null
-          paynow_reference?: string | null
           rsvp_by?: string | null
           status?: string
+          tags?: string[]
           title?: string
           updated_at?: string
           visibility?: Database["public"]["Enums"]["event_visibility"]
@@ -255,6 +388,7 @@ export type Database = {
           status: Database["public"]["Enums"]["follow_status"]
           target_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decided_at?: string | null
@@ -293,15 +427,18 @@ export type Database = {
           created_at: string
           event_id: string
           id: string
+          reviewed_at: string | null
           thumbnail_url: string | null
           type: Database["public"]["Enums"]["media_type"]
           uploader_id: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
           id?: string
+          reviewed_at?: string | null
           thumbnail_url?: string | null
           type: Database["public"]["Enums"]["media_type"]
           uploader_id: string
@@ -311,6 +448,7 @@ export type Database = {
           created_at?: string
           event_id?: string
           id?: string
+          reviewed_at?: string | null
           thumbnail_url?: string | null
           type?: Database["public"]["Enums"]["media_type"]
           uploader_id?: string
@@ -333,8 +471,93 @@ export type Database = {
           },
         ]
       }
+      memories: {
+        Row: {
+          deleted: boolean
+          event_id: string
+          hidden: boolean
+          photos: string[] | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          deleted?: boolean
+          event_id: string
+          hidden?: boolean
+          photos?: string[] | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          deleted?: boolean
+          event_id?: string
+          hidden?: boolean
+          photos?: string[] | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memories_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "memories_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      memory_photos: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          url: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memory_photos_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "memory_photos_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
+          actor_id: string | null
+          announcement_id: string | null
           created_at: string
           id: string
           read: boolean
@@ -342,7 +565,10 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
+          actor_id?: string | null
+          announcement_id?: string | null
           created_at?: string
           id?: string
           read?: boolean
@@ -351,6 +577,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          actor_id?: string | null
+          announcement_id?: string | null
           created_at?: string
           id?: string
           read?: boolean
@@ -359,6 +587,20 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "notifications_related_event_id_fkey"
             columns: ["related_event_id"]
@@ -375,6 +617,62 @@ export type Database = {
           },
         ]
       }
+      reports: {
+        Row: {
+          created_at: string
+          details: string | null
+          id: string
+          reason: string
+          reporter_id: string | null
+          status: string
+          target_event_id: string | null
+          target_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason: string
+          reporter_id?: string | null
+          status?: string
+          target_event_id?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason?: string
+          reporter_id?: string | null
+          status?: string
+          target_event_id?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_target_event_id_fkey"
+            columns: ["target_event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_target_user_id_fkey"
+            columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rsvp_answers: {
         Row: {
           created_at: string
@@ -384,6 +682,7 @@ export type Database = {
           rsvp_id: string
           text_answer: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -429,15 +728,18 @@ export type Database = {
           created_at: string
           event_id: string
           id: string
+          paid_at: string | null
           status: Database["public"]["Enums"]["rsvp_status"]
           updated_at: string
           user_id: string
           waitlist_position: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
           id?: string
+          paid_at?: string | null
           status?: Database["public"]["Enums"]["rsvp_status"]
           updated_at?: string
           user_id: string
@@ -447,6 +749,7 @@ export type Database = {
           created_at?: string
           event_id?: string
           id?: string
+          paid_at?: string | null
           status?: Database["public"]["Enums"]["rsvp_status"]
           updated_at?: string
           user_id?: string
@@ -476,6 +779,7 @@ export type Database = {
           seen_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           item_key: string
           kind: string
@@ -508,12 +812,16 @@ export type Database = {
           email: string | null
           has_password: boolean
           id: string
+          instagram: string | null
+          is_private: boolean
           last_seen_friends_at: string | null
           last_seen_invites_at: string | null
+          linkedin: string | null
           name: string
           onboarded_at: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           account_type?: Database["public"]["Enums"]["account_type"]
           avatar_url?: string | null
@@ -523,8 +831,11 @@ export type Database = {
           email?: string | null
           has_password?: boolean
           id: string
+          instagram?: string | null
+          is_private?: boolean
           last_seen_friends_at?: string | null
           last_seen_invites_at?: string | null
+          linkedin?: string | null
           name?: string
           onboarded_at?: string | null
           username?: string | null
@@ -538,8 +849,11 @@ export type Database = {
           email?: string | null
           has_password?: boolean
           id?: string
+          instagram?: string | null
+          is_private?: boolean
           last_seen_friends_at?: string | null
           last_seen_invites_at?: string | null
+          linkedin?: string | null
           name?: string
           onboarded_at?: string | null
           username?: string | null
@@ -551,21 +865,61 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_memory_photo: {
+        Args: { p_event: string; p_url: string }
+        Returns: undefined
+      }
       can_invite_to_event: {
         Args: { target_event_id: string }
         Returns: boolean
       }
+      can_read_event_media: { Args: { p_name: string }; Returns: boolean }
       can_view_event: { Args: { target_event_id: string }; Returns: boolean }
       check_account: { Args: { lookup_email: string }; Returns: Json }
-      generate_invite_code: { Args: never; Returns: string }
+      delete_from_archive: { Args: { p_event: string }; Returns: string[] }
+      delete_memory_photo: {
+        Args: { p_event: string; p_url: string }
+        Returns: undefined
+      }
+      delete_my_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      follow_user: { Args: { p_target: string }; Returns: string }
+      generate_invite_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_event_participants: { Args: { p_event_id: string }; Returns: Json }
       get_event_social: { Args: { p_event_id: string }; Returns: Json }
+      get_explore_events: {
+        Args: {
+          p_categories?: string[]
+          p_free?: boolean
+          p_from?: string
+          p_limit?: number
+          p_order?: string
+          p_tag?: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      get_followers: {
+        Args: { p_limit?: number; p_offset?: number; p_user: string }
+        Returns: Json
+      }
       get_home_feed: { Args: { p_limit?: number }; Returns: Json }
+      get_invite_code: { Args: { p_event: string }; Returns: string }
       get_invite_preview: { Args: { code: string }; Returns: Json }
-      get_my_going: { Args: never; Returns: Json }
-      get_my_invites: { Args: never; Returns: Json }
+      get_memory: { Args: { p_event: string }; Returns: Json }
+      get_my_all_events: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      get_my_going: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_my_invites: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_profile: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           account_type: Database["public"]["Enums"]["account_type"]
           avatar_url: string | null
@@ -575,8 +929,11 @@ export type Database = {
           email: string | null
           has_password: boolean
           id: string
+          instagram: string | null
+          is_private: boolean
           last_seen_friends_at: string | null
           last_seen_invites_at: string | null
+          linkedin: string | null
           name: string
           onboarded_at: string | null
           username: string | null
@@ -588,8 +945,69 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_planner: { Args: { p_from: string; p_to: string }; Returns: Json }
+      get_popular_tags: {
+        Args: { p_limit?: number; p_prefix: string }
+        Returns: {
+          tag: string
+          uses: number
+        }[]
+      }
+      get_profile: { Args: { p_user: string }; Returns: Json }
+      get_profile_events: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_user: string
+          p_when: string
+        }
+        Returns: Json
+      }
+      get_suggested_orgs: {
+        Args: { p_limit?: number }
+        Returns: {
+          account_type: Database["public"]["Enums"]["account_type"]
+          avatar_url: string
+          bio: string
+          friends_follow: number
+          id: string
+          name: string
+          top_category: string
+          username: string
+        }[]
+      }
+      is_blocked_between: { Args: { a: string; b: string }; Returns: boolean }
       is_event_host: { Args: { target_event_id: string }; Returns: boolean }
+      is_my_event_media_url: { Args: { p_url: string }; Returns: boolean }
       join_event_by_code: { Args: { code: string }; Returns: string }
+      keep_event_photos: {
+        Args: { p_event: string; p_ids?: string[] }
+        Returns: undefined
+      }
+      let_in_from_waitlist: {
+        Args: { p_event: string; p_user: string }
+        Returns: undefined
+      }
+      mark_paid: {
+        Args: { p_event: string; p_paid: boolean }
+        Returns: undefined
+      }
+      my_event_photo_count: { Args: { p_event: string }; Returns: number }
+      remind_guest: {
+        Args: { p_event: string; p_user: string }
+        Returns: undefined
+      }
+      remind_pending: { Args: { p_event: string }; Returns: number }
+      reset_invite_code: { Args: { p_event: string }; Returns: string }
+      respond_to_join_request: {
+        Args: { p_accept: boolean; p_event: string; p_user: string }
+        Returns: undefined
+      }
+      respond_to_request: {
+        Args: { p_accept: boolean; p_requester: string }
+        Returns: string
+      }
+      restore_to_archive: { Args: { p_event: string }; Returns: undefined }
       rsvp_with_answers: {
         Args: { p_answers: Json; p_event_id: string }
         Returns: Json
@@ -598,8 +1016,16 @@ export type Database = {
         Args: { p_event: Json; p_questions?: Json }
         Returns: string
       }
+      save_memory: {
+        Args: { p_event: string; p_hidden: boolean; p_photos: string[] }
+        Returns: undefined
+      }
       save_rsvp_answers: {
         Args: { p_answers: Json; p_event_id: string }
+        Returns: undefined
+      }
+      set_guest_paid: {
+        Args: { p_event: string; p_paid: boolean; p_user: string }
         Returns: undefined
       }
       set_rsvp: {
@@ -609,6 +1035,7 @@ export type Database = {
         }
         Returns: Json
       }
+      unfollow_user: { Args: { p_target: string }; Returns: string }
     }
     Enums: {
       account_type: "individual" | "org"
@@ -616,7 +1043,7 @@ export type Database = {
       follow_status: "pending" | "accepted" | "rejected"
       media_type: "photo" | "video"
       question_type: "short" | "mc" | "check"
-      rsvp_status: "yes" | "no" | "maybe"
+      rsvp_status: "yes" | "no" | "maybe" | "requested" | "refused"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -749,7 +1176,7 @@ export const Constants = {
       follow_status: ["pending", "accepted", "rejected"],
       media_type: ["photo", "video"],
       question_type: ["short", "mc", "check"],
-      rsvp_status: ["yes", "no", "maybe"],
+      rsvp_status: ["yes", "no", "maybe", "requested", "refused"],
     },
   },
 } as const

@@ -34,6 +34,8 @@ const EV = {
 
 const results = [];
 let section = '';
+// Every events column except invite_code (only readable via get_invite_code).
+const EVENT_COLS = 'allow_guest_invites, approve_guests, capacity, cover_image, created_at, date_time, description, ends_at, external_chat_link, host_id, id, location, location_lat, location_lng, location_type, location_updated_at, map_link, rsvp_by, status, title, updated_at, visibility, categories, tags, cost';
 const check = (name, ok, detail = '') => results.push({ section, name, ok: !!ok, detail });
 const errMsg = (e) => (e ? e.message || String(e) : '');
 
@@ -62,7 +64,7 @@ const JPEG = Buffer.from(
   }
   const anon = createClient(URL, KEY, { auth: { persistSession: false } });
   const { rachel, dev, mei, arjun } = { rachel: P.racheltan, dev: P.devkumar, mei: P.meiling, arjun: P.arjunrao };
-  const sundown = P.sundownrunners, kopi = P.kopiclub;
+  const sundown = P.sundownrunners, kopi = P.kopiclub, hall = P.hallensemble;
 
   // ── Privacy ──────────────────────────────────────────────────────────
   section = 'Privacy';
@@ -101,7 +103,10 @@ const JPEG = Buffer.from(
     check('…and can\'t RSVP ("Event not found")', /not found/i.test(errMsg(r1)), errMsg(r1));
     const { data: draft } = await rachel.from('events').select('id').eq('id', EV.draft);
     check("Rachel can't see Arjun's draft", !draft?.length);
-    const { data: host } = await rachel.from('events').select('invite_code').eq('id', EV.supper).single();
+    const { data: hostCode } = await rachel.rpc('get_invite_code', { p_event: EV.supper });
+    const host = { invite_code: hostCode };
+    const { error: colErr } = await rachel.from('events').select('invite_code').eq('id', EV.supper);
+    check('The invite code column isn\'t readable directly', !!colErr, errMsg(colErr));
     const { data: preview } = await anon.rpc('get_invite_preview', { code: host.invite_code });
     check('Invite preview works signed out (title, location)', preview?.title === 'Supper run + prata' && !!preview?.location);
     check('Invite preview has no guest data', preview && !('going' in preview) && !('guests' in preview));
@@ -170,6 +175,8 @@ const JPEG = Buffer.from(
     check('Host sees the participant list', hostList?.length === 2, JSON.stringify(hostList));
     const { error: inv1 } = await mei.from('event_invites').insert({ event_id: EV.kallang, invitee_id: ID.kopi, invited_by: ID.mei });
     check('Mei (going, public event) can invite a friend', !inv1, errMsg(inv1));
+    const { error: invHost } = await mei.from('event_invites').insert({ event_id: EV.kallang, invitee_id: ID.sundown, invited_by: ID.mei });
+    check("Mei can't invite the host to their own event", !!invHost, errMsg(invHost));
     const { error: dup } = await arjun.from('event_invites').upsert(
       [{ event_id: EV.kallang, invitee_id: ID.kopi, invited_by: ID.arjun }],
       { onConflict: 'event_id,invitee_id', ignoreDuplicates: true },
@@ -194,7 +201,7 @@ const JPEG = Buffer.from(
   {
     const day = 86400000;
     const { data: evId, error } = await arjun.rpc('save_event', {
-      p_event: {
+      p_event: { approve_guests: false,
         title: 'Deadline test', status: 'published', visibility: 'public', location: 'Somewhere',
         date_time: new Date(Date.now() + 5 * day).toISOString(), rsvp_by: new Date(Date.now() - day).toISOString(),
       },
@@ -203,15 +210,18 @@ const JPEG = Buffer.from(
     check('Arjun creates an event whose RSVP-by has passed', !!evId, errMsg(error));
     const { error: late } = await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
     check('Rachel is told RSVPs have closed', /closed/i.test(errMsg(late)), errMsg(late));
+    await arjun.from('event_invites').insert({ event_id: evId, invitee_id: ID.rachel, invited_by: ID.arjun });
+    const { data: rInvites } = await rachel.rpc('get_my_invites');
+    check("…and the closed invite isn't in her Invites", !(rInvites ?? []).some((i) => i.event_id === evId));
     const { error: bad } = await arjun.rpc('save_event', {
-      p_event: { title: 'Bad', status: 'published', visibility: 'public', location: 'X',
+      p_event: { approve_guests: false, title: 'Bad', status: 'published', visibility: 'public', location: 'X',
         date_time: new Date(Date.now() + day).toISOString(), rsvp_by: new Date(Date.now() + 3 * day).toISOString() },
       p_questions: [],
     });
     check('RSVP-by after the start is rejected by the database', !!bad, errMsg(bad));
-    const { data: del } = await rachel.from('events').delete().eq('id', evId).select();
+    const { data: del } = await rachel.from('events').delete().eq('id', evId).select('id');
     check("Rachel can't delete Arjun's event", !del?.length);
-    const { data: del2, error: delErr } = await arjun.from('events').delete().eq('id', evId).select();
+    const { data: del2, error: delErr } = await arjun.from('events').delete().eq('id', evId).select('id');
     check('Arjun (host) can delete it', del2?.length === 1, errMsg(delErr));
   }
 
@@ -220,12 +230,12 @@ const JPEG = Buffer.from(
   {
     const count = async () => (await sundown.from('rsvp_answers').select('id, rsvps!inner(event_id)').eq('rsvps.event_id', EV.fiveK)).data?.length ?? 0;
     const before = await count();
-    const { data: ev } = await sundown.from('events').select('*').eq('id', EV.fiveK).single();
+    const { data: ev } = await sundown.from('events').select(EVENT_COLS).eq('id', EV.fiveK).single();
     const { data: qs } = await sundown
       .from('event_questions').select('id, text, type, position, event_question_options(id, label, position)')
       .eq('event_id', EV.fiveK).order('position');
     const { error } = await sundown.rpc('save_event', {
-      p_event: { id: ev.id, title: ev.title + ' (edited)', status: 'published', visibility: 'public',
+      p_event: { approve_guests: false, id: ev.id, title: ev.title + ' (edited)', status: 'published', visibility: 'public',
         location: ev.location, date_time: ev.date_time, ends_at: ev.ends_at ?? '', cover_image: ev.cover_image ?? '' },
       p_questions: qs.map((q) => ({ id: q.id, text: q.text, type: q.type,
         options: q.event_question_options.map((o) => ({ id: o.id, label: o.label })) })),
@@ -260,7 +270,7 @@ const JPEG = Buffer.from(
     const fiveK = going?.find((g) => g.event_id === EV.fiveK);
     check('Going card names the host (Sundown)', fiveK?.host_username === 'sundownrunners', JSON.stringify(fiveK));
     const faces = (fiveK?.friends_going_people ?? []).map((p) => p.id);
-    check("Friends' faces = only people Rachel follows (Dev), not Arjun", faces.includes(ID.dev) && !faces.includes(ID.arjun) && fiveK?.friends_going === 1, JSON.stringify(fiveK?.friends_going_people));
+    check("Friends' faces = only Rachel's friends (Dev), not Arjun", faces.includes(ID.dev) && !faces.includes(ID.arjun) && fiveK?.friends_going === 1, JSON.stringify(fiveK?.friends_going_people));
     const { data: inv } = await dev.rpc('get_my_invites');
     const supper = inv?.find((i) => i.event_id === EV.supper);
     check('Invite has invited_at (for the unseen badge) and host', !!supper?.invited_at && supper?.host_username === 'racheltan', JSON.stringify(supper));
@@ -337,7 +347,9 @@ const JPEG = Buffer.from(
     const { data: list } = await rachel.rpc('get_event_participants', { p_event_id: EV.kallang });
     check('…and a waitlisted guest still gets no participant list', Array.isArray(list) && list.length === 0, JSON.stringify(list));
     const { data: plist } = await arjun.rpc('get_event_participants', { p_event_id: EV.fiveK });
-    check("Participant list never includes 'maybe' replies (Mei on the 5k)", !plist?.some((p) => p.id === ID.mei), JSON.stringify(plist));
+    check("Participant list never includes people who can't go (Mei on the 5k)", !plist?.some((p) => p.id === ID.mei), JSON.stringify(plist));
+    const { error: maybeErr } = await mei.rpc('set_rsvp', { p_event_id: EV.fiveK, p_status: 'maybe' });
+    check('"Maybe" is no longer accepted', !!maybeErr, errMsg(maybeErr));
   }
 
   // ── Host responses ───────────────────────────────────────────────────
@@ -358,7 +370,7 @@ const JPEG = Buffer.from(
     check('Questions carry the Important flag (off by default)', qs?.length && qs.every((q) => q.important === false), JSON.stringify(qs));
 
     const { data: newId, error: saveErr } = await rachel.rpc('save_event', {
-      p_event: { title: 'Responses test', status: 'draft', visibility: 'public' },
+      p_event: { approve_guests: false, title: 'Responses test', status: 'draft', visibility: 'public' },
       p_questions: [
         { text: 'Allergies?', type: 'short', important: true, options: [] },
         { text: 'Shirt size', type: 'mc', options: [{ label: 'S' }, { label: 'M' }] },
@@ -368,7 +380,7 @@ const JPEG = Buffer.from(
     check('Host marks a question Important and it saves', !saveErr && saved?.[0]?.important === true && saved?.[1]?.important === false, errMsg(saveErr) || JSON.stringify(saved));
     const { data: qid } = await rachel.from('event_questions').select('id').eq('event_id', newId).eq('position', 1).single();
     await rachel.rpc('save_event', {
-      p_event: { id: newId, title: 'Responses test', status: 'draft', visibility: 'public' },
+      p_event: { approve_guests: false, id: newId, title: 'Responses test', status: 'draft', visibility: 'public' },
       p_questions: [{ id: qid?.id, text: 'Shirt size', type: 'mc', important: true, options: [{ label: 'S' }] }],
     });
     const { data: edited } = await rachel.from('event_questions').select('text, important').eq('event_id', newId);
@@ -381,6 +393,393 @@ const JPEG = Buffer.from(
     const { data: meiInv } = await mei.rpc('get_my_invites');
     const sup = meiInv?.find((i) => i.event_id === EV.supper);
     check('Invites include the RSVP-by deadline (for the banner)', sup && new Date(sup.rsvp_by).getTime() === new Date(closes).getTime(), JSON.stringify(sup?.rsvp_by));
+  }
+
+  // ── Profiles ─────────────────────────────────────────────────────────
+  section = 'Profiles';
+  {
+    // Hall isn't part of Rachel's private supper: the profile must not count it.
+    const { data: rp } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    const { data: hallSees } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
+    check("Profile counts only events the viewer can see (no private supper for Hall)",
+      rp && rp.upcoming_count === (hallSees?.length ?? -1) && !hallSees?.some((e) => e.id === EV.supper),
+      JSON.stringify({ count: rp?.upcoming_count, visible: hallSees?.map((e) => e.id) }));
+    check('Profile events include ones they go to, not just host (Rachel → the 5k)',
+      hallSees?.some((e) => e.id === EV.fiveK && e.hosting === false), JSON.stringify(hallSees));
+    const { data: mp } = await mei.rpc('get_profile', { p_user: ID.rachel });
+    check('…while Mei (invited) does see it counted', mp && mp.upcoming_count === rp.upcoming_count + 1,
+      JSON.stringify({ mei: mp?.upcoming_count, hall: rp?.upcoming_count }));
+
+    // Events attended: past events you went to or hosted; others see public ones only.
+    const isPast = (e) => e?.status === 'published' && new Date(e.ends_at ?? e.date_time) < new Date();
+    const { data: meiRsvps } = await mei.from('rsvps')
+      .select('events(id, status, visibility, date_time, ends_at)')
+      .eq('user_id', ID.mei).eq('status', 'yes').is('waitlist_position', null);
+    const { data: meiHosted } = await mei.from('events')
+      .select('id, status, visibility, date_time, ends_at').eq('host_id', ID.mei);
+    const attended = new Map([...(meiRsvps ?? []).map((r) => r.events), ...(meiHosted ?? [])]
+      .filter(isPast).map((e) => [e.id, e]));
+    const { data: meiOwn } = await mei.rpc('get_profile', { p_user: ID.mei });
+    const { data: meiByHall } = await hall.rpc('get_profile', { p_user: ID.mei });
+    check('Events attended (own) counts every past event you went to or hosted',
+      meiOwn?.attended_count === attended.size && (meiHosted ?? []).some((e) => e.id === EV.past),
+      JSON.stringify({ count: meiOwn?.attended_count, expected: attended.size }));
+    check('…others see only the public ones',
+      meiByHall?.attended_count === [...attended.values()].filter((e) => e.visibility === 'public').length,
+      JSON.stringify({ hall: meiByHall?.attended_count }));
+
+    // Rachel and Dev are friends, and Dev follows Kopi Club → "Followed by 1 friend" on Kopi's profile.
+    const { data: kp } = await rachel.rpc('get_profile', { p_user: ID.kopi });
+    // (The real account may also be a mutual: Rachel follows it in the seed.)
+    check('"Followed by" = people you follow who follow them', kp?.mutual_count === kp?.mutuals?.length && kp.mutuals.some((m) => m.id === ID.dev) && !kp.mutuals.some((m) => [ID.sundown, ID.hall, ID.arjun].includes(m.id)), JSON.stringify(kp?.mutuals));
+    check("…and relation is 'none' (Rachel doesn't follow Kopi)", kp?.relation === 'none', kp?.relation);
+    const { data: fl } = await rachel.rpc('get_followers', { p_user: ID.kopi });
+    const mine = (f) => ['friends', 'following', 'me'].includes(f.relation);
+    const firstNotFollowed = fl?.findIndex((f) => !mine(f)) ?? -1;
+    check('Follower list puts your friends first', fl?.some((f) => f.id === ID.dev && f.relation === 'friends') &&
+      (firstNotFollowed === -1 || fl.slice(firstNotFollowed).every((f) => !mine(f))), JSON.stringify(fl?.map((f) => [f.id, f.relation])));
+
+    const { data: own } = await rachel.rpc('get_profile', { p_user: ID.rachel });
+    check('Your own profile says is_me', own?.is_me === true);
+    const { data: none } = await rachel.rpc('get_profile', { p_user: '00000000-0000-4000-8000-000000000000' });
+    check('Unknown account → no profile', none === null, JSON.stringify(none));
+
+    const { data: before } = await rachel.rpc('get_profile', { p_user: ID.sundown });
+    const { data: r1, error: f1 } = await mei.rpc('follow_user', { p_target: ID.sundown });
+    const { data: after } = await rachel.rpc('get_profile', { p_user: ID.sundown });
+    check('Following an org is instant and the count goes up', !f1 && r1 === 'following' && after.followers_count === before.followers_count + 1, errMsg(f1) || r1);
+    await mei.rpc('unfollow_user', { p_target: ID.sundown });
+    const { data: back } = await rachel.rpc('get_profile', { p_user: ID.sundown });
+    check('Unfollow works', back.followers_count === before.followers_count);
+    const { error: forge } = await rachel.from('follows').insert({ follower_id: ID.dev, target_id: ID.hall });
+    check("Follows can't be written directly (only through the RPCs)", !!forge, errMsg(forge));
+    const { data: othersRows } = await hall.from('follows').select('id').eq('follower_id', ID.rachel);
+    check("Other people's follows aren't readable", !othersRows?.length);
+
+    const anon = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error: anonErr } = await anon.rpc('get_profile', { p_user: ID.rachel });
+    check('Signed-out visitors get no profiles', !!anonErr, errMsg(anonErr));
+  }
+
+  // ── Friends (request + accept) & private profiles ────────────────────
+  section = 'Friends & private profiles';
+  {
+    const rel = async (client, other) => (await client.rpc('get_profile', { p_user: other })).data?.relation;
+    // Mei and Arjun are strangers to start with.
+    const { data: asked, error: askErr } = await mei.rpc('follow_user', { p_target: ID.arjun });
+    check('Asking a person = a pending request', !askErr && asked === 'requested', errMsg(askErr) || asked);
+    check('…they see it as incoming', (await rel(arjun, ID.mei)) === 'incoming');
+    const { data: feedA } = await arjun.rpc('get_home_feed', { p_limit: 30 });
+    check('…and it is at the top of their Friends feed', feedA?.[0]?.verb === 'request' && feedA[0].actor_id === ID.mei, JSON.stringify(feedA?.[0]));
+    const { data: meiP } = await rachel.rpc('get_profile', { p_user: ID.arjun });
+    const { data: arjunFriends } = await rachel.rpc('get_followers', { p_user: ID.arjun });
+    check("A pending request doesn't count as a friend", !arjunFriends?.some((f) => f.id === ID.mei), JSON.stringify(meiP?.followers_count));
+    const { error: wrongAccept } = await mei.rpc('respond_to_request', { p_requester: ID.arjun, p_accept: true });
+    check("You can't accept your own request", !!wrongAccept, errMsg(wrongAccept));
+
+    const { data: acc, error: accErr } = await arjun.rpc('respond_to_request', { p_requester: ID.mei, p_accept: true });
+    check('Accepting makes you friends (both ways)', !accErr && acc === 'friends' && (await rel(mei, ID.arjun)) === 'friends', errMsg(accErr) || acc);
+    const { data: feedM } = await mei.rpc('get_home_feed', { p_limit: 30 });
+    check('…and the asker sees "accepted your friend request"', feedM?.some((f) => f.verb === 'accepted' && f.actor_id === ID.arjun), JSON.stringify(feedM?.slice(0, 3)));
+    const { data: feedA2 } = await arjun.rpc('get_home_feed', { p_limit: 30 });
+    check('…while the accepter sees no request any more', !feedA2?.some((f) => f.verb === 'request' && f.actor_id === ID.mei));
+
+    const { data: un } = await arjun.rpc('unfollow_user', { p_target: ID.mei });
+    check('Removing a friend removes both sides', un === 'none' && (await rel(mei, ID.arjun)) === 'none', un);
+
+    // Asking back accepts: Mei asks Arjun, then Arjun "adds" Mei.
+    await mei.rpc('follow_user', { p_target: ID.arjun });
+    const { data: back } = await arjun.rpc('follow_user', { p_target: ID.mei });
+    check('Asking someone who asked you = accepting', back === 'friends' && (await rel(mei, ID.arjun)) === 'friends', back);
+    await mei.rpc('unfollow_user', { p_target: ID.arjun });
+
+    // Decline: the request is removed, so the asker can ask again.
+    await mei.rpc('follow_user', { p_target: ID.arjun });
+    const { data: dec } = await arjun.rpc('respond_to_request', { p_requester: ID.mei, p_accept: false });
+    check('Declining resets it: asker sees "Add friend" again', dec === 'none' && (await rel(mei, ID.arjun)) === 'none', dec);
+    const { data: feedA3 } = await arjun.rpc('get_home_feed', { p_limit: 30 });
+    check('…and the request leaves their feed', !feedA3?.some((f) => f.verb === 'request' && f.actor_id === ID.mei));
+    await mei.rpc('follow_user', { p_target: ID.arjun });
+    const { data: cancelled } = await mei.rpc('unfollow_user', { p_target: ID.arjun });
+    check('Cancelling a request', cancelled === 'none' && (await rel(arjun, ID.mei)) === 'none', cancelled);
+
+    // Invite lists: only accepted friends.
+    await mei.rpc('follow_user', { p_target: ID.dev });
+    const { data: meiFriends } = await mei.from('follows').select('target_id').eq('follower_id', ID.mei).eq('status', 'accepted');
+    check("A pending request doesn't put them on your invite list", !meiFriends?.some((f) => f.target_id === ID.dev));
+    await mei.rpc('unfollow_user', { p_target: ID.dev });
+
+    // Private profiles. Rachel (friends with Dev) goes private; Hall is a stranger, Dev a friend.
+    const { error: privErr } = await rachel.from('users').update({ is_private: true }).eq('id', ID.rachel);
+    check('You can make your profile private', !privErr, errMsg(privErr));
+    const { data: rHall } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    check('…others see it is private', rHall?.is_private === true);
+    const { data: hallEvents } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
+    const { data: hallPast } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past' });
+    check('A stranger sees no events on a private profile (none shared)', !hallEvents?.length && !hallPast?.length && rHall.upcoming_count === 0,
+      JSON.stringify(hallEvents?.map((e) => e.title)));
+    const { data: devEvents } = await dev.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
+    check("A friend sees only shared events (the 5k both go to; not Kallang, where Dev isn't confirmed)",
+      devEvents?.some((e) => e.id === EV.fiveK) && !devEvents.some((e) => e.id === EV.kallang), JSON.stringify(devEvents?.map((e) => e.title)));
+    const { data: hallFriends } = await hall.rpc('get_followers', { p_user: ID.rachel });
+    check('A stranger sees no friends on a private profile (none mutual)', Array.isArray(hallFriends) && hallFriends.length === 0, JSON.stringify(hallFriends));
+    const { data: ownEvents } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
+    check('You still see all your own events (incl. ones nobody else is shown)',
+      (ownEvents?.length ?? 0) >= (devEvents?.length ?? 0) && ownEvents.some((e) => e.id === EV.supper), JSON.stringify(ownEvents?.map((e) => e.title)));
+    const { data: ownFriends } = await rachel.rpc('get_followers', { p_user: ID.rachel });
+    check('…and all your friends', ownFriends?.some((f) => f.id === ID.dev));
+
+    // Feed: a private person's "going" shows to friends only. Arjun follows Sundown;
+    // make Sundown (an org, doesn't follow Arjun back) private and check Arjun's feed.
+    await sundown.from('users').update({ is_private: true }).eq('id', ID.sundown);
+    await sundown.rpc('follow_user', { p_target: ID.hall });
+    await hall.rpc('follow_user', { p_target: ID.sundown });
+    const { error: goErr } = await sundown.rpc('set_rsvp', { p_event_id: EV.hike, p_status: 'yes' });
+    check('(setup) Sundown is going to the hike', !goErr, errMsg(goErr));
+    const { data: arjunFeed } = await arjun.rpc('get_home_feed', { p_limit: 50 });
+    check("Private account's \"going\" hidden from people it doesn't follow back",
+      !arjunFeed?.some((f) => f.verb === 'going' && f.actor_id === ID.sundown), JSON.stringify(arjunFeed?.filter((f) => f.actor_id === ID.sundown)));
+    const { data: hallFeed } = await hall.rpc('get_home_feed', { p_limit: 50 });
+    check('…but shown to those it follows back', hallFeed?.some((f) => f.verb === 'going' && f.actor_id === ID.sundown),
+      JSON.stringify(hallFeed?.filter((f) => f.actor_id === ID.sundown)));
+    await sundown.rpc('set_rsvp', { p_event_id: EV.hike, p_status: null });
+    await sundown.rpc('unfollow_user', { p_target: ID.hall });
+    await hall.rpc('unfollow_user', { p_target: ID.sundown });
+    await sundown.from('users').update({ is_private: false }).eq('id', ID.sundown);
+    await rachel.from('users').update({ is_private: false }).eq('id', ID.rachel);
+  }
+
+  // ── Social links ─────────────────────────────────────────────────────
+  section = 'Social links';
+  {
+    const { data: rp } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    check('Profiles show Instagram and LinkedIn', rp?.instagram === 'rachel.runs' && /linkedin\.com\/in\//.test(rp?.linkedin ?? ''),
+      JSON.stringify({ ig: rp?.instagram, li: rp?.linkedin }));
+    const { error: badIg } = await hall.from('users').update({ instagram: 'not a handle' }).eq('id', ID.hall);
+    check("An Instagram value that isn't a handle is refused", !!badIg, errMsg(badIg));
+    const { error: badLi } = await hall.from('users').update({ linkedin: 'javascript:alert(1)//linkedin.com/in/x' }).eq('id', ID.hall);
+    check("A LinkedIn value that isn't a linkedin.com link is refused", !!badLi, errMsg(badLi));
+    const { error: okLinks } = await hall.from('users')
+      .update({ instagram: 'hall.e', linkedin: 'https://www.linkedin.com/company/hall-e' }).eq('id', ID.hall);
+    check('Valid links save', !okLinks, errMsg(okLinks));
+    const { data: forge } = await hall.from('users').update({ instagram: 'hijack' }).eq('id', ID.rachel).select('id');
+    check("Can't set someone else's links", !forge?.length);
+    await hall.from('users').update({ instagram: null, linkedin: null }).eq('id', ID.hall);
+  }
+
+  // ── Archive albums ───────────────────────────────────────────────────
+  section = 'Archive albums';
+  {
+    // Albums on profile events (Archive)
+    const { data: past } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past' });
+    const track = past?.find((e) => e.id === EV.past);
+    check('Archive events carry their album (track night: 4 photos)', track?.album?.length === 4, JSON.stringify(track));
+    check("…and say whether they hosted or went", track?.hosting === false);
+
+    // Who went: the count is everyone; faces are everyone only if you were there.
+    const { data: goingRows } = await rachel.rpc('get_event_participants', { p_event_id: EV.past });
+    const everyone = (goingRows?.length ?? 0) + 1; // + host
+    const { data: rPast } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past' });
+    const rTrack = rPast?.find((e) => e.id === EV.past);
+    check('Someone who went sees how many went and their faces', rTrack?.went?.count === everyone
+      && rTrack.went.faces.length === Math.min(everyone, 5) && rTrack.went.faces.some((f) => f.id === ID.mei),
+      JSON.stringify(rTrack?.went));
+    const { data: hallFollows } = await hall.from('follows').select('target_id').eq('follower_id', ID.hall).eq('status', 'accepted');
+    const allowed = new Set([ID.mei, ID.hall, ...(hallFollows ?? []).map((f) => f.target_id)]);
+    check("Someone who didn't go sees the count but only friends' faces (and the host)",
+      track?.went?.count === everyone && track.went.faces.every((f) => allowed.has(f.id)),
+      JSON.stringify(track?.went));
+    const { data: upc } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
+    check('Upcoming cards carry their host and who is going', (upc ?? []).length > 0
+      && upc.every((e) => e.host?.id && e.went && e.went.count >= 1
+        && e.went.faces.every((f) => allowed.has(f.id) || f.id === e.host.id)), JSON.stringify(upc?.map((e) => e.went)));
+  }
+
+  // ── Edit memory ──────────────────────────────────────────────────────
+  section = 'Edit memory';
+  {
+    const pastOf = async (who, owner) => (await who.rpc('get_profile_events', { p_user: owner, p_when: 'past' })).data ?? [];
+    const { data: hallMem } = await hall.rpc('get_memory', { p_event: EV.past });
+    check("Someone who didn't go has no memory to edit", hallMem === null);
+    const { error: hallSave } = await hall.rpc('save_memory', { p_event: EV.past, p_hidden: true, p_photos: null });
+    check("…and can't save one", !!hallSave, errMsg(hallSave));
+
+    const { data: mem } = await rachel.rpc('get_memory', { p_event: EV.past });
+    check('Someone who went gets the photos to choose from (cover + album)', mem?.choices?.length === 5 && mem.photos === null,
+      JSON.stringify(mem));
+    const { data: devChoices } = await dev.rpc('get_memory', { p_event: EV.past });
+    const devOwn = devChoices?.choices?.filter((c) => c.mine) ?? [];
+    check('Edit memory marks photos you added to the album as yours (removable), others not',
+      devOwn.length === 1 && devOwn[0].source === 'album' && mem.choices.filter((c) => c.mine).length === 2
+      // The cover first, then your own photos, then everyone else's.
+      && mem.choices[0].source === 'cover'
+      && mem.choices.slice(1, 1 + mem.choices.filter((c) => c.mine).length).every((c) => c.mine), JSON.stringify(devChoices?.choices));
+    const cover = mem.choices.find((c) => c.source === 'cover').url;
+    const second = mem.choices.filter((c) => c.source === 'album')[1].url;
+
+    // Choose photos → only Rachel's post changes.
+    const { error: chooseErr } = await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: [second, cover] });
+    const hallView = (await pastOf(hall, ID.rachel)).find((e) => e.id === EV.past);
+    const devView = (await pastOf(hall, ID.dev)).find((e) => e.id === EV.past);
+    check('Chosen photos show on her post, in her order', !chooseErr && hallView?.cover_image === second
+      && JSON.stringify(hallView.album) === JSON.stringify([cover]), errMsg(chooseErr) || JSON.stringify(hallView));
+    check("…and don't change anyone else's post", devView?.album?.length === 4);
+    const { error: foreign } = await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: ['https://evil.example/x.jpg'] });
+    check("Can't choose a photo that isn't the event's", !!foreign, errMsg(foreign));
+
+    // Own photos: only on her post, never in the shared album.
+    const { error: badUrl } = await rachel.rpc('add_memory_photo', { p_event: EV.past, p_url: 'https://evil.example/x.jpg' });
+    check("Own photos must be files in your own folder", !!badUrl, errMsg(badUrl));
+    const mine = `${URL}/storage/v1/object/public/event-media/${ID.rachel}/${EV.past}-test-0.jpg`;
+    const { error: addErr } = await rachel.rpc('add_memory_photo', { p_event: EV.past, p_url: mine });
+    const { data: mem2 } = await rachel.rpc('get_memory', { p_event: EV.past });
+    check('Adding your own photo puts it on your post (and in your choice)', !addErr
+      && mem2?.choices?.some((c) => c.url === mine && c.mine) && mem2.photos?.at(-1) === mine, errMsg(addErr) || JSON.stringify(mem2));
+    const { data: devMem } = await dev.rpc('get_memory', { p_event: EV.past });
+    const { data: media } = await dev.from('media').select('url').eq('event_id', EV.past);
+    check("…but not in anyone else's memory or the shared album", !devMem?.choices?.some((c) => c.url === mine)
+      && !media?.some((m) => m.url === mine));
+    const { error: directIns } = await hall.from('memory_photos').insert({ user_id: ID.hall, event_id: EV.past, url: mine });
+    check("Memory photos can't be written directly", !!directIns, errMsg(directIns));
+    const { data: peek } = await hall.from('memories').select('*').eq('user_id', ID.rachel);
+    check("Other people's memory settings can't be read directly", !peek?.length);
+
+    // Hide from profile.
+    const { data: before } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    const { error: hideErr } = await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: true, p_photos: null });
+    const { data: after } = await hall.rpc('get_profile', { p_user: ID.rachel });
+    const hallList = await pastOf(hall, ID.rachel);
+    const ownList = await pastOf(rachel, ID.rachel);
+    check('A hidden post disappears for others (and from their Archive count)', !hideErr
+      && !hallList.some((e) => e.id === EV.past) && after?.past_count === before?.past_count - 1, errMsg(hideErr));
+    check('…but the owner still sees it, marked hidden', ownList.find((e) => e.id === EV.past)?.hidden === true);
+    await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: null });
+    check('…and unhiding brings it back', (await pastOf(hall, ID.rachel)).some((e) => e.id === EV.past));
+  }
+
+  // ── Security hardening (2026-12-02 audit) ────────────────────────────
+  section = 'Security hardening';
+  {
+    // Albums: only the host and guests who went can add photos, into their own folder.
+    const fileOf = (uploader, name = 'test') => `${URL}/storage/v1/object/public/event-media/${uploader}/${name}.jpg`;
+    const photo = (who, uploader, event = EV.past, url = fileOf(uploader)) =>
+      who.from('media').insert({ event_id: event, uploader_id: uploader, type: 'photo', url });
+    const { error: strangerPhoto } = await photo(hall, ID.hall);
+    check("Someone who didn't go can't add photos to a public event's album", !!strangerPhoto, errMsg(strangerPhoto));
+    const { error: guestPhoto } = await photo(dev, ID.dev);
+    check('A guest who went can add photos', !guestPhoto, errMsg(guestPhoto));
+    const { error: hostPhoto } = await photo(mei, ID.mei);
+    check('The host can add photos', !hostPhoto, errMsg(hostPhoto));
+    const { error: wrongFolder } = await photo(dev, ID.dev, EV.past, fileOf(ID.rachel, 'stolen'));
+    check("A photo must be a file in the uploader's own folder", !!wrongFolder, errMsg(wrongFolder));
+    const { error: offsite } = await photo(dev, ID.dev, EV.past, 'https://evil.example/x.jpg');
+    check('…not an outside link', !!offsite, errMsg(offsite));
+    const sneaky = `https://evil.example/pixel.gif?x=/storage/v1/object/public/event-media/${ID.dev}/a.jpg`;
+    const { error: sneakyAlbum } = await photo(dev, ID.dev, EV.past, sneaky);
+    const { error: sneakyPost } = await dev.rpc('add_memory_photo', { p_event: EV.past, p_url: sneaky });
+    check("…not an outside link dressed up with a storage path", !!sneakyAlbum && !!sneakyPost, errMsg(sneakyAlbum) + ' / ' + errMsg(sneakyPost));
+    const otherProject = `https://someoneelse.supabase.co/storage/v1/object/public/event-media/${ID.dev}/a.jpg`;
+    const { error: otherAlbum } = await photo(dev, ID.dev, EV.past, otherProject);
+    check("…nor a file in another Supabase project's storage", !!otherAlbum, errMsg(otherAlbum));
+    const { error: early } = await photo(rachel, ID.rachel, EV.fiveK);
+    check('Guests going can add photos before the event too', !early, errMsg(early));
+    await rachel.from('media').delete().eq('uploader_id', ID.rachel).eq('url', fileOf(ID.rachel));
+
+    // Blocking hides each other's photos; the host can remove any photo.
+    // (A guest blocks, not the host: a host blocking someone also removes them from the event.)
+    await rachel.from('blocks').insert({ blocker_id: ID.rachel, blocked_id: ID.dev });
+    const { data: rachelSees } = await rachel.from('media').select('id').eq('event_id', EV.past).eq('uploader_id', ID.dev);
+    await rachel.from('blocks').delete().eq('blocker_id', ID.rachel).eq('blocked_id', ID.dev);
+    check("A blocked person's photos are hidden from you", !rachelSees?.length, JSON.stringify(rachelSees));
+    const { data: rachelDel } = await rachel.from('media').delete().eq('event_id', EV.past).eq('uploader_id', ID.dev).eq('url', fileOf(ID.dev)).select('id');
+    check("Guests can't remove other guests' photos", !rachelDel?.length);
+    const { data: hostDel } = await mei.from('media').delete().eq('event_id', EV.past).eq('uploader_id', ID.dev).eq('url', fileOf(ID.dev)).select('id');
+    check('The host can remove any photo from their event', hostDel?.length === 1, JSON.stringify(hostDel));
+    await mei.from('media').delete().eq('uploader_id', ID.mei).eq('url', fileOf(ID.mei));
+
+    // Blocked: the basic users row is hidden both ways.
+    await mei.from('blocks').insert({ blocker_id: ID.mei, blocked_id: ID.arjun });
+    const { data: aSeesM } = await arjun.from('users').select('id, name').eq('id', ID.mei);
+    const { data: mSeesA } = await mei.from('users').select('id, name').eq('id', ID.arjun);
+    check("Blocked people can't read each other's profile row", !aSeesM?.length && !mSeesA?.length, JSON.stringify({ aSeesM, mSeesA }));
+    await mei.from('blocks').delete().eq('blocker_id', ID.mei).eq('blocked_id', ID.arjun);
+    const { data: back } = await arjun.from('users').select('id').eq('id', ID.mei);
+    check('…and can again after unblocking', back?.length === 1);
+
+    // Answers: an option from another question is refused.
+    const { data: rRsvp } = await rachel.from('rsvps').select('id').eq('event_id', EV.fiveK).eq('user_id', ID.rachel).single();
+    const { data: fiveKQs } = await rachel.from('event_questions').select('id, type').eq('event_id', EV.fiveK);
+    const shortQ = fiveKQs?.find((q) => q.type === 'short');
+    const mcQ = fiveKQs?.find((q) => q.type === 'mc');
+    const { data: mcOpt } = await rachel.from('event_question_options').select('id').eq('question_id', mcQ?.id).limit(1).single();
+    const { error: badOpt } = await rachel.from('rsvp_answers').insert({ rsvp_id: rRsvp?.id, question_id: shortQ?.id, option_id: mcOpt?.id });
+    check("An answer can't use an option from a different question", !!badOpt, errMsg(badOpt));
+
+    // Signed-out clients: no table access at all.
+    const anonC = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    let anonRows = 0;
+    for (const t of ['users', 'events', 'rsvps', 'follows', 'media', 'event_invites', 'profile_photos', 'reports', 'blocks']) {
+      const { data } = await anonC.from(t).select('*').limit(1);
+      anonRows += data?.length ?? 0;
+    }
+    check('Signed-out clients read nothing from any table', anonRows === 0, String(anonRows));
+    const { data: preview } = await anonC.rpc('get_invite_preview', { code: 'NOTAREALCODE' });
+    check('…but the invite-link preview still works for them', preview === null || typeof preview === 'object');
+  }
+
+  // ── Block & report ───────────────────────────────────────────────────
+  section = 'Block & report';
+  {
+    // Kallang (capacity 2): Arjun + Mei going, Dev waitlisted first. Sundown (host) blocks Arjun.
+    const { data: before } = await dev.rpc('get_event_social', { p_event_id: EV.kallang });
+    const { error: bErr } = await sundown.from('blocks').insert({ blocker_id: ID.sundown, blocked_id: ID.arjun });
+    check('Host blocks a guest', !bErr, errMsg(bErr));
+    const { data: hostRsvps } = await sundown.from('rsvps').select('user_id').eq('event_id', EV.kallang).eq('user_id', ID.arjun);
+    check("…the guest's RSVP on the host's event is removed", !hostRsvps?.length, JSON.stringify(hostRsvps));
+    const { data: after } = await dev.rpc('get_event_social', { p_event_id: EV.kallang });
+    check('…and the freed spot goes to the waitlist (Dev promoted)',
+      before?.my_waitlist_rank === 1 && after?.my_status === 'yes' && after?.my_waitlist_rank === 0, JSON.stringify({ before, after }));
+    const { data: fol } = await arjun.from('follows').select('id').eq('follower_id', ID.arjun).eq('target_id', ID.sundown);
+    check('…follows between them are removed', !fol?.length);
+    const { data: seen } = await arjun.from('events').select('id').eq('id', EV.fiveK);
+    check("Blocked person can't see the blocker's (public) events", !seen?.length);
+    const { data: prof } = await arjun.rpc('get_profile', { p_user: ID.sundown });
+    check("…or the blocker's profile", prof === null, JSON.stringify(prof));
+    const { data: mine } = await sundown.rpc('get_profile', { p_user: ID.arjun });
+    check('Blocker sees a "blocked" profile (to unblock)', mine?.blocked_by_me === true);
+    const { error: refollow } = await arjun.rpc('follow_user', { p_target: ID.sundown });
+    check("Can't follow across a block", !!refollow, errMsg(refollow));
+    const { error: reinvite } = await sundown.from('event_invites').insert({ event_id: EV.fiveK, invitee_id: ID.arjun, invited_by: ID.sundown });
+    check("Can't invite across a block", !!reinvite, errMsg(reinvite));
+    const { error: rsvpErr } = await arjun.rpc('set_rsvp', { p_event_id: EV.fiveK, p_status: 'no' });
+    check("Can't RSVP to the blocker's events", /not found/i.test(errMsg(rsvpErr)), errMsg(rsvpErr));
+    const { data: plist } = await rachel.rpc('get_event_participants', { p_event_id: EV.fiveK });
+    check('Other guests still work normally', Array.isArray(plist) && plist.length > 0);
+    const { data: probe } = await mei.rpc('is_blocked_between', { a: ID.sundown, b: ID.arjun });
+    check("Nobody else can probe who blocked whom", probe === false, JSON.stringify(probe));
+    const { data: theirBlocks } = await mei.from('blocks').select('blocker_id');
+    check("Block lists are private", !theirBlocks?.length);
+    const { error: forgeBlock } = await mei.from('blocks').insert({ blocker_id: ID.rachel, blocked_id: ID.dev });
+    check("Can't block on someone else's behalf", !!forgeBlock, errMsg(forgeBlock));
+
+    await sundown.from('blocks').delete().eq('blocker_id', ID.sundown).eq('blocked_id', ID.arjun);
+    const { data: seenAgain } = await arjun.from('events').select('id').eq('id', EV.fiveK);
+    check('Unblock: events visible again', seenAgain?.length === 1);
+
+    // Reports
+    const { error: r1 } = await rachel.from('reports').insert({ reporter_id: ID.rachel, target_user_id: ID.dev, reason: 'spam', details: 'test' });
+    check('Report a person', !r1, errMsg(r1));
+    const { error: r2 } = await rachel.from('reports').insert({ reporter_id: ID.rachel, target_event_id: EV.hike, reason: 'safety' });
+    check('Report an event', !r2, errMsg(r2));
+    const { data: readBack } = await rachel.from('reports').select('id');
+    check("Reports can't be read back by users (review happens in the dashboard)", !readBack?.length);
+    const { error: badReason } = await rachel.from('reports').insert({ reporter_id: ID.rachel, target_user_id: ID.dev, reason: 'nope' });
+    check('Only known reasons are accepted', !!badReason, errMsg(badReason));
+    const { error: forgeReport } = await rachel.from('reports').insert({ reporter_id: ID.dev, target_user_id: ID.mei, reason: 'spam' });
+    check("Can't report in someone else's name", !!forgeReport, errMsg(forgeReport));
+    for (let i = 0; i < 18; i++) await rachel.from('reports').insert({ reporter_id: ID.rachel, target_user_id: ID.dev, reason: 'other' });
+    const { error: limit } = await rachel.from('reports').insert({ reporter_id: ID.rachel, target_user_id: ID.dev, reason: 'other' });
+    check('At most 20 reports a day per person', /tomorrow/i.test(errMsg(limit)), errMsg(limit));
   }
 
   // ── Storage ──────────────────────────────────────────────────────────
@@ -401,6 +800,759 @@ const JPEG = Buffer.from(
     const res = await fetch(pub);
     check('Avatar loads by public link (how the app shows it)', res.status === 200, String(res.status));
     await rachel.storage.from('avatars').remove([own]);
+  }
+
+  // ── Full-branch review fixes (2026-12-04) ───────────────────────────
+  section = 'Review fixes';
+  {
+    // An org can't turn a follower into a "friend" by following back.
+    await rachel.rpc('follow_user', { p_target: ID.kopi });
+    const { data: kopiBack, error: kopiErr } = await kopi.rpc('follow_user', { p_target: ID.rachel });
+    const { data: rel } = await rachel.rpc('get_profile', { p_user: ID.kopi });
+    check("An org following a person back doesn't make them friends", !kopiErr && kopiBack === 'requested' && rel?.relation === 'following',
+      errMsg(kopiErr) || JSON.stringify({ kopiBack, rel: rel?.relation }));
+    await kopi.rpc('unfollow_user', { p_target: ID.rachel });
+
+    // Events attended on a private profile counts only what the viewer is shown.
+    await mei.from('users').update({ is_private: true }).eq('id', ID.mei);
+    const { data: meiByHall } = await hall.rpc('get_profile', { p_user: ID.mei });
+    const { data: hallSees } = await hall.rpc('get_profile_events', { p_user: ID.mei, p_when: 'past', p_limit: 100 });
+    check("A private profile's Events attended counts only events you share", meiByHall?.attended_count === (hallSees ?? []).length,
+      JSON.stringify({ count: meiByHall?.attended_count, shown: (hallSees ?? []).length }));
+    // …and a hidden post isn't counted for others.
+    const { data: meiPast } = await mei.rpc('get_profile_events', { p_user: ID.mei, p_when: 'past', p_limit: 100 });
+    const hideOne = (meiPast ?? []).find((e) => (hallSees ?? []).some((x) => x.id === e.id)) ?? (meiPast ?? [])[0];
+    await mei.from('users').update({ is_private: false }).eq('id', ID.mei);
+    const { data: before } = await hall.rpc('get_profile', { p_user: ID.mei });
+    if (hideOne) await mei.rpc('save_memory', { p_event: hideOne.id, p_hidden: true, p_photos: null });
+    const { data: after } = await hall.rpc('get_profile', { p_user: ID.mei });
+    const { data: own } = await mei.rpc('get_profile', { p_user: ID.mei });
+    check('A hidden post leaves the Events attended others see (not your own)', !!hideOne
+      && after?.attended_count === before?.attended_count - 1 && own?.attended_count >= before?.attended_count,
+      JSON.stringify({ before: before?.attended_count, after: after?.attended_count, own: own?.attended_count }));
+    if (hideOne) await mei.rpc('save_memory', { p_event: hideOne.id, p_hidden: false, p_photos: null });
+  }
+
+  // ── Review fixes 2 (2026-12-14) ─────────────────────────────────────
+  section = 'Review fixes 2';
+  {
+    const day = 86400e3;
+    // A guest who blocks the host: the host still sees (and can review) their photos.
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { approve_guests: false, title: 'Block test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 3 * day).toISOString() },
+      p_questions: [],
+    });
+    await arjun.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const url = `${URL}/storage/v1/object/public/event-media/${ID.arjun}/block-test.jpg`;
+    const { error: upErr } = await arjun.from('media').insert({ event_id: evId, uploader_id: ID.arjun, type: 'photo', url });
+    await arjun.from('blocks').insert({ blocker_id: ID.arjun, blocked_id: ID.hall });
+    const { data: hostSees } = await hall.from('media').select('id').eq('event_id', evId);
+    const { data: feed } = await hall.rpc('get_home_feed', {});
+    check('A guest who blocks the host: the host still sees their photos to review', !upErr && hostSees?.length === 1
+      && (feed ?? []).some((f) => f.verb === 'photos' && f.event_id === evId), errMsg(upErr) || JSON.stringify(hostSees));
+    const { data: hostDel } = await hall.from('media').delete().eq('event_id', evId).select('id');
+    check('…and can remove them', hostDel?.length === 1);
+    await arjun.from('blocks').delete().eq('blocker_id', ID.arjun).eq('blocked_id', ID.hall);
+    await hall.from('events').delete().eq('id', evId);
+
+    // Friend requests: cancelling doesn't give a request back (50 a day, sent ever).
+    let sent = 0, capErr = null;
+    for (let i = 0; i < 55; i++) {
+      const { error } = await sundown.rpc('follow_user', { p_target: ID.arjun });
+      if (error) { capErr = error; break; }
+      sent++;
+      await sundown.rpc('unfollow_user', { p_target: ID.arjun });
+    }
+    check('Request → cancel → request still hits the 50-a-day cap', !!capErr && sent <= 50, `${sent} sent ${errMsg(capErr)}`);
+
+    // Orgs to follow: never one you follow, filtered on the server.
+    const { data: sugg, error: suggErr } = await rachel.rpc('get_suggested_orgs', { p_limit: 50 });
+    const { data: mine } = await rachel.from('follows').select('target_id').eq('follower_id', ID.rachel);
+    const followed = new Set((mine ?? []).map((r) => r.target_id));
+    check("Orgs to follow leaves out orgs you follow", !suggErr && (sugg ?? []).every((o) => o.account_type === 'org' && !followed.has(o.id)),
+      errMsg(suggErr));
+  }
+
+  // ── Updates + 20-photo posts (2026-12-14) ───────────────────────────
+  section = 'Updates & 20-photo posts';
+  {
+    const day = 86400e3;
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { approve_guests: false, title: 'Updates test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 4 * day).toISOString() },
+      p_questions: [],
+    });
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { error: longErr } = await hall.from('announcements').insert({ event_id: evId, posted_by: ID.hall, content: 'x'.repeat(1001) });
+    check('An update over 1000 characters is refused by the database', !!longErr, errMsg(longErr));
+    const { data: ann, error: postErr } = await hall.from('announcements').insert({ event_id: evId, posted_by: ID.hall, content: 'Room changed' }).select('id').single();
+    const { data: devN } = await dev.from('notifications').select('id, type').eq('related_event_id', evId);
+    const { data: rachelN } = await rachel.from('notifications').select('id').eq('related_event_id', evId);
+    check('Guests going get a notification for a host update (others don\'t)', !postErr && devN?.length === 1 && devN[0].type === 'announcement' && rachelN?.length === 0,
+      errMsg(postErr) || JSON.stringify({ devN, rachelN }));
+    const { error: forgeErr } = await hall.from('announcements').update({ posted_by: ID.dev }).eq('id', ann?.id);
+    check("A host can't change who an update says posted it", !!forgeErr, errMsg(forgeErr));
+    const { error: rewriteErr } = await dev.from('notifications').update({ type: 'other' }).eq('related_event_id', evId);
+    const { error: readErr } = await dev.from('notifications').update({ read: true }).eq('related_event_id', evId);
+    check('People can mark notifications read but not rewrite them', !!rewriteErr && !readErr, errMsg(rewriteErr) + ' ' + errMsg(readErr));
+    await hall.from('announcements').delete().eq('id', ann?.id);
+    const { data: devN2 } = await dev.from('notifications').select('id').eq('related_event_id', evId);
+    check('Deleting the update removes its notifications', devN2?.length === 0, JSON.stringify(devN2));
+    const rows = Array.from({ length: 51 }, (_, i) => ({ event_id: evId, posted_by: ID.hall, content: `Update ${i}` }));
+    let capErr = null, posted = 0;
+    for (const row of rows) {
+      const { error } = await hall.from('announcements').insert(row);
+      if (error) { capErr = error; break; }
+      posted++;
+    }
+    check('At most 50 updates per event', posted === 50 && !!capErr, `${posted} ${errMsg(capErr)}`);
+    await hall.from('events').delete().eq('id', evId);
+
+    // A post shows at most 20 photos; your own photos come first.
+    const { data: mem } = await dev.rpc('get_memory', { p_event: EV.past });
+    const urls = (mem?.choices ?? []).map((c) => c.url);
+    const order = (mem?.choices ?? []).map((c) => (c.source === 'cover' ? 'C' : c.mine ? 'M' : 'O')).join('');
+    check('Edit memory lists the cover, then your own photos, then others\'', /^C?M*O*$/.test(order), order);
+    if (urls.length > 20) {
+      const { error: tooMany } = await dev.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: urls.slice(0, 21) });
+      check('A post can show at most 20 photos', !!tooMany, errMsg(tooMany));
+    }
+    const { data: devPast } = await dev.rpc('get_profile_events', { p_user: ID.dev, p_when: 'past', p_limit: 100 });
+    const post = (devPast ?? []).find((e) => e.id === EV.past);
+    check("A post never edited shows at most 20 photos", !!post && (post.album?.length ?? 0) + (post.cover_image ? 1 : 0) <= 20,
+      JSON.stringify({ album: post?.album?.length, cover: !!post?.cover_image }));
+  }
+
+  // ── Host approval (2026-12-14) ──────────────────────────────────────
+  section = 'Host approval';
+  {
+    const day = 86400e3;
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { title: 'Approval test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), capacity: '1' },
+      p_questions: [],
+    });
+    const { data: ev } = await hall.from('events').select('approve_guests').eq('id', evId).single();
+    check('New events approve each guest by default', ev?.approve_guests === true, JSON.stringify(ev));
+    const { data: soc } = await dev.rpc('get_event_social', { p_event_id: evId });
+    const { data: ask } = await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { data: devSoc } = await dev.rpc('get_event_social', { p_event_id: evId });
+    check('"Ask to join" makes a request, not a spot', soc?.needs_approval === true && ask?.status === 'requested'
+      && devSoc?.going_count === 0, JSON.stringify({ ask, going: devSoc?.going_count }));
+    const { data: hostN } = await hall.from('notifications').select('type, read').eq('related_event_id', evId);
+    check('The host is told someone asked', hostN?.some((n) => n.type === 'join_requests' && !n.read), JSON.stringify(hostN));
+    const { error: notHost } = await rachel.rpc('respond_to_join_request', { p_event: evId, p_user: ID.dev, p_accept: true });
+    check('Only the host can answer requests', !!notHost, errMsg(notHost));
+    const { error: forced } = await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'requested' });
+    check("Guests can't set request states themselves", !!forced, errMsg(forced));
+
+    await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    await arjun.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { error: accErr } = await hall.rpc('respond_to_join_request', { p_event: evId, p_user: ID.dev, p_accept: true });
+    const { data: devAfter } = await dev.rpc('get_event_social', { p_event_id: evId });
+    const { data: devN } = await dev.from('notifications').select('type').eq('related_event_id', evId);
+    check('Accepting lets them in, and tells them', !accErr && devAfter?.my_status === 'yes' && devAfter?.my_waitlist_rank === 0
+      && devN?.some((n) => n.type === 'request_accepted'), errMsg(accErr) || JSON.stringify({ devAfter, devN }));
+    await hall.rpc('respond_to_join_request', { p_event: evId, p_user: ID.rachel, p_accept: true });
+    const { data: rachelSoc } = await rachel.rpc('get_event_social', { p_event_id: evId });
+    check('Accepting when full puts them on the waitlist', rachelSoc?.my_status === 'yes' && rachelSoc?.my_waitlist_rank === 1,
+      JSON.stringify(rachelSoc));
+
+    const { error: decErr } = await hall.rpc('respond_to_join_request', { p_event: evId, p_user: ID.arjun, p_accept: false });
+    const { error: again } = await arjun.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { data: arjunN } = await arjun.from('notifications').select('type').eq('related_event_id', evId);
+    check("Declined: they're told, and can't ask again", !decErr && !!again && arjunN?.some((n) => n.type === 'request_declined'),
+      errMsg(decErr) || errMsg(again));
+    const { data: hostN2 } = await hall.from('notifications').select('type, read').eq('related_event_id', evId).eq('type', 'join_requests');
+    check("The host's request notification is read once none are waiting", hostN2?.every((n) => n.read), JSON.stringify(hostN2));
+
+    // Invited by the host: already in. Turning approval off lets everyone waiting in.
+    await hall.from('event_invites').insert({ event_id: evId, invitee_id: ID.mei, invited_by: ID.hall });
+    const { data: meiSoc } = await mei.rpc('get_event_social', { p_event_id: evId });
+    check('People the host invited skip approval', meiSoc?.needs_approval === false, JSON.stringify(meiSoc));
+    const { data: ev2 } = await hall.rpc('save_event', {
+      p_event: { title: 'Approval test 2', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString() },
+      p_questions: [],
+    });
+    await kopi.rpc('set_rsvp', { p_event_id: ev2, p_status: 'yes' });
+    const { data: full2 } = await hall.from('events').select(EVENT_COLS).eq('id', ev2).single();
+    await hall.from('events').update({ approve_guests: false }).eq('id', ev2);
+    const { data: kopiSoc } = await kopi.rpc('get_event_social', { p_event_id: ev2 });
+    check('Turning approval off lets everyone waiting in', !!full2 && kopiSoc?.my_status === 'yes', JSON.stringify(kopiSoc));
+
+    // Raising capacity: approving each guest keeps the waitlist; the host lets people in.
+    await hall.from('events').update({ capacity: 2 }).eq('id', evId);
+    const { data: rachelStill } = await rachel.rpc('get_event_social', { p_event_id: evId });
+    check('Approval on: raising capacity keeps people on the waitlist', rachelStill?.my_waitlist_rank === 1, JSON.stringify(rachelStill));
+    const { error: notHostLetIn } = await dev.rpc('let_in_from_waitlist', { p_event: evId, p_user: ID.rachel });
+    check('Only the host can let someone in from the waitlist', !!notHostLetIn, errMsg(notHostLetIn));
+    const { error: letErr } = await hall.rpc('let_in_from_waitlist', { p_event: evId, p_user: ID.rachel });
+    const { data: rachelIn } = await rachel.rpc('get_event_social', { p_event_id: evId });
+    check('The host lets them in from the waitlist', !letErr && rachelIn?.my_status === 'yes' && rachelIn?.my_waitlist_rank === 0,
+      errMsg(letErr) || JSON.stringify(rachelIn));
+
+    // Approval off: raising capacity moves the waitlist up by itself.
+    const { data: ev3 } = await hall.rpc('save_event', {
+      p_event: { approve_guests: false, title: 'Capacity test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), capacity: '1' },
+      p_questions: [],
+    });
+    await kopi.rpc('set_rsvp', { p_event_id: ev3, p_status: 'yes' });
+    await mei.rpc('set_rsvp', { p_event_id: ev3, p_status: 'yes' });
+    await hall.from('events').update({ capacity: 2 }).eq('id', ev3);
+    const { data: meiUp } = await mei.rpc('get_event_social', { p_event_id: ev3 });
+    check('Approval off: raising capacity moves the waitlist up', meiUp?.my_status === 'yes' && meiUp?.my_waitlist_rank === 0, JSON.stringify(meiUp));
+
+    // Reset invite link: a new code, the old link stops working; only the host can.
+    const { data: beforeCode } = await hall.rpc('get_invite_code', { p_event: ev3 });
+    const before = { invite_code: beforeCode };
+    const { data: kopiCode } = await kopi.rpc('get_invite_code', { p_event: ev3 });
+    const { data: arjunCode } = await arjun.rpc('get_invite_code', { p_event: ev3 });
+    check('Going guests of a public event get the invite code; others don\'t', !!kopiCode && !arjunCode,
+      JSON.stringify({ kopiCode: !!kopiCode, arjunCode }));
+    const { error: notHostReset } = await kopi.rpc('reset_invite_code', { p_event: ev3 });
+    const { data: newCode, error: resetErr } = await hall.rpc('reset_invite_code', { p_event: ev3 });
+    const { error: oldJoin } = await rachel.rpc('join_event_by_code', { code: before?.invite_code });
+    const { error: newJoin } = await rachel.rpc('join_event_by_code', { code: newCode });
+    check('Reset invite link: new code works, old one doesn\'t, host only', !!notHostReset && !resetErr && !!newCode
+      && newCode !== before?.invite_code && !!oldJoin && !newJoin,
+      [errMsg(notHostReset), errMsg(resetErr), errMsg(oldJoin), errMsg(newJoin)].join(' | '));
+
+    // Remind: everyone invited who hasn't replied (Dev, and Rachel who joined by link);
+    // repeat reminders replace the old one.
+    await hall.from('event_invites').insert([
+      { event_id: ev3, invitee_id: ID.dev, invited_by: ID.hall },
+      { event_id: ev3, invitee_id: ID.arjun, invited_by: ID.hall },
+    ]);
+    await arjun.rpc('set_rsvp', { p_event_id: ev3, p_status: 'no' });
+    const { error: notHostRemind } = await dev.rpc('remind_pending', { p_event: ev3 });
+    const { data: reminded } = await hall.rpc('remind_pending', { p_event: ev3 });
+    await hall.rpc('remind_pending', { p_event: ev3 });
+    const { data: devRem } = await dev.from('notifications').select('id').eq('related_event_id', ev3).eq('type', 'reminder');
+    const { data: arjunRem } = await arjun.from('notifications').select('id').eq('related_event_id', ev3).eq('type', 'reminder');
+    check('Remind reaches only people who haven\'t replied, host only, one at a time', !!notHostRemind && reminded === 2
+      && devRem?.length === 1 && !arjunRem?.length, JSON.stringify({ reminded, dev: devRem?.length, arjun: arjunRem?.length }));
+    // One person at a time: only them, still one unread; not people who replied; host only.
+    const { error: oneErr } = await hall.rpc('remind_guest', { p_event: ev3, p_user: ID.dev });
+    const { data: devRem2 } = await dev.from('notifications').select('id').eq('related_event_id', ev3).eq('type', 'reminder');
+    const { error: repliedErr } = await hall.rpc('remind_guest', { p_event: ev3, p_user: ID.arjun });
+    const { error: guestErr } = await dev.rpc('remind_guest', { p_event: ev3, p_user: ID.rachel });
+    check('Remind one person: just them, host only, not people who replied', !oneErr && devRem2?.length === 1
+      && !!repliedErr && !!guestErr, errMsg(oneErr) || JSON.stringify({ dev: devRem2?.length }));
+
+    // Invite friends → "Suggested": an org sees its followers.
+    await rachel.rpc('follow_user', { p_target: ID.hall });
+    const { data: hallFollowers, error: fErr } = await hall.from('follows')
+      .select('users!follows_follower_id_fkey!inner(id)').eq('target_id', ID.hall).eq('status', 'accepted');
+    check('An org can list its followers (Suggested in Invite friends)', !fErr && hallFollowers?.some((r) => r.users.id === ID.rachel),
+      errMsg(fErr) || JSON.stringify(hallFollowers));
+    await hall.from('events').delete().in('id', [evId, ev2, ev3]);
+  }
+
+  // ── Explore: categories, own tags, cost, For you (2026-12-15) ─────────
+  section = 'Explore';
+  {
+    const day = 86400e3;
+    // Earlier sections end the seeded Rachel–Dev friendship (a block): make them friends again.
+    await rachel.rpc('follow_user', { p_target: ID.dev });
+    await dev.rpc('follow_user', { p_target: ID.rachel });
+    const base = { status: 'published', visibility: 'public', location: 'Hall lounge', approve_guests: false,
+      date_time: new Date(Date.now() + 3 * day).toISOString() };
+    const { data: evId, error: saveErr } = await hall.rpc('save_event', {
+      p_event: { ...base, title: 'Open mic night', categories: ['music', 'social'], tags: ['open mic'], cost: '0' },
+      p_questions: [],
+    });
+    const { data: ev } = await rachel.from('events').select('categories, tags, cost').eq('id', evId).single();
+    check('Categories, own tags and cost save and read back', !saveErr && ev?.categories?.join() === 'music,social'
+      && ev?.tags?.join() === 'open mic' && Number(ev?.cost) === 0, errMsg(saveErr) || JSON.stringify(ev));
+
+    const bad = async (extra) => (await hall.rpc('save_event', { p_event: { ...base, title: 'Bad', ...extra }, p_questions: [] })).error;
+    check('Unknown categories are refused', !!(await bad({ categories: ['nightlife'] })));
+    check('More than 3 categories are refused', !!(await bad({ categories: ['music', 'social', 'food', 'games'] })));
+    check('Tags must be lowercase words (≤ 24 characters)', !!(await bad({ tags: ['Hello!'] })) && !!(await bad({ tags: ['x'.repeat(25)] })));
+    check('More than 3 own tags are refused', !!(await bad({ tags: ['a', 'b', 'c', 'd'] })));
+    check('A negative cost is refused', !!(await bad({ cost: '-1' })));
+
+    // An older app version (no categories/tags/cost sent) keeps them.
+    await hall.rpc('save_event', { p_event: { ...base, id: evId, title: 'Open mic night!' }, p_questions: [] });
+    const { data: kept } = await hall.from('events').select('categories, tags, cost').eq('id', evId).single();
+    check('Saving without the new fields keeps them', kept?.categories?.length === 2 && kept?.tags?.length === 1 && Number(kept?.cost) === 0,
+      JSON.stringify(kept));
+
+    const { data: popular } = await rachel.rpc('get_popular_tags', { p_prefix: 'open' });
+    check('Existing tags are suggested while typing', popular?.some((t) => t.tag === 'open mic'), JSON.stringify(popular));
+
+    const ids = (rows) => (rows ?? []).map((r) => r.id);
+    const { data: music } = await dev.rpc('get_explore_events', { p_categories: ['music'] });
+    const { data: free } = await dev.rpc('get_explore_events', { p_free: true });
+    const { data: tagged } = await dev.rpc('get_explore_events', { p_tag: 'open mic' });
+    const { data: food } = await dev.rpc('get_explore_events', { p_categories: ['food'] });
+    check('Explore filters: category, Free and tag', ids(music).includes(evId) && ids(free).includes(evId) && ids(tagged).includes(evId)
+      && !ids(food).includes(evId), JSON.stringify({ music: ids(music).length, free: ids(free).length, tagged: ids(tagged).length }));
+
+    // Rachel (Dev's friend) goes → For you for Dev says so; not for Rachel (she's answered).
+    await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const { data: devForYou } = await dev.rpc('get_explore_events', { p_order: 'score' });
+    const mine = devForYou?.find((r) => r.id === evId);
+    check('For you: a friend going is the reason, with their face', mine?.friends_count === 1 && mine?.friends?.[0]?.id === ID.rachel,
+      JSON.stringify(mine));
+    const { data: rachelForYou } = await rachel.rpc('get_explore_events', { p_order: 'score' });
+    check("For you skips events you've already answered", !ids(rachelForYou).includes(evId));
+    const { data: hallForYou } = await hall.rpc('get_explore_events', { p_order: 'score' });
+    check('For you skips your own events', !ids(hallForYou).includes(evId));
+    const { data: meiSees } = await mei.rpc('get_explore_events', { p_categories: ['music'] });
+    const meiRow = meiSees?.find((r) => r.id === evId);
+    check("Friends' faces only come from people you follow", meiRow && meiRow.friends_count === 0 && meiRow.going_count === 1,
+      JSON.stringify(meiRow));
+
+    const { data: privId } = await hall.rpc('save_event', {
+      p_event: { ...base, title: 'Private jam', visibility: 'private', categories: ['music'] }, p_questions: [],
+    });
+    const { data: devMusic } = await dev.rpc('get_explore_events', { p_categories: ['music'] });
+    check('Private events never show in Explore', !ids(devMusic).includes(privId));
+
+    const { data: anonRows, error: anonErr } = await createClient(URL, KEY).rpc('get_explore_events', {});
+    check('Explore needs a signed-in account', !!anonErr || !anonRows, errMsg(anonErr));
+
+    // Orgs to follow: Rachel (Dev's friend) follows Hall → "1 friend follows", and what Hall hosts.
+    const { data: orgs } = await dev.rpc('get_suggested_orgs', { p_limit: 8 });
+    const hallRow = orgs?.find((o) => o.id === ID.hall);
+    check('Orgs to follow say how many friends follow and what they host', Number(hallRow?.friends_follow) >= 1
+      && hallRow?.top_category === 'music', JSON.stringify(hallRow));
+
+    // For you skips events you've been invited to (they're on Home already).
+    const { data: before } = await dev.rpc('get_explore_events', { p_order: 'score' });
+    await hall.from('event_invites').insert({ event_id: evId, invitee_id: ID.dev, invited_by: ID.hall });
+    const { data: after } = await dev.rpc('get_explore_events', { p_order: 'score' });
+    check("For you skips events you're already invited to", ids(before).includes(evId) && !ids(after).includes(evId));
+    const { data: devList } = await dev.rpc('get_explore_events', { p_categories: ['music'] });
+    const { data: meiList } = await mei.rpc('get_explore_events', { p_categories: ['music'] });
+    check('Explore tags it "Invited" for the person invited, and only them', devList?.find((r) => r.id === evId)?.invited === true
+      && meiList?.find((r) => r.id === evId)?.invited === false);
+
+    await hall.from('events').delete().in('id', [evId, privId]);
+  }
+
+  // ── How to pay (2026-12-15) ─────────────────────────────────────────
+  section = 'How to pay';
+  {
+    const day = 86400e3;
+    const base = { status: 'published', visibility: 'public', location: 'Hall lounge',
+      date_time: new Date(Date.now() + 4 * day).toISOString() };
+    const { data: evId, error: saveErr } = await hall.rpc('save_event', {
+      p_event: { ...base, title: 'Paid jam', cost: '5', payment: { details: 'PayNow 9123 4567, your name as ref', qr_path: '' } },
+      p_questions: [],
+    });
+    const { data: hostSees } = await hall.from('event_payments').select('details').eq('event_id', evId);
+    check('The host saves how to pay', !saveErr && hostSees?.[0]?.details?.startsWith('PayNow'), errMsg(saveErr) || JSON.stringify(hostSees));
+    const { data: pub } = await rachel.from('events').select('cost').eq('id', evId).single();
+    check('Everyone sees the amount', Number(pub?.cost) === 5, JSON.stringify(pub));
+
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' }); // approval on → a request
+    const { data: asking } = await dev.from('event_payments').select('details').eq('event_id', evId);
+    check("Someone still asking to join can't see how to pay", asking?.length === 0, JSON.stringify(asking));
+    const { data: outsider } = await rachel.from('event_payments').select('details').eq('event_id', evId);
+    check("Someone not going can't see how to pay", outsider?.length === 0);
+    await hall.rpc('respond_to_join_request', { p_event: evId, p_user: ID.dev, p_accept: true });
+    const { data: going } = await dev.from('event_payments').select('details').eq('event_id', evId);
+    check('Once confirmed going, they see how to pay', going?.length === 1, JSON.stringify(going));
+    const { error: forge } = await rachel.from('event_payments').upsert({ event_id: evId, details: 'Pay me instead' });
+    check("Only the host can set how to pay", !!forge, errMsg(forge));
+
+    const { error: notGoingPaid } = await rachel.rpc('mark_paid', { p_event: evId, p_paid: true });
+    const { error: paidErr } = await dev.rpc('mark_paid', { p_event: evId, p_paid: true });
+    const { data: hostRow } = await hall.from('rsvps').select('paid_at').eq('event_id', evId).eq('user_id', ID.dev).single();
+    check('"I\'ve paid": guests going can tick it, the host sees it', !paidErr && !!hostRow?.paid_at && !!notGoingPaid,
+      errMsg(paidErr) || JSON.stringify(hostRow));
+    const { error: guestSets } = await dev.rpc('set_guest_paid', { p_event: evId, p_user: ID.dev, p_paid: false });
+    const { error: hostUndo } = await hall.rpc('set_guest_paid', { p_event: evId, p_user: ID.dev, p_paid: false });
+    const { data: undone } = await hall.from('rsvps').select('paid_at').eq('event_id', evId).eq('user_id', ID.dev).single();
+    check('Only the host can change someone else\'s paid tick', !!guestSets && !hostUndo && undone?.paid_at === null,
+      errMsg(hostUndo) || JSON.stringify(undone));
+
+    // QR code: private bucket; the host's own folder; readable by confirmed guests only.
+    const qr = `${ID.hall}/${evId}-test.jpg`;
+    const { error: upErr } = await hall.storage.from('event-payments').upload(qr, JPEG, { contentType: 'image/jpeg', upsert: true });
+    const { error: qrSave } = await hall.rpc('save_event', {
+      p_event: { ...base, id: evId, title: 'Paid jam', cost: '5', payment: { details: 'PayNow 9123 4567', qr_path: qr } }, p_questions: [],
+    });
+    const { data: devUrl } = await dev.storage.from('event-payments').createSignedUrl(qr, 60);
+    const { data: rachelUrl } = await rachel.storage.from('event-payments').createSignedUrl(qr, 60);
+    const { data: publicUrl } = hall.storage.from('event-payments').getPublicUrl(qr);
+    const publicRes = await fetch(publicUrl.publicUrl);
+    check('The QR code opens for confirmed guests only (not by public link)', !upErr && !qrSave && !!devUrl?.signedUrl
+      && !rachelUrl?.signedUrl && !publicRes.ok, errMsg(upErr) || errMsg(qrSave) || JSON.stringify({ dev: !!devUrl, rachel: !!rachelUrl, pub: publicRes.status }));
+    const { error: sneakyUp } = await rachel.storage.from('event-payments').upload(`${ID.hall}/${evId}-x.jpg`, JPEG, { contentType: 'image/jpeg' });
+    const { error: sneakyPath } = await hall.rpc('save_event', {
+      p_event: { ...base, id: evId, title: 'Paid jam', payment: { details: 'x', qr_path: `${ID.rachel}/a.jpg` } }, p_questions: [],
+    });
+    check("Nobody can put a QR code in someone else's folder or point at one", !!sneakyUp && !!sneakyPath,
+      errMsg(sneakyUp) + ' / ' + errMsg(sneakyPath));
+
+    // Free filter: asking for payment (even without an amount) isn't Free.
+    const { data: noAmount } = await hall.rpc('save_event', {
+      p_event: { ...base, title: 'Pay what you can', payment: { details: 'PayNow any amount', qr_path: '' } }, p_questions: [],
+    });
+    const { data: freeList } = await dev.rpc('get_explore_events', { p_free: true });
+    const freeIds = (freeList ?? []).map((r) => r.id);
+    check('The Free filter leaves out events that ask for payment', !freeIds.includes(evId) && !freeIds.includes(noAmount));
+
+    await hall.storage.from('event-payments').remove([qr]);
+    await hall.from('events').delete().in('id', [evId, noAmount]);
+  }
+
+  // ── Private event photos (2026-12-16) ───────────────────────────────
+  section = 'Private photos';
+  {
+    const day = 86400e3;
+    const anonC = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const signs = async (who, path) => !!(await who.storage.from('event-media').createSignedUrl(path, 60)).data?.signedUrl;
+    const publicUrl = (path) => `${URL}/storage/v1/object/public/event-media/${path}`;
+
+    // Album photo on a PRIVATE event: host + guests can open it; nobody else.
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { title: 'Private photo test', status: 'published', visibility: 'private', location: 'Hall',
+        date_time: new Date(Date.now() + 2 * day).toISOString(), approve_guests: false },
+      p_questions: [],
+    });
+    await hall.from('event_invites').insert({ event_id: evId, invitee_id: ID.dev, invited_by: ID.hall });
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    const path = `${ID.dev}/${evId}-private-0.m.jpg`;
+    const thumb = `${ID.dev}/${evId}-private-0.t.jpg`;
+    const { error: upErr } = await dev.storage.from('event-media').upload(path, JPEG, { contentType: 'image/jpeg' });
+    const { error: upThumb } = await dev.storage.from('event-media').upload(thumb, JPEG, { contentType: 'image/jpeg' });
+    const { error: rowErr } = await dev.from('media').insert({ event_id: evId, uploader_id: ID.dev, type: 'photo', url: publicUrl(path) });
+    check('Guests still upload album photos (and their small copies)', !upErr && !upThumb && !rowErr,
+      errMsg(upErr) || errMsg(upThumb) || errMsg(rowErr));
+    const pub = await fetch(publicUrl(path));
+    check('A public link to an event photo no longer opens', !pub.ok, `status ${pub.status}`);
+    check('The uploader and the host can open it (and its small copy)',
+      (await signs(dev, path)) && (await signs(hall, path)) && (await signs(hall, thumb)));
+    check("Someone not invited can't open it, signed in or not",
+      !(await signs(rachel, path)) && !(await signs(rachel, thumb)) && !(await signs(anonC, path)));
+    const { data: stored } = await dev.from('media').select('url').eq('event_id', evId);
+    check('The stored photo address is unchanged', stored?.[0]?.url === publicUrl(path), JSON.stringify(stored));
+
+    // Album photo on a PUBLIC event: anyone signed in who can see the event.
+    await hall.rpc('save_event', {
+      p_event: { id: evId, title: 'Private photo test', status: 'published', visibility: 'public', location: 'Hall',
+        date_time: new Date(Date.now() + 2 * day).toISOString(), approve_guests: false },
+      p_questions: [],
+    });
+    check('Public event: anyone signed in can open its photos, but not without signing in',
+      (await signs(rachel, path)) && !(await signs(anonC, path)));
+
+    // Deleting the photo row closes the file to others (the uploader still has their folder).
+    await dev.from('media').delete().eq('event_id', evId);
+    check('A removed photo no longer opens for others', !(await signs(rachel, path)) && !(await signs(hall, path)) && (await signs(dev, path)));
+    await dev.storage.from('event-media').remove([path, thumb]);
+    await hall.from('events').delete().eq('id', evId);
+
+    // A photo only on someone's memory post: whoever sees the post; not when it's hidden.
+    const memPath = `${ID.rachel}/${EV.past}-privmem-0.m.jpg`;
+    await rachel.storage.from('event-media').upload(memPath, JPEG, { contentType: 'image/jpeg' });
+    const { error: memErr } = await rachel.rpc('add_memory_photo', { p_event: EV.past, p_url: publicUrl(memPath) });
+    const hallSees = await signs(hall, memPath);
+    await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: true, p_photos: null });
+    const hallHidden = await signs(hall, memPath);
+    const ownHidden = await signs(rachel, memPath);
+    await rachel.rpc('save_memory', { p_event: EV.past, p_hidden: false, p_photos: null });
+    check('Memory photos open for people shown the post, not once it is hidden (the owner always)',
+      !memErr && hallSees && !hallHidden && ownHidden, errMsg(memErr) || JSON.stringify({ hallSees, hallHidden, ownHidden }));
+    await rachel.rpc('delete_memory_photo', { p_event: EV.past, p_url: publicUrl(memPath) });
+    await rachel.storage.from('event-media').remove([memPath]);
+
+    // Nothing else changed: covers and profile photos are still public.
+    const coverPath = `${ID.hall}/privtest-cover.jpg`;
+    const avatarPath = `${ID.hall}/privtest-avatar.jpg`;
+    await hall.storage.from('event-covers').upload(coverPath, JPEG, { contentType: 'image/jpeg', upsert: true });
+    await hall.storage.from('avatars').upload(avatarPath, JPEG, { contentType: 'image/jpeg', upsert: true });
+    const coverRes = await fetch(hall.storage.from('event-covers').getPublicUrl(coverPath).data.publicUrl);
+    const avatarRes = await fetch(hall.storage.from('avatars').getPublicUrl(avatarPath).data.publicUrl);
+    check('Covers and profile photos still open by public link', coverRes.ok && avatarRes.ok,
+      `cover ${coverRes.status}, avatar ${avatarRes.status}`);
+    await hall.storage.from('event-covers').remove([coverPath]);
+    await hall.storage.from('avatars').remove([avatarPath]);
+  }
+
+  // ── "Please update" version check (2026-12-16) ──────────────────────
+  section = 'App version';
+  {
+    const anonC = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: cfg, error: cfgErr } = await anonC.from('app_config').select('min_version').maybeSingle();
+    check('Anyone can read the minimum app version', !cfgErr && /^\d+\.\d+\.\d+$/.test(cfg?.min_version ?? ''),
+      errMsg(cfgErr) || JSON.stringify(cfg));
+    const { error: bump } = await rachel.from('app_config').update({ min_version: '99.0.0' }).eq('id', true).select().single();
+    const { data: after } = await anonC.from('app_config').select('min_version').maybeSingle();
+    check("Nobody can change it through the app", !!bump && after?.min_version === cfg?.min_version, errMsg(bump));
+  }
+
+  // ── Host told when an invite is accepted (2026-12-15) ───────────────
+  section = 'Invite accepted';
+  {
+    const day = 86400e3;
+    const { data: evId } = await hall.rpc('save_event', {
+      p_event: { title: 'Invite accept test', status: 'published', visibility: 'public', location: 'Hall',
+        date_time: new Date(Date.now() + 6 * day).toISOString(), capacity: '1', approve_guests: false },
+      p_questions: [],
+    });
+    await hall.from('event_invites').insert([
+      { event_id: evId, invitee_id: ID.dev, invited_by: ID.hall },
+      { event_id: evId, invitee_id: ID.mei, invited_by: ID.hall },
+    ]);
+    const accepted = async () => (await hall.from('notifications').select('actor_id, read')
+      .eq('related_event_id', evId).eq('type', 'invite_accepted')).data ?? [];
+    await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' }); // not invited: takes the only spot
+    check('No "accepted your invite" for someone who wasn\'t invited', (await accepted()).length === 0);
+    await dev.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' }); // invited, but full → waitlist
+    check('…nor while the invitee is only on the waitlist', (await accepted()).length === 0);
+    await rachel.rpc('set_rsvp', { p_event_id: evId, p_status: null }); // Rachel leaves → Dev moves up
+    const afterMoveUp = await accepted();
+    check('The host is told when an invitee gets their spot (off the waitlist too)',
+      afterMoveUp.length === 1 && afterMoveUp[0].actor_id === ID.dev, JSON.stringify(afterMoveUp));
+    const { data: devSees } = await dev.from('notifications').select('id').eq('related_event_id', evId).eq('type', 'invite_accepted');
+    check('Only the host gets it', !devSees?.length);
+    // Invited people see who's going before they reply; people not invited still don't.
+    const { data: meiGoing } = await mei.rpc('get_event_participants', { p_event_id: evId });
+    const { data: arjunGoing } = await arjun.rpc('get_event_participants', { p_event_id: evId });
+    // Inviting others: only once you're confirmed going (Mei is only invited; Dev is going).
+    const { error: meiInv } = await mei.from('event_invites').insert({ event_id: evId, invitee_id: ID.arjun, invited_by: ID.mei });
+    const { data: meiCode } = await mei.rpc('get_invite_code', { p_event: evId });
+    const { error: devInv } = await dev.from('event_invites').insert({ event_id: evId, invitee_id: ID.arjun, invited_by: ID.dev });
+    check("Guests can invite only once they're going (not while just invited)", !!meiInv && !meiCode && !devInv,
+      errMsg(devInv) || JSON.stringify({ meiInv: errMsg(meiInv), meiCode }));
+    check("Invited people see who's going before replying (others don't)", meiGoing?.some((p) => p.id === ID.dev)
+      && Array.isArray(arjunGoing) && arjunGoing.length === 0, JSON.stringify({ mei: meiGoing, arjun: arjunGoing }));
+    await hall.from('events').delete().eq('id', evId);
+  }
+
+  // ── Delete account (last: Arjun is gone afterwards; data is reseeded) ──
+  section = 'Delete account';
+  {
+    const { error: anonDel } = await anon.rpc('delete_my_account');
+    check('Signed-out callers cannot delete anything', !!anonDel, errMsg(anonDel));
+    // Someone reported Arjun: that mustn't stop him deleting his account.
+    await mei.from('reports').insert({ reporter_id: ID.mei, target_user_id: ID.arjun, reason: 'spam' });
+    const { error: noTarget } = await mei.from('reports').insert({ reporter_id: ID.mei, reason: 'spam' });
+    check('A report needs a person or event', !!noTarget, errMsg(noTarget));
+    const day = 86400e3;
+    const { data: fullId } = await hall.rpc('save_event', {
+      p_event: { approve_guests: false, title: 'Capacity 1', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), capacity: '1' },
+      p_questions: [],
+    });
+    await arjun.rpc('set_rsvp', { p_event_id: fullId, p_status: 'yes' });
+    await dev.rpc('set_rsvp', { p_event_id: fullId, p_status: 'yes' });
+    const { data: devBefore } = await dev.rpc('get_event_social', { p_event_id: fullId });
+    const { error: delErr } = await arjun.rpc('delete_my_account');
+    check('Arjun deletes his own account (even though he was reported)', !delErr, errMsg(delErr));
+    const { data: devAfter } = await dev.rpc('get_event_social', { p_event_id: fullId });
+    check('…and his spot at a full event goes to the next on the waitlist', devBefore?.my_waitlist_rank === 1 && devAfter?.my_waitlist_rank === 0,
+      JSON.stringify({ before: devBefore?.my_waitlist_rank, after: devAfter?.my_waitlist_rank }));
+    await hall.from('events').delete().eq('id', fullId);
+    const { data: gone } = await rachel.rpc('get_profile', { p_user: ID.arjun });
+    check('…his profile is gone', gone === null);
+    const { data: draft } = await rachel.from('events').select('id').eq('host_id', ID.arjun);
+    const { data: hisFollows } = await rachel.from('follows').select('id').eq('follower_id', ID.arjun);
+    check('…with his events and follows', !draft?.length && !hisFollows?.length);
+    const { error: relogin } = await createClient(URL, KEY, { auth: { persistSession: false } })
+      .auth.signInWithPassword({ email: 'arjunrao@example.com', password: PW });
+    check("…and he can't sign in any more", !!relogin, errMsg(relogin));
+    const { data: rachelStill } = await rachel.rpc('get_profile', { p_user: ID.rachel });
+    check('Nobody else is affected', rachelStill?.is_me === true);
+  }
+
+  // ── Planner ──────────────────────────────────────────────────────────
+  section = 'Planner';
+  {
+    const range = { p_from: new Date(Date.now() - 60 * 86400e3).toISOString(), p_to: new Date(Date.now() + 60 * 86400e3).toISOString() };
+    const plan = async (who) => ((await who.rpc('get_planner', range)).data ?? []);
+    const statusOf = (list, id) => list.find((e) => e.id === id)?.status;
+    const rachelPlan = await plan(rachel);
+    const meiPlan = await plan(mei);
+    check("Your planner has events you're going to (past and upcoming)",
+      statusOf(rachelPlan, EV.past) === 'going' && statusOf(rachelPlan, EV.fiveK) === 'going', JSON.stringify(rachelPlan.map((e) => [e.title, e.status])));
+    check('…and the ones you host', statusOf(meiPlan, EV.past) === 'hosting');
+    const { data: hallInvites } = await hall.from('event_invites').select('event_id').eq('invitee_id', ID.hall);
+    const hallPlan = await plan(hall);
+    const { data: hallRsvps } = await hall.from('rsvps').select('event_id, status').eq('user_id', ID.hall);
+    const mineIds = new Set([...(hallInvites ?? []).map((i) => i.event_id), ...(hallRsvps ?? []).map((r) => r.event_id)]);
+    check("Nobody else's events show up in your planner", hallPlan.every((e) => mineIds.has(e.id) || e.status === 'hosting'),
+      JSON.stringify(hallPlan.map((e) => e.title)));
+    check('Declined events are left out', hallPlan.every((e) => !(hallRsvps ?? []).some((r) => r.event_id === e.id && r.status === 'no')));
+
+    // Map spots: saved with the event, returned to the planner; both or neither.
+    check('Planner events carry their map spot', rachelPlan.find((e) => e.id === EV.past)?.lat > 1);
+    const { data: spotId, error: spotErr } = await hall.rpc('save_event', {
+      p_event: { approve_guests: false, title: 'Map test', status: 'published', visibility: 'public', location: 'Bishan Stadium',
+        date_time: new Date(Date.now() + 86400e3).toISOString(), location_lat: '1.3554', location_lng: '103.8516' },
+      p_questions: [],
+    });
+    const { data: spot } = await hall.from('events').select('location_lat, location_lng').eq('id', spotId).single();
+    check('An event saves its exact spot', !spotErr && spot?.location_lat === 1.3554 && spot?.location_lng === 103.8516, errMsg(spotErr));
+    const { error: halfErr } = await hall.from('events').update({ location_lat: 1.3, location_lng: null }).eq('id', spotId);
+    check('A spot needs both latitude and longitude', !!halfErr, errMsg(halfErr));
+    await hall.from('events').delete().eq('id', spotId);
+  }
+
+  // ── Where: place / online / to be confirmed ──────────────────────────
+  section = 'Where: place, online, TBC';
+  {
+    const soon = new Date(Date.now() + 3 * 86400e3).toISOString();
+    const save = (who, ev) => who.rpc('save_event', { p_event: { approve_guests: false, status: 'published', visibility: 'public', date_time: soon, ...ev }, p_questions: [] });
+
+    const { data: tbcId, error: tbcErr } = await save(hall, { title: 'TBC test', location_type: 'place', location: 'TBC' });
+    check('An event can be published with the place as "TBC"', !tbcErr, errMsg(tbcErr));
+    const { error: noPlace } = await save(hall, { title: 'No place', location_type: 'place' });
+    check('…but not with no place at all (unless it is online)', !!noPlace, errMsg(noPlace));
+    const { error: oldTbc } = await save(hall, { title: 'Old TBC', location_type: 'tbc' });
+    check('"To be confirmed" is no longer a separate option', !!oldTbc, errMsg(oldTbc));
+
+    const link = 'https://zoom.us/j/123456789';
+    const { data: onId, error: onErr } = await save(hall, { title: 'Online test', location_type: 'online', location: 'Online', online_link: link });
+    check('An online event saves its link', !onErr, errMsg(onErr));
+    const updatedAt = async (eid) => (await hall.from('events').select('location_updated_at').eq('id', eid).single()).data?.location_updated_at;
+    check("A brand-new online event doesn't show as 'Updated'", (await updatedAt(onId)) === null);
+    const linkFor = async (who) => (await who.from('event_links').select('url').eq('event_id', onId)).data?.[0]?.url;
+    check('The host sees the link', (await linkFor(hall)) === link);
+    check("Someone who isn't going can't see the link", (await linkFor(rachel)) === undefined);
+    const { error: goErr } = await rachel.rpc('set_rsvp', { p_event_id: onId, p_status: 'yes' });
+    check('…once going, they can', !goErr && (await linkFor(rachel)) === link, errMsg(goErr));
+    const { error: badLink } = await save(hall, { id: onId, title: 'Online test', location_type: 'online', location: 'Online', online_link: 'javascript:alert(1)' });
+    check('A link must be a real https:// link', !!badLink, errMsg(badLink));
+    const { error: guestLink } = await rachel.from('event_links').update({ url: 'https://evil.example' }).eq('event_id', onId);
+    const { data: still } = await hall.from('event_links').select('url').eq('event_id', onId).single();
+    check("Guests can't change the link", still?.url === link, errMsg(guestLink));
+    await save(hall, { id: onId, title: 'Online test', location_type: 'online', location: 'Online', online_link: 'https://meet.google.com/abc-defg-hij' });
+    check('Changing the link of a published event marks it updated', (await updatedAt(onId)) !== null);
+
+    // "Place updated": only for published events, when the place actually changes.
+    const { data: before } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();
+    await save(hall, { id: tbcId, title: 'TBC test', location_type: 'place', location: 'TBC' });
+    const { data: same } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();
+    await save(hall, { id: tbcId, title: 'TBC test', location_type: 'place', location: 'UTown Green' });
+    const { data: after } = await hall.from('events').select('location_updated_at').eq('id', tbcId).single();
+    check('Changing the place marks it updated (saving it unchanged does not)',
+      before?.location_updated_at === null && same?.location_updated_at === null && !!after?.location_updated_at);
+    const range = { p_from: new Date(Date.now() - 86400e3).toISOString(), p_to: new Date(Date.now() + 7 * 86400e3).toISOString() };
+    const { data: rPlan } = await rachel.rpc('get_planner', range);
+    check('The planner knows an event is online', rPlan?.find((e) => e.id === onId)?.location_type === 'online');
+    await hall.from('events').delete().in('id', [tbcId, onId]);
+  }
+
+  // ── Photo review (host is told about guests' photos) ─────────────────
+  section = 'Photo review';
+  {
+    const fileOf = (uploader, name) => `${URL}/storage/v1/object/public/event-media/${uploader}/${name}.jpg`;
+    await mei.rpc('keep_event_photos', { p_event: EV.past, p_ids: null });
+    const { error: upErr } = await rachel.from('media')
+      .insert({ event_id: EV.past, uploader_id: ID.rachel, type: 'photo', url: fileOf(ID.rachel, 'review'), reviewed_at: new Date().toISOString() });
+    const { data: row } = await mei.from('media').select('id, reviewed_at').eq('url', fileOf(ID.rachel, 'review')).single();
+    check("A guest's photo waits for the host's review (guests can't mark it reviewed)", !upErr && row?.reviewed_at === null,
+      errMsg(upErr) || JSON.stringify(row));
+    const { data: feed } = await mei.rpc('get_home_feed', {});
+    const item = feed?.find((f) => f.verb === 'photos' && f.event_id === EV.past);
+    check("The host's Home feed shows it first: \"Rachel added a photo to …\"", item?.actor_id === ID.rachel && item.count === 1
+      && feed[0].verb !== 'photos' ? feed.findIndex((f) => f.verb === 'photos') < feed.findIndex((f) => f.verb !== 'request' && f.verb !== 'photos') : true,
+      JSON.stringify(item));
+    const { data: notes } = await mei.from('notifications').select('type, read').eq('related_event_id', EV.past).eq('type', 'photos_added');
+    check('…and gets a notification record (for push later)', notes?.some((n) => !n.read));
+    const { data: devFeed } = await dev.rpc('get_home_feed', {});
+    check('Guests are not told', !devFeed?.some((f) => f.verb === 'photos'));
+    const { error: guestKeep } = await dev.rpc('keep_event_photos', { p_event: EV.past, p_ids: null });
+    check("Only the host can review", !!guestKeep, errMsg(guestKeep));
+    const { error: keepErr } = await mei.rpc('keep_event_photos', { p_event: EV.past, p_ids: [row.id] });
+    const { data: feed2 } = await mei.rpc('get_home_feed', {});
+    const { data: notes2 } = await mei.from('notifications').select('read').eq('related_event_id', EV.past).eq('type', 'photos_added');
+    check('Keeping it clears the feed item and the notification', !keepErr && !feed2?.some((f) => f.verb === 'photos' && f.event_id === EV.past)
+      && notes2?.every((n) => n.read), errMsg(keepErr));
+    const { error: hostUp } = await mei.from('media').insert({ event_id: EV.past, uploader_id: ID.mei, type: 'photo', url: fileOf(ID.mei, 'own') });
+    const { data: own } = await mei.from('media').select('reviewed_at').eq('url', fileOf(ID.mei, 'own')).single();
+    check("The host's own photos need no review", !hostUp && own?.reviewed_at !== null, errMsg(hostUp));
+    await mei.from('media').delete().in('url', [fileOf(ID.mei, 'own'), fileOf(ID.rachel, 'review')]);
+  }
+
+  // ── Archive & photo rules (late: changes RSVPs and archives) ─────────
+  section = 'Archive & photo rules';
+  {
+    const pastIds = async (who, owner) =>
+      ((await who.rpc('get_profile_events', { p_user: owner, p_when: 'past', p_limit: 100 })).data ?? []).map((e) => e.id);
+    const fileOf = (uploader, name) => `${URL}/storage/v1/object/public/event-media/${uploader}/${name}.jpg`;
+
+    // Paging.
+    const all = await pastIds(rachel, ID.rachel);
+    const { data: p1 } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past', p_limit: 1, p_offset: 0 });
+    const { data: p2 } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past', p_limit: 100, p_offset: 1 });
+    check('Archive pages join up into the whole list', JSON.stringify([...(p1 ?? []), ...(p2 ?? [])].map((e) => e.id)) === JSON.stringify(all),
+      JSON.stringify({ all: all.length, p1: p1?.length, p2: p2?.length }));
+
+    // Combined limit: album uploads + post-only photos ≤ 50 per person per event.
+    const { data: startCount } = await dev.rpc('my_event_photo_count', { p_event: EV.past });
+    let added = 0;
+    for (let i = 0; i < 52; i++) {
+      const { error } = await dev.rpc('add_memory_photo', { p_event: EV.past, p_url: fileOf(ID.dev, `lim-${i}`) });
+      if (error) break;
+      added++;
+    }
+    const { error: overAlbum } = await dev.from('media').insert({ event_id: EV.past, uploader_id: ID.dev, type: 'photo', url: fileOf(ID.dev, 'over') });
+    check('At most 50 photos per person per event, post-only and album together', added + startCount === 50 && !!overAlbum,
+      `${startCount} + ${added} ${errMsg(overAlbum)}`);
+
+    // Remove one of your post-only photos.
+    const { error: notMine } = await rachel.rpc('delete_memory_photo', { p_event: EV.past, p_url: fileOf(ID.dev, 'lim-0') });
+    check("Can't remove someone else's post-only photo", !!notMine, errMsg(notMine));
+    const { error: rmErr } = await dev.rpc('delete_memory_photo', { p_event: EV.past, p_url: fileOf(ID.dev, 'lim-0') });
+    const { data: devMem } = await dev.rpc('get_memory', { p_event: EV.past });
+    check('You can remove your own post-only photo', !rmErr && !devMem?.choices?.some((c) => c.url === fileOf(ID.dev, 'lim-0')), errMsg(rmErr));
+
+    // Delete for yourself.
+    const { data: hostDel } = await mei.from('events').delete().eq('id', EV.past).select('id');
+    check("A host can't delete an event for everyone once it has started", !hostDel?.length);
+    const later = new Date(Date.now() + 30 * 86400e3).toISOString();
+    const { error: moveErr } = await mei.from('events').update({ date_time: later }).eq('id', EV.past);
+    check("…nor move its start into the future to get round that", !!moveErr, errMsg(moveErr));
+    const { error: draftErr } = await mei.from('events').update({ status: 'draft' }).eq('id', EV.past);
+    check('…nor turn it back into a draft', !!draftErr, errMsg(draftErr));
+    // A minute ago, not "now": the laptop's clock can run a few seconds ahead of the server's.
+    const { error: endErr } = await mei.from('events').update({ ends_at: new Date(Date.now() - 60e3).toISOString() }).eq('id', EV.past);
+    check('…but its end time can still change', !endErr, errMsg(endErr));
+    const { error: early } = await rachel.rpc('delete_from_archive', { p_event: EV.fiveK });
+    check("…and \"delete for me\" waits until it has started", !!early, errMsg(early));
+    const { data: before } = await rachel.rpc('get_profile', { p_user: ID.rachel });
+    const keepUrl = `${URL}/storage/v1/object/public/event-media/${ID.rachel}/${EV.past}-keep-0.jpg`;
+    await rachel.rpc('add_memory_photo', { p_event: EV.past, p_url: keepUrl });
+    const { error: delErr } = await rachel.rpc('delete_from_archive', { p_event: EV.past });
+    const { data: after } = await rachel.rpc('get_profile', { p_user: ID.rachel });
+    check('Deleting from your archive removes it for you (and from your counts)', !delErr
+      && !(await pastIds(rachel, ID.rachel)).includes(EV.past) && !(await pastIds(hall, ID.rachel)).includes(EV.past)
+      && after?.attended_count === before?.attended_count - 1, errMsg(delErr));
+    const { data: stillThere } = await dev.from('events').select('id').eq('id', EV.past);
+    check('…but the event stays for everyone else', stillThere?.length === 1 && (await pastIds(dev, ID.dev)).includes(EV.past)
+      && (await pastIds(mei, ID.mei)).includes(EV.past));
+    const { data: allMine } = await rachel.rpc('get_my_all_events', { p_limit: 100 });
+    const listed = (allMine ?? []).find((e) => e.id === EV.past);
+    const { error: restoreErr } = await rachel.rpc('restore_to_archive', { p_event: EV.past });
+    check('A deleted event is still listed under Your events, and can be restored', listed?.deleted === true && !restoreErr
+      && (await pastIds(rachel, ID.rachel)).includes(EV.past), errMsg(restoreErr) || JSON.stringify(listed));
+    const { data: restored } = await rachel.rpc('get_memory', { p_event: EV.past });
+    check('…with the photos that were only on your post', !!restored?.choices?.some((c) => c.url === keepUrl && c.source === 'post'),
+      JSON.stringify(restored?.choices));
+    await rachel.rpc('delete_from_archive', { p_event: EV.past });
+
+    // Leaving (here: the host removes the guest) removes their album photos.
+    const { error: addErr } = await dev.from('media').delete().eq('uploader_id', ID.dev).eq('event_id', EV.past);
+    await dev.rpc('delete_memory_photo', { p_event: EV.past, p_url: fileOf(ID.dev, 'lim-1') });
+    const { error: upErr } = await dev.from('media').insert({ event_id: EV.past, uploader_id: ID.dev, type: 'photo', url: fileOf(ID.dev, 'leave') });
+    const { error: kickErr } = await mei.from('rsvps').delete().eq('event_id', EV.past).eq('user_id', ID.dev);
+    const { data: left } = await mei.from('media').select('id').eq('event_id', EV.past).eq('uploader_id', ID.dev);
+    check('When a guest stops going, the photos they added to the event go too', !addErr && !upErr && !kickErr && !left?.length,
+      errMsg(upErr) || errMsg(kickErr) || JSON.stringify(left));
+
+    // Reports: inappropriate photo (events).
+    const { error: photoReport } = await hall.from('reports').insert({ reporter_id: ID.hall, target_event_id: EV.past, reason: 'photo' });
+    check('Events can be reported for an inappropriate photo', !photoReport, errMsg(photoReport));
   }
 
   // ── Report ───────────────────────────────────────────────────────────

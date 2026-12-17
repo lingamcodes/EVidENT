@@ -1,7 +1,8 @@
 {
   "expo": {
-    "name": "evIDent",
+    "name": "Evlore",
     "slug": "evIDent",
+    "owner": "meanddanzel",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -39,11 +40,23 @@
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Evlore checks your calendar for anything on at the same time when you say you're going. Nothing leaves your phone.",
+          "remindersPermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7769ac89-b274-4c1b-b5c3-bd5a53ea6cde"
+      }
     }
   }
 }

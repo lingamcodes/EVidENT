@@ -39,7 +39,7 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] Optional: custom domain (e.g. evident.sg) on Vercel
 
 ## Nice-to-have once on a development build
-- [ ] **Share a Google Maps link straight into Evident** (Maps → Share → Evident) and have it
+- [ ] **Share a Google Maps link straight into Evlore** (Maps → Share → Evlore) and have it
       auto-fill the venue link on the event form. Needs a share extension (iOS) / share
       intent filter (Android), e.g. `expo-share-intent` — not possible in Expo Go. Today:
       the map button beside the venue link opens Maps, then copy + paste the link back.
@@ -49,12 +49,16 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] Supabase → Authentication → set **minimum password length to 8** (the app asks for 8; Supabase defaults to 6)
 - [ ] **Rate limiting** on `check_account`, `get_invite_preview`, `join_event_by_code` — or drop
       `check_account`'s signed-out access so emails can't be tested in bulk
-- [ ] **"Reset invite link"** for hosts (new invite code) — forwarded links can't be revoked today
+- [x] **"Reset invite link"** for hosts — built 2026-12-15 (Guests tab → Reset link)
 - [ ] **Org verification**: anyone can pick "An organisation" — decide before orgs get any special visibility
 - [ ] Decide whether **who-follows-whom** should stay visible to every signed-in user
 - [ ] Accepted trade-off, re-confirm: private-event cover photos have public URLs (anyone with the exact link)
 
 ## Store & legal requirements
+- [ ] **Privacy Policy & Terms wording** — `web/public/privacy.html` / `terms.html` are marked
+      DRAFT placeholders; replace with real text (PDPA: questionnaire answers can be health data)
+- [ ] **Support email** — set `EXPO_PUBLIC_SUPPORT_EMAIL` (Settings → Contact us / Report a problem)
+- [ ] **Review reports** — decide who checks the `reports` table and how often (block & report is built)
 - [ ] **Report & block** for events, photos and profiles, plus a way to act on reports
       (Apple 1.2 / Google UGC policy — apps with user content are rejected without it)
 - [ ] **Privacy policy** (both stores require a URL) and **PDPA** compliance — questionnaire
@@ -65,9 +69,23 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] Merging to `main` deploys migrations to prod instantly with no review/tests — add a
       review habit (read the migration in the PR) and consider CI (`tsc`, `supabase db lint`)
 - [ ] **Upgrade prod to Supabase Pro** before real users: free projects pause after ~1 week
-      idle and have no restorable backups
+      idle and have no restorable backups. **Keep "Spend cap" on** (Billing → Cost control) so
+      usage can never run up an open-ended bill — a hard cap, not just an alert
 - [ ] Event times: app uses the phone's time zone, web invite page uses Singapore time — pick one rule
-- [ ] Deleted events leave cover photos in storage — add cleanup
+- [ ] **Storage cleanup job** — files left behind with nothing pointing at them: covers of
+      deleted events; event photos a host removed (only the uploader can delete the file);
+      photos of guests who left / were removed; failed uploads. A scheduled job (Edge
+      Function + cron) that deletes `event-media` / `event-covers` files no row refers to
+- [ ] **Scale test** — seed thousands of fake users / events / photos on dev and time the
+      main screens (profile + Archive, Home feed, event page, Planner); several database
+      functions work per event / per photo. A lighter pass before the first real testers
+- [ ] **Photo thumbnails** — grids/collages download full 1600px photos; save a ~400px
+      thumbnail on upload and use it in grids (big egress saving). Consider lowering the
+      50-photos-per-person-per-event limit while on the free plan
+- [x] **Photo links are private** (2026-12-16) — 'event-media' is a private bucket; the app
+      shows album and memory photos through 1-hour signed links (src/lib/signedUrls.ts).
+      Covers and profile photos stay public on purpose (the web invite page shows covers).
+      After the merge: check on prod that an old public photo link no longer opens
 - [ ] Testing moves off Expo Go to a development build (no more LAN-IP Site URL changes)
 
 ## Device testing

@@ -37,10 +37,12 @@ export default function InviteScreen() {
   };
 
   const goHome = () => router.replace('/');
+  // Opened from Explore search: × goes back there. From a link: home.
+  const close = () => (router.canGoBack() ? router.back() : goHome());
 
   return (
     <Screen>
-      <IconButton icon={<Text variant="heading">×</Text>} onPress={goHome} accessibilityLabel="Close" variant="ghost" />
+      <IconButton icon={<Text variant="heading">×</Text>} onPress={close} accessibilityLabel="Close" variant="ghost" />
 
       {preview === undefined && <Text variant="body" tone="muted">Loading invite…</Text>}
 

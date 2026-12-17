@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, IconButton, Input, Screen, Text } from '@/components';
+import { Button, Card, Chevron, IconButton, Input, Screen, Text } from '@/components';
 import { checkAccount, sendPasswordReset } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
 
@@ -41,7 +41,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <Screen>
-      <IconButton icon={<Text variant="heading">‹</Text>} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
+      <IconButton icon={<Chevron direction="left" />} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
 
       <View style={{ gap: spacing.xs }}>
         <Text variant="title">Reset your password</Text>

@@ -5,10 +5,14 @@
 --
 -- All fake logins: <username>@example.com / TestPass123!
 -- example.com is reserved for testing, so no real email is ever sent.
+-- Real accounts already on dev (sign up in the app first) get friends, invites and a past
+-- event with the fake ones; Isaac's account gets the fullest set.
 
 do $$
 declare
   me uuid := (select id from auth.users where email = 'serjanling03@gmail.com');
+  -- Other real accounts on dev (e.g. a cofounder): they get the basics too (see below).
+  other uuid;
   pw text := extensions.crypt('TestPass123!', extensions.gen_salt('bf'));
 
   sundown uuid := 'f0000000-0000-4000-8000-000000000001';
@@ -32,13 +36,27 @@ declare
   e_hawker  uuid := 'fe000000-0000-4000-8000-00000000000a';
   e_cleanup uuid := 'fe000000-0000-4000-8000-00000000000b';
   e_quiz    uuid := 'fe000000-0000-4000-8000-00000000000c';
+  -- Archive: past events for the real accounts' profiles (posts, albums, who went)
+  a_swim    uuid := 'fe000000-0000-4000-8000-00000000000d';
+  a_kopi    uuid := 'fe000000-0000-4000-8000-00000000000e';
+  a_mooncake uuid := 'fe000000-0000-4000-8000-00000000000f';
+  a_camp    uuid := 'fe000000-0000-4000-8000-000000000010';
+  a_isaac   uuid := 'fe000000-0000-4000-8000-000000000011';
+  a_other   uuid := 'fe000000-0000-4000-8000-000000000012';
+  first_other uuid := (select u.id from public.users u
+                       where u.id::text not like 'f0000000-0000-4000-8000-%'
+                         and u.id is distinct from (select id from auth.users where email = 'serjanling03@gmail.com')
+                         and u.onboarded_at is not null
+                       order by u.created_at limit 1);
 
   q uuid;
   my_event uuid;
   f record;
 begin
-  -- Start clean: deleting the fake auth users cascades to everything they made.
+  -- Start clean: deleting the fake auth users cascades to everything they made, and
+  -- seeded events hosted by real accounts (archive) go too.
   delete from auth.users where id::text like 'f0000000-0000-4000-8000-%';
+  delete from public.events where id::text like 'fe000000-0000-4000-8000-%';
 
   -- ── Accounts (trigger creates public.users rows) ──────────────────────
   for f in
@@ -73,6 +91,12 @@ begin
           account_type = f.account_type::public.account_type, onboarded_at = now() - interval '30 days'
       where id = f.id;
   end loop;
+
+  -- ── Profile photos: Rachel and Dev have one ──────────────────────────
+  update public.users set avatar_url = 'https://picsum.photos/seed/evident-rachel-3/512/512',
+      instagram = 'rachel.runs', linkedin = 'https://www.linkedin.com/in/rachel-tan-example'
+    where id = rachel;
+  update public.users set avatar_url = 'https://picsum.photos/seed/evident-dev-1/512/512' where id = dev;
 
   -- ── Events ─────────────────────────────────────────────────────────────
   insert into public.events (id, host_id, title, description, date_time, ends_at, location, map_link,
@@ -116,14 +140,24 @@ begin
     (arjun, sundown, now() - interval '2 days'),
     (dev, kopi, now() - interval '10 days'),
     (mei, hall, now() - interval '1 day'),
-    (rachel, dev, now() - interval '4 hours');
+    -- Rachel asks Dev, Dev asks back = accepted: they're friends
+    (rachel, dev, now() - interval '4 hours'),
+    (dev, rachel, now() - interval '4 hours');
+
+  -- Explore: categories, own tags and cost (Free / an amount) on the public events
+  update public.events set categories = '{sports,food}', tags = '{sunset run}', cost = 0 where id = e_5k;
+  update public.events set categories = '{sports}', tags = '{night run}' where id = e_kallang;
+  update public.events set categories = '{food,games,social}', cost = 0 where id = e_kopi;
+  update public.events set categories = '{music}', cost = 0 where id = e_concert;
+  update public.events set categories = '{food,social}', cost = 8 where id = e_supper;
+  update public.events set categories = '{outdoors,sports}' where id = e_hike;
 
   -- ── RSVPs ──────────────────────────────────────────────────────────────
   insert into public.rsvps (event_id, user_id, status, waitlist_position, created_at, updated_at) values
     (e_5k, rachel, 'yes', null, now() - interval '12 minutes', now() - interval '12 minutes'),
     (e_5k, dev,    'yes', null, now() - interval '2 hours',    now() - interval '2 hours'),
     (e_5k, arjun,  'yes', null, now() - interval '1 day',      now() - interval '1 day'),
-    (e_5k, mei,    'maybe', null, now() - interval '3 hours',  now() - interval '3 hours'),
+    (e_5k, mei,    'no',  null, now() - interval '3 hours',  now() - interval '3 hours'),
     -- Kallang: capacity 2 → full, Mei waitlisted
     (e_kallang, rachel, 'yes', null, now() - interval '20 hours', now() - interval '20 hours'),
     (e_kallang, arjun,  'yes', null, now() - interval '19 hours', now() - interval '19 hours'),
@@ -132,7 +166,17 @@ begin
     (e_concert, mei, 'yes', null, now() - interval '1 day', now() - interval '1 day'),
     (e_supper, dev, 'yes', null, now() - interval '4 hours', now() - interval '4 hours'),
     (e_supper, mei, 'yes', null, now() - interval '3 hours', now() - interval '3 hours'),
-    (e_hike, rachel, 'yes', null, now() - interval '5 hours', now() - interval '5 hours');
+    (e_hike, rachel, 'yes', null, now() - interval '5 hours', now() - interval '5 hours'),
+    -- Last week's track night (past): Rachel and Dev went
+    (e_past, rachel, 'yes', null, now() - interval '9 days', now() - interval '9 days'),
+    (e_past, dev,    'yes', null, now() - interval '8 days', now() - interval '8 days');
+
+  -- Track night album (Archive cards swipe through these after the cover)
+  insert into public.media (event_id, uploader_id, type, url, created_at) values
+    (e_past, mei,    'photo', 'https://picsum.photos/seed/evident-track-1/1080/1080', now() - interval '7 days'),
+    (e_past, rachel, 'photo', 'https://picsum.photos/seed/evident-track-2/1080/1080', now() - interval '7 days' + interval '1 minute'),
+    (e_past, rachel, 'photo', 'https://picsum.photos/seed/evident-track-3/1080/1080', now() - interval '7 days' + interval '2 minutes'),
+    (e_past, dev,    'photo', 'https://picsum.photos/seed/evident-track-4/1080/1080', now() - interval '7 days' + interval '3 minutes');
   insert into public.event_invites (event_id, invitee_id, invited_by) values
     (e_kopi, dev, kopi), (e_supper, dev, rachel), (e_supper, mei, rachel);
 
@@ -164,7 +208,10 @@ begin
       (me, dev, now() - interval '6 days'),
       (me, mei, now() - interval '5 days'),
       (rachel, me, now() - interval '6 days'),
-      (dev, me, now() - interval '5 days')
+      (dev, me, now() - interval '5 days'),
+      -- Arjun has asked you to be friends (Home → Friends: Accept / Decline);
+      -- your request to Mei (above) is still waiting on her.
+      (arjun, me, now() - interval '1 hour')
     on conflict do nothing;
 
     -- RSVP deadlines for the invite-card banner: the concert closes in ~20 hours
@@ -217,7 +264,9 @@ begin
       (e_hawker, dev, 'yes', now() - interval '90 minutes', now() - interval '90 minutes'),
       (e_hawker, mei, 'yes', now() - interval '80 minutes', now() - interval '80 minutes'),
       (e_hawker, arjun, 'yes', now() - interval '70 minutes', now() - interval '70 minutes'),
-      (e_quiz, mei, 'yes', now() - interval '2 days', now() - interval '2 days');
+      (e_quiz, mei, 'yes', now() - interval '2 days', now() - interval '2 days'),
+      -- You went to last week's track night too (shows in your Archive with its album)
+      (e_past, me, 'yes', now() - interval '8 days', now() - interval '8 days');
 
     insert into public.event_invites (event_id, invitee_id, invited_by, created_at) values
       (e_pottery, me, mei, now() - interval '25 minutes'),
@@ -233,7 +282,7 @@ begin
       insert into public.rsvps (event_id, user_id, status, created_at, updated_at) values
         (my_event, rachel, 'yes',   now() - interval '1 hour',  now() - interval '1 hour'),
         (my_event, arjun,  'yes',   now() - interval '2 hours', now() - interval '2 hours'),
-        (my_event, dev,    'maybe', now() - interval '3 hours', now() - interval '3 hours')
+        (my_event, dev,    'no',    now() - interval '3 hours', now() - interval '3 hours')
       on conflict do nothing;
       insert into public.event_invites (event_id, invitee_id, invited_by)
         values (my_event, mei, me), (my_event, rachel, me)
@@ -264,6 +313,125 @@ begin
       where r.event_id = my_event and r.status = 'yes';
     end if;
   end if;
+
+  -- ── Every other real account (e.g. a cofounder): friends, follows, a pending
+  --    request and a few invites, so their Home isn't empty. Real↔real friendships
+  --    are left as they are (fake accounts are the only ones deleted above).
+  for other in
+    select id from public.users
+    where id::text not like 'f0000000-0000-4000-8000-%' and id is distinct from me and onboarded_at is not null
+  loop
+    insert into public.follows (follower_id, target_id, created_at) values
+      (other, sundown, now() - interval '7 days'),
+      (other, kopi, now() - interval '7 days'),
+      (other, rachel, now() - interval '6 days'),
+      (other, mei, now() - interval '6 days'),
+      (rachel, other, now() - interval '6 days'),
+      (mei, other, now() - interval '5 days'),
+      -- Dev has asked them to be friends (Home → Friends: Accept / Decline)
+      (dev, other, now() - interval '2 hours')
+    on conflict do nothing;
+    insert into public.event_invites (event_id, invitee_id, invited_by)
+    select v.event_id, other, v.invited_by
+    from (values (e_kopi, kopi), (e_supper, rachel), (e_concert, hall), (e_5k, rachel),
+                 (e_hike, rachel), (e_kallang, arjun), (e_pottery, mei), (e_hawker, dev),
+                 (e_cleanup, sundown), (e_quiz, hall)) v(event_id, invited_by)
+    where exists (select 1 from public.events e where e.id = v.event_id)
+    on conflict do nothing;
+    insert into public.rsvps (event_id, user_id, status, created_at, updated_at)
+    values (e_past, other, 'yes', now() - interval '8 days', now() - interval '8 days')
+    on conflict do nothing;
+  end loop;
+
+  -- ── Archive: past events (posts with albums + who went) for real accounts ──
+  -- Hosted by test accounts; you (and the cofounder) went. (Rachel stays off Hall's events:
+  -- the tests need Hall to share nothing with her.) Plus one hosted by each
+  -- of you, whose guests' photos wait for your review.
+  insert into public.events (id, host_id, title, description, date_time, ends_at, location, location_lat, location_lng,
+                             cover_image, capacity, visibility, status, created_at) values
+    (a_swim, sundown, 'Sentosa sunset swim', 'Easy 1 km swim, then satay by the beach.',
+     date_trunc('day', now()) - interval '20 days' + interval '18 hours', date_trunc('day', now()) - interval '20 days' + interval '21 hours',
+     'Siloso Beach', 1.2557, 103.8128, 'https://picsum.photos/seed/evident-swim/1000/1000', null, 'public', 'published', now() - interval '30 days'),
+    (a_kopi, kopi, 'Kopi cupping at Tiong Bahru', 'Six kopi, one verdict.',
+     date_trunc('day', now()) - interval '13 days' + interval '15 hours', null,
+     'Tiong Bahru Market', 1.2853, 103.8320, 'https://picsum.photos/seed/evident-cupping/1000/1000', 12, 'public', 'published', now() - interval '20 days'),
+    (a_mooncake, hall, 'Hall mooncake night', 'Lanterns, mooncakes and a very long game of charades.',
+     date_trunc('day', now()) - interval '45 days' + interval '19 hours', null,
+     'Hall common lounge', 1.2966, 103.7764, 'https://picsum.photos/seed/evident-mooncake/1000/1000', null, 'public', 'published', now() - interval '55 days'),
+    (a_camp, hall, 'Orientation camp', 'Two days of games, a night walk and far too little sleep.',
+     date_trunc('day', now()) - interval '62 days' + interval '9 hours', date_trunc('day', now()) - interval '61 days' + interval '17 hours',
+     'NUS University Town', 1.3043, 103.7735, 'https://picsum.photos/seed/evident-camp/1000/1000', 80, 'public', 'published', now() - interval '80 days');
+
+  insert into public.rsvps (event_id, user_id, status, created_at, updated_at)
+  select v.e, v.u, 'yes', now() - interval '60 days', now() - interval '60 days'
+  from (values (a_swim, rachel), (a_swim, dev), (a_kopi, arjun), (a_kopi, mei), (a_mooncake, mei),
+               (a_mooncake, arjun), (a_camp, mei), (a_camp, dev), (a_camp, arjun)) v(e, u)
+  on conflict do nothing;
+  insert into public.media (event_id, uploader_id, type, url, created_at)
+  select v.e, v.u, 'photo', 'https://picsum.photos/seed/evident-' || v.k || '/1080/1080', now() - interval '10 days'
+  from (values (a_swim, sundown, 'swim-1'), (a_swim, rachel, 'swim-2'), (a_swim, dev, 'swim-3'), (a_swim, rachel, 'swim-4'),
+               (a_kopi, kopi, 'cupping-1'), (a_kopi, mei, 'cupping-2'), (a_kopi, arjun, 'cupping-3'),
+               (a_mooncake, hall, 'mooncake-1'), (a_mooncake, mei, 'mooncake-2'),
+               (a_camp, hall, 'camp-1'), (a_camp, mei, 'camp-2'), (a_camp, dev, 'camp-3'), (a_camp, arjun, 'camp-4'),
+               (a_camp, mei, 'camp-5')) v(e, u, k);
+  -- Hosts have already looked at these.
+  update public.media set reviewed_at = created_at where event_id in (a_swim, a_kopi, a_mooncake, a_camp);
+
+  -- Real accounts went to all four.
+  insert into public.rsvps (event_id, user_id, status, created_at, updated_at)
+  select e.id, u.id, 'yes', now() - interval '60 days', now() - interval '60 days'
+  from (values (a_swim), (a_kopi), (a_mooncake), (a_camp)) e(id)
+  cross join (select id from public.users where id::text not like 'f0000000-0000-4000-8000-%' and onboarded_at is not null) u
+  on conflict do nothing;
+
+  -- One past event hosted by Isaac, and one by the cofounder (each with the other going).
+  if me is not null then
+    insert into public.events (id, host_id, title, description, date_time, ends_at, location, location_lat, location_lng,
+                               cover_image, capacity, visibility, status, created_at) values
+      (a_isaac, me, 'MacRitchie treetop walk', 'Treetop bridge, then prata at Thomson.',
+       date_trunc('day', now()) - interval '9 days' + interval '8 hours', date_trunc('day', now()) - interval '9 days' + interval '12 hours',
+       'MacRitchie Reservoir', 1.3448, 103.8238, 'https://picsum.photos/seed/evident-treetop/1000/1000', 15, 'public', 'published', now() - interval '15 days');
+    insert into public.rsvps (event_id, user_id, status, created_at, updated_at)
+    select a_isaac, v.u, 'yes', now() - interval '12 days', now() - interval '12 days'
+    from (values (rachel), (dev), (first_other)) v(u) where v.u is not null
+    on conflict do nothing;
+    -- Guests' photos waiting for Isaac's review (Home → Friends: "added photos to …").
+    insert into public.media (event_id, uploader_id, type, url, created_at) values
+      (a_isaac, me, 'photo', 'https://picsum.photos/seed/evident-treetop-1/1080/1080', now() - interval '8 days'),
+      (a_isaac, rachel, 'photo', 'https://picsum.photos/seed/evident-treetop-2/1080/1080', now() - interval '3 hours'),
+      (a_isaac, dev, 'photo', 'https://picsum.photos/seed/evident-treetop-3/1080/1080', now() - interval '2 hours');
+  end if;
+  if first_other is not null then
+    insert into public.events (id, host_id, title, description, date_time, ends_at, location, location_lat, location_lng,
+                               cover_image, capacity, visibility, status, created_at) values
+      (a_other, first_other, 'Board games night', 'Catan, Codenames and whoever loses buys bubble tea.',
+       date_trunc('day', now()) - interval '5 days' + interval '19 hours', date_trunc('day', now()) - interval '5 days' + interval '23 hours',
+       'The Mind Cafe, Bugis', 1.2990, 103.8559, 'https://picsum.photos/seed/evident-boardgames/1000/1000', 8, 'private', 'published', now() - interval '12 days');
+    insert into public.event_invites (event_id, invitee_id, invited_by)
+    select a_other, v.u, first_other from (values (me), (mei), (arjun)) v(u) where v.u is not null
+    on conflict do nothing;
+    insert into public.rsvps (event_id, user_id, status, created_at, updated_at)
+    select a_other, v.u, 'yes', now() - interval '8 days', now() - interval '8 days'
+    from (values (me), (mei), (arjun)) v(u) where v.u is not null
+    on conflict do nothing;
+    insert into public.media (event_id, uploader_id, type, url, created_at) values
+      (a_other, first_other, 'photo', 'https://picsum.photos/seed/evident-boardgames-1/1080/1080', now() - interval '4 days'),
+      (a_other, mei, 'photo', 'https://picsum.photos/seed/evident-boardgames-2/1080/1080', now() - interval '90 minutes'),
+      (a_other, arjun, 'photo', 'https://picsum.photos/seed/evident-boardgames-3/1080/1080', now() - interval '1 hour');
+  end if;
+
+  -- ── Map spots for the Planner map (approximate real places) ───────────
+  update public.events e set location_lat = v.lat, location_lng = v.lng
+  from (values
+    (e_5k, 1.3013, 103.9126), (e_kallang, 1.3043, 103.8746), (e_kopi, 1.2847, 103.8270),
+    (e_concert, 1.3016, 103.7716), (e_supper, 1.3962, 103.8742), (e_hike, 1.2843, 103.7909),
+    (e_past, 1.3554, 103.8516), (e_pottery, 1.2849, 103.8318), (e_hawker, 1.3077, 103.8853),
+    (e_cleanup, 1.3048, 103.9312), (e_quiz, 1.2966, 103.7764)
+  ) v(id, lat, lng)
+  where e.id = v.id;
+
+  -- Test events join straight away (host approval is tested on its own).
+  update public.events set approve_guests = false where id::text like 'fe000000-%';
 end $$;
 
 select json_build_object(

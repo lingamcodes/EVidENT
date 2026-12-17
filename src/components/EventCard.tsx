@@ -21,19 +21,21 @@ type Props = {
   /** People you follow who are going: faces on the photo (up to 3), "+N" for the rest. */
   friends?: { id: string; name: string; avatarUrl?: string | null }[];
   friendsCount?: number;
+  /** Why it's suggested (Explore), e.g. "Rachel + 2 friends going". */
+  reason?: string | null;
 };
 
 /** Photo-topped event card used in the "You're going" / "Your events" carousels. */
-export function EventCard({ title, meta, imageUrl, badge, actionLabel, onAction, onPress, dimmed = false, width, friends = [], friendsCount = friends.length }: Props) {
+export function EventCard({ title, meta, imageUrl, badge, actionLabel, onAction, onPress, dimmed = false, width, friends = [], friendsCount = friends.length, reason }: Props) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${meta}`}
+      accessibilityLabel={[title, meta, reason].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.card, width !== undefined && { width }, pressed && styles.pressed]}
     >
       {/* Standard square cover so carousels line up. */}
-      <CoverImage uri={imageUrl ?? null} rounded={false}>
+      <CoverImage uri={imageUrl ?? null} rounded={false} title={title} titleSize="sm">
         {dimmed && <View style={styles.dimPhoto} />}
         {badge && (
           <View style={styles.badge}>
@@ -55,6 +57,7 @@ export function EventCard({ title, meta, imageUrl, badge, actionLabel, onAction,
       <View style={[styles.body, dimmed && styles.dimText]}>
         <Text variant="cardTitle" numberOfLines={1}>{title}</Text>
         <Text variant="meta" numberOfLines={1}>{meta}</Text>
+        {!!reason && <Text variant="small" tone="accent" numberOfLines={1}>{reason}</Text>}
       </View>
     </Pressable>
   );

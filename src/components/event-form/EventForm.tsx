@@ -1,11 +1,20 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Linking, Share, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import {
   deleteEvent,
+  endsAt,
+  formCategories,
+  parseCost,
+  paymentQrUrl,
+  pickAndUploadPaymentQr,
+  hasStarted,
+  startsAt,
+  onlineLinkProblem,
   googleMapsSearchUrl,
+  isPlaceTbc,
   inviteLink,
   pickAndUploadCover,
   rsvpByConflict,
@@ -14,6 +23,11 @@ import {
   type EventForm as Form,
   type FormErrors,
 } from '@/lib/events';
+import { deleteFromArchive, RESTORE_HINT } from '@/lib/memories';
+import { findClashes } from '@/lib/calendar';
+import { CATEGORIES, MAX_CATEGORIES, MAX_TAGS, cleanTag, eventFacts, tagProblem, type CategoryKey } from '@/lib/categories';
+import { loadPopularTags } from '@/lib/explore';
+import { formatTime } from '@/lib/format';
 import { formatDate } from '@/lib/format';
 import { sizes, spacing } from '@/theme/tokens';
 import { AddTile } from '../AddTile';
@@ -28,9 +42,14 @@ import { IconButton } from '../IconButton';
 import { Input } from '../Input';
 import { InviteFriendsDialog } from '../InviteFriendsDialog';
 import { OptionCard } from '../OptionCard';
+import { PaymentQr } from '../PaymentQr';
 import { PersonChip } from '../PersonChip';
 import { QuestionnaireSection } from '../questionnaire/QuestionnaireSection';
+import { SegmentedControl } from '../SegmentedControl';
 import { Screen } from '../Screen';
+import { Chevron } from '../Chevron';
+import { Chip } from '../Chip';
+import { LocationPicker } from './LocationPicker';
 import { Text } from '../Text';
 import { Toggle } from '../Toggle';
 
@@ -43,6 +62,10 @@ export function EventForm({ initial }: Props) {
   const { session, showNotice } = useAuth();
   const userId = session?.user.id;
   const editing = !!initial.id;
+  // A started event is only deleted for you (it stays for guests); judged on the saved times.
+  const started = editing && hasStarted(initial);
+  const editingLive = editing && initial.status === 'published';
+
 
   const [form, setForm] = useState<Form>(initial);
   const [attempted, setAttempted] = useState(false);
@@ -51,14 +74,103 @@ export function EventForm({ initial }: Props) {
   const [uploading, setUploading] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [categoryHint, setCategoryHint] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState('');
+  const [tagError, setTagError] = useState<string | null>(null);
+  const [tagSuggestions, setTagSuggestions] = useState<{ tag: string; uses: number }[]>([]);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  // Host: something already in the phone's calendar at this time? (Read on the phone only.)
+  const [clash, setClash] = useState<string | null>(null);
+  const clashStart = form.startTime ? startsAt(form) : null;
+  const clashEnd = endsAt(form);
+  const startKey = clashStart?.getTime() ?? null;
+  const endKey = clashEnd?.getTime() ?? null;
+  useEffect(() => {
+    if (!clashStart || started) {
+      setClash(null);
+      return;
+    }
+    let live = true;
+    findClashes({ title: form.title || initial.title, start: clashStart, end: clashEnd }).then((list) => {
+      if (!live) return;
+      const [first, ...rest] = list;
+      setClash(first ? `${first.title} at ${formatTime(first.start)}${rest.length ? ` and ${rest.length} more` : ''}` : null);
+    });
+    return () => {
+      live = false;
+    };
+    // Only when the times change, not on every keystroke in the title.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startKey, endKey, started]);
   const errors: FormErrors = useMemo(() => {
     const found = attempted ? validateForPublish(form) : {};
     // RSVP-by after the start is flagged as soon as it happens, not only on Publish.
     const rsvpConflict = rsvpByConflict(form);
     return rsvpConflict ? { ...found, rsvpBy: rsvpConflict } : found;
   }, [attempted, form]);
+
+  // Categories: suggested from the title / notes / place; the host's ticks win.
+  const categories = formCategories(form);
+  const toggleCategory = (key: CategoryKey) => {
+    setCategoryHint(null);
+    if (categories.includes(key)) {
+      set('categoryChoices', { ...form.categoryChoices, [key]: false });
+    } else if (categories.length >= MAX_CATEGORIES) {
+      setCategoryHint(`Up to ${MAX_CATEGORIES} — untick one first.`);
+    } else {
+      set('categoryChoices', { ...form.categoryChoices, [key]: true });
+    }
+  };
+
+  // Own tags: existing ones are suggested as you type, so "run" / "running" don't split.
+  const typedTag = cleanTag(tagDraft);
+  useEffect(() => {
+    if (!typedTag) {
+      setTagSuggestions([]);
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      loadPopularTags(typedTag)
+        .then((list) => live && setTagSuggestions(list.filter((t) => !form.tags.includes(t.tag))))
+        .catch(() => live && setTagSuggestions([]));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [typedTag, form.tags]);
+  const addTag = (raw: string) => {
+    const tag = cleanTag(raw);
+    const problem = tagProblem(tag, form.tags);
+    if (problem) {
+      setTagError(problem);
+      return;
+    }
+    set('tags', [...form.tags, tag]);
+    setTagDraft('');
+    setTagError(null);
+  };
+  // No payment asked = shows under Free in Explore.
+  // Asking for payment, even without an amount, isn't Free.
+  const facts = eventFacts(startsAt(form), form.payOn ? (parseCost(form.payAmount) ?? -1) : 0);
+
+  const [qrUploading, setQrUploading] = useState(false);
+  const addQr = async () => {
+    if (!userId) return;
+    setQrUploading(true);
+    try {
+      const path = await pickAndUploadPaymentQr(userId, form.id ?? 'new');
+      if (path) setForm((f) => ({ ...f, payQrPath: path }));
+      if (path) paymentQrUrl(path).then((url) => set('payQrPreview', url));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not upload that photo.');
+    } finally {
+      setQrUploading(false);
+    }
+  };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -92,11 +204,15 @@ export function EventForm({ initial }: Props) {
       setAttempted(true);
       setError('A draft needs at least a title.');
       return;
+    } else if (onlineLinkProblem(form)) {
+      setAttempted(true);
+      setError(onlineLinkProblem(form));
+      return;
     }
     setSaving(status);
     try {
       await saveEvent(form, status, userId);
-      showNotice(status === 'published' ? `"${form.title.trim()}" is live.` : 'Draft saved.');
+      showNotice(editingLive ? 'Changes saved.' : status === 'published' ? `"${form.title.trim()}" is live.` : 'Draft saved.');
       close();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the event.');
@@ -106,10 +222,13 @@ export function EventForm({ initial }: Props) {
 
   const remove = async () => {
     if (!form.id) return;
+    // Checked now, not when the form opened: it may have started in the meantime.
+    const startedNow = hasStarted(initial);
     try {
-      await deleteEvent(form.id);
+      if (startedNow) await deleteFromArchive(form.id);
+      else await deleteEvent(form.id);
       setConfirmDelete(false);
-      showNotice('Event deleted.');
+      showNotice(startedNow ? RESTORE_HINT : 'Event deleted.');
       // The event page this was opened from no longer exists: go all the way back to the tabs.
       if (router.canDismiss()) router.dismissAll();
       else router.replace('/');
@@ -122,7 +241,7 @@ export function EventForm({ initial }: Props) {
   const shareInvite = async () => {
     if (!form.inviteCode) return;
     await Share.share({
-      message: `You're invited to ${form.title.trim() || 'my event'} on Evident: ${inviteLink(form.inviteCode)}`,
+      message: `You're invited to ${form.title.trim() || 'my event'} on Evlore: ${inviteLink(form.inviteCode)}`,
     });
   };
   const canShare = !!form.inviteCode && initial.status === 'published';
@@ -132,7 +251,7 @@ export function EventForm({ initial }: Props) {
   const sameDay = (a: Date | null, b: Date | null) => !!a && !!b && a.toDateString() === b.toDateString();
   const endTimeMin =
     form.startTime && (!form.multiDay || !form.endDate || sameDay(form.endDate, form.startDate))
-      ? new Date(form.startTime.getTime() + 60_000)
+      ? new Date(form.startTime.getTime() + 15 * 60_000)
       : undefined;
   const rsvpTimeMax = form.startTime && sameDay(form.rsvpByDate, form.startDate) ? form.startTime : undefined;
 
@@ -165,16 +284,19 @@ export function EventForm({ initial }: Props) {
       footer={
         <>
           <View style={styles.flex}>
-            <Button label="Publish" onPress={() => save('published')} loading={saving === 'published'} disabled={!!saving} fullWidth />
+            <Button label={editingLive ? 'Save changes' : 'Publish'} onPress={() => save('published')} loading={saving === 'published'} disabled={!!saving} fullWidth />
           </View>
-          <Button label="Save draft" variant="secondary" onPress={() => save('draft')} loading={saving === 'draft'} disabled={!!saving} />
+          {/* Only for new events and drafts: a live event isn't turned back into a draft here. */}
+          {!editingLive && (
+            <Button label="Save draft" variant="secondary" onPress={() => save('draft')} loading={saving === 'draft'} disabled={!!saving} />
+          )}
           {editing && <Button label="Delete" variant="dangerSoft" onPress={() => setConfirmDelete(true)} disabled={!!saving} />}
         </>
       }
     >
       {/* Header */}
       <View style={styles.header}>
-        <IconButton icon={<Text variant="heading">‹</Text>} onPress={close} accessibilityLabel="Back" variant="ghost" />
+        <IconButton icon={<Chevron direction="left" />} onPress={close} accessibilityLabel="Back" variant="ghost" />
         <Text variant="label" tone="muted">{editing ? 'Edit event' : 'New event'}</Text>
         {/* Keeps the title centred now that there's no close button. */}
         <View style={styles.headerSpacer} />
@@ -212,10 +334,11 @@ export function EventForm({ initial }: Props) {
           <Text variant="eyebrow">When</Text>
           <Toggle label="Multiple days" value={form.multiDay} onChange={(v) => set('multiDay', v)} />
         </View>
+        {started && <Text variant="small" tone="muted">It has started, so the start can't change. You can still change when it ends.</Text>}
         {form.multiDay ? (
           <View style={styles.row}>
             <View style={styles.flex}>
-              <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Start date" size="sm" />
+              <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Start date" size="sm" disabled={started} />
             </View>
             <Text variant="label" tone="subtle">—</Text>
             <View style={styles.flex}>
@@ -223,11 +346,11 @@ export function EventForm({ initial }: Props) {
             </View>
           </View>
         ) : (
-          <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Date" />
+          <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Date" disabled={started} />
         )}
         <View style={styles.row}>
           <View style={styles.flex}>
-            <DateTimeField mode="time" value={form.startTime} onChange={(d) => set('startTime', d)} placeholder="Starts" />
+            <DateTimeField mode="time" value={form.startTime} onChange={(d) => set('startTime', d)} placeholder="Starts" disabled={started} />
           </View>
           <Text variant="label" tone="subtle">—</Text>
           <View style={styles.flex}>
@@ -241,6 +364,7 @@ export function EventForm({ initial }: Props) {
           </View>
         </View>
         {(errors.start || errors.end) && <Text variant="small" tone="danger">{errors.start ?? errors.end}</Text>}
+        {clash && <Text variant="small" tone="accent">{`Heads up: you have ${clash} in your calendar then.`}</Text>}
       </View>
 
       <Divider />
@@ -289,26 +413,63 @@ export function EventForm({ initial }: Props) {
       {/* Where */}
       <View style={styles.stack}>
         <Text variant="eyebrow">Where</Text>
-        <Input value={form.location} onChangeText={(v) => set('location', v)} placeholder="Address or place" error={errors.location} />
-        <View style={styles.row}>
-          <View style={styles.flex}>
+        <SegmentedControl
+          options={[
+            { key: 'place', label: 'Place' },
+            { key: 'online', label: 'Online' },
+          ]}
+          value={form.locationType}
+          onChange={(v) => set('locationType', v)}
+        />
+        {form.locationType === 'place' && (
+          <>
             <Input
-              size="sm"
-              value={form.mapLink}
-              onChangeText={(v) => set('mapLink', v)}
-              placeholder="Map or venue link (opens from Directions)"
-              autoCapitalize="none"
-              keyboardType="url"
+              value={form.location}
+              onChangeText={(v) =>
+                // "TBC" (or nothing) hides the map, so drop the pin now: it belongs to
+                // the old place and mustn't come back when a new place is typed.
+                setForm((f) => ({ ...f, location: v, coords: isPlaceTbc(v) || !v.trim() ? null : f.coords }))
+              }
+              placeholder="Address or place (or TBC)"
+              error={errors.location}
             />
-          </View>
-          {/* Find the place in Google Maps, then Share → Copy link and paste it here. */}
-          <IconButton
-            icon={<Icon name={{ ios: 'map', android: 'map' }} tone="accent" />}
-            onPress={() => Linking.openURL(googleMapsSearchUrl(form.location))}
-            accessibilityLabel="Find it in Google Maps"
-            variant="outline"
+            {/* "TBC": nothing to find on the map yet. */}
+            {!isPlaceTbc(form.location) && (
+              <LocationPicker place={form.location} coords={form.coords} onChange={(c) => set('coords', c)} />
+            )}
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <Input
+                  size="sm"
+                  value={form.mapLink}
+                  onChangeText={(v) => set('mapLink', v)}
+                  placeholder="Map or venue link (opens from Directions)"
+                  autoCapitalize="none"
+                  keyboardType="url"
+                />
+              </View>
+              {/* Find the place in Google Maps, then Share → Copy link and paste it here. */}
+              <IconButton
+                icon={<Icon name={{ ios: 'map', android: 'map' }} tone="accent" />}
+                onPress={() => Linking.openURL(googleMapsSearchUrl(form.location))}
+                accessibilityLabel="Find it in Google Maps"
+                variant="outline"
+              />
+            </View>
+          </>
+        )}
+        {form.locationType === 'online' && (
+          <Input
+            value={form.onlineLink}
+            onChangeText={(v) => set('onlineLink', v)}
+            placeholder="Meeting link (Zoom, Meet, Teams…) — optional"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            error={errors.location}
+            hint="Only you and guests who are going can see the link."
           />
-        </View>
+        )}
       </View>
 
       <Divider />
@@ -319,7 +480,7 @@ export function EventForm({ initial }: Props) {
         <View style={styles.row}>
           <OptionCard
             title="Public"
-            subtitle="Anyone can find it on your profile"
+            subtitle="Anyone can find it in Explore and on your profile"
             selected={form.visibility === 'public'}
             onPress={() => set('visibility', 'public')}
           />
@@ -330,6 +491,16 @@ export function EventForm({ initial }: Props) {
             onPress={() => set('visibility', 'private')}
           />
         </View>
+
+        <View style={styles.spread}>
+          <Text variant="label" tone="strong">Approve each guest</Text>
+          <Toggle value={form.approveGuests} onChange={(v) => set('approveGuests', v)} accessibilityLabel="Approve each guest" />
+        </View>
+        <Text variant="small" tone="subtle">
+          {form.approveGuests
+            ? 'People ask to join and you accept each one. People you invite yourself are already in.'
+            : 'Anyone who can see the event can join straight away.'}
+        </Text>
 
         {form.visibility === 'public' ? (
           <View style={styles.stack}>
@@ -387,6 +558,62 @@ export function EventForm({ initial }: Props) {
 
       <Divider />
 
+      {/* How to pay: details only reach guests once they're confirmed going. */}
+      <View style={styles.stack}>
+        <View style={styles.spread}>
+          <Text variant="eyebrow">Guests pay to join</Text>
+          <Toggle value={form.payOn} onChange={(v) => set('payOn', v)} accessibilityLabel="Guests pay to join" />
+        </View>
+        {form.payOn ? (
+          <>
+            <Input
+              size="sm"
+              value={form.payAmount}
+              onChangeText={(v) => set('payAmount', v.replace(/[^\d.]/g, ''))}
+              placeholder="Amount in $, e.g. 5 (optional)"
+              keyboardType="decimal-pad"
+              accessibilityLabel="Amount in dollars"
+            />
+            <Input
+              value={form.payDetails}
+              onChangeText={(v) => set('payDetails', v)}
+              placeholder="How to pay, e.g. PayNow 9123 4567, your name as the reference"
+              multiline
+              maxLength={300}
+              accessibilityLabel="How to pay"
+            />
+            {form.payQrPath ? (
+              <View style={styles.row}>
+                <PaymentQr uri={form.payQrPreview} />
+                <View style={styles.stack}>
+                  <Button label="Change" variant="secondary" size="sm" onPress={addQr} loading={qrUploading} />
+                  <Button
+                    label="Remove"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => setForm((f) => ({ ...f, payQrPath: null, payQrPreview: null }))}
+                  />
+                </View>
+              </View>
+            ) : (
+              <AddTile
+                title={qrUploading ? 'Uploading…' : '+ Add PayNow QR (optional)'}
+                subtitle="a screenshot from your banking app"
+                onPress={addQr}
+              />
+            )}
+            {errors.cost && <Text variant="small" tone="danger">{errors.cost}</Text>}
+            <Text variant="small" tone="subtle">
+              Everyone sees the amount. Only you and guests who are confirmed going see how to pay, and they can tick “I've paid”.
+            </Text>
+          </>
+        ) : (
+          <Text variant="small" tone="subtle">No payment: it shows under Free in Explore.</Text>
+        )}
+      </View>
+
+      <Divider />
+
       <View style={styles.stack}>
         <QuestionnaireSection questions={form.questions} onChange={(q) => set('questions', q)} />
         {errors.questions && <Text variant="small" tone="danger">{errors.questions}</Text>}
@@ -398,7 +625,67 @@ export function EventForm({ initial }: Props) {
         placeholder="Additional notes…"
         multiline
         accessibilityLabel="Additional notes"
+        hint="Links (a WhatsApp group, a Google Form…) can be tapped on the event page. Everyone who can see the event sees the notes."
       />
+
+      {/* What's it about: only public events show in Explore. */}
+      {form.visibility === 'public' && (
+        <>
+          <Divider />
+          <View style={styles.stack}>
+            <Text variant="eyebrow">What's it about?</Text>
+            <Text variant="small" tone="subtle">
+              {`Highlighted ones are suggested from your title and notes. Tap to change (up to ${MAX_CATEGORIES}).`}
+            </Text>
+            <View style={styles.wrap}>
+              {CATEGORIES.map((c) => (
+                <Chip key={c.key} label={c.label} selected={categories.includes(c.key)} onPress={() => toggleCategory(c.key)} />
+              ))}
+            </View>
+            {categoryHint && <Text variant="small" tone="accent">{categoryHint}</Text>}
+
+            <Text variant="eyebrow">Your own tags (optional)</Text>
+            {form.tags.length > 0 && (
+              <View style={styles.wrap}>
+                {form.tags.map((t) => (
+                  <Chip key={t} label={`${t}  ✕`} selected onPress={() => set('tags', form.tags.filter((x) => x !== t))} />
+                ))}
+              </View>
+            )}
+            {form.tags.length < MAX_TAGS && (
+              <Input
+                size="sm"
+                value={tagDraft}
+                onChangeText={(v) => {
+                  setTagDraft(v);
+                  setTagError(null);
+                }}
+                onSubmitEditing={() => addTag(tagDraft)}
+                placeholder="Add a tag, e.g. sunrise run"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                maxLength={40}
+                accessibilityLabel="Add your own tag"
+                error={tagError ?? undefined}
+              />
+            )}
+            {!!typedTag && (
+              <View style={styles.wrap}>
+                {tagSuggestions.map((t) => (
+                  <Chip key={t.tag} label={`${t.tag} · ${t.uses}`} onPress={() => addTag(t.tag)} />
+                ))}
+                {!tagSuggestions.some((t) => t.tag === typedTag) && (
+                  <Chip label={`+ Add “${typedTag}”`} onPress={() => addTag(typedTag)} />
+                )}
+              </View>
+            )}
+            {facts.length > 0 && (
+              <Text variant="small" tone="subtle">{`Added automatically: ${facts.join(' · ')}`}</Text>
+            )}
+          </View>
+        </>
+      )}
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
 
@@ -416,12 +703,16 @@ export function EventForm({ initial }: Props) {
       <Dialog
         visible={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title="Delete this event?"
-        message="Its questionnaire answers and invites go too. This can't be undone."
+        title={started ? 'Delete it for yourself?' : 'Delete this event?'}
+        message={
+          started
+            ? "It's already started, so it stays for your guests, with its photos and their memories. It leaves your profile and archive (you can put it back from Settings → Your events)."
+            : "Its questionnaire answers and invites go too. This can't be undone."
+        }
         actions={
           <>
             <Button label="Keep it" variant="secondary" size="sm" onPress={() => setConfirmDelete(false)} />
-            <Button label="Delete event" variant="danger" size="sm" onPress={remove} />
+            <Button label={started ? 'Delete for me' : 'Delete event'} variant="danger" size="sm" onPress={remove} />
           </>
         }
       />
