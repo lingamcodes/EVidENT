@@ -24,7 +24,7 @@ import {
 } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { CATEGORIES, categoryLabel, costLabel, isThisWeekend } from '@/lib/categories';
-import { placeLabel } from '@/lib/events';
+import { getInvitePreview, inviteCodeInSearch, placeLabel, type InvitePreview } from '@/lib/events';
 import {
   eventReason,
   hasFilters,
@@ -98,6 +98,8 @@ export default function ExploreScreen() {
   const [results, setResults] = useState<ExploreEvent[] | null>(null);
   const [people, setPeople] = useState<ExplorePerson[] | null>(null);
   const [events, setEvents] = useState<SearchEvent[] | null>(null);
+  // A pasted invite link (or code) shows that invitation instead of a search.
+  const [invite, setInvite] = useState<{ code: string; preview: InvitePreview | null | 'error' } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // Sections that failed to load (offline, etc.): say so instead of "nothing here".
   const [failed, setFailed] = useState<Partial<Record<'forYou' | 'week' | 'orgs' | 'results' | 'people' | 'events', boolean>>>({});
@@ -143,8 +145,27 @@ export default function ExploreScreen() {
     };
   }, [myId, filters, filtering]);
 
+  const inviteCode = inviteCodeInSearch(query);
+  useEffect(() => {
+    if (!inviteCode) return;
+    let stale = false;
+    getInvitePreview(inviteCode).then(
+      (preview) => !stale && setInvite({ code: inviteCode, preview }),
+      () => !stale && setInvite({ code: inviteCode, preview: 'error' }),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [inviteCode]);
+  const shownInvite = inviteCode && invite?.code === inviteCode ? invite.preview : undefined;
+  const openInvite = (code: string) => {
+    setQuery('');
+    router.push({ pathname: '/invite/[code]', params: { code } });
+  };
+
   // Search as you type (debounced); a newer query wins over a slower older one.
-  const searching = query.trim().length > 0;
+  const typed = query.trim().length > 0;
+  const searching = typed && !inviteCode;
   useEffect(() => {
     if (!myId || !searching) return;
     setPeople(null);
@@ -302,14 +323,14 @@ export default function ExploreScreen() {
           <Input
             value={query}
             onChangeText={setQuery}
-            placeholder="Search people, orgs and events"
+            placeholder="Search people, orgs, events or paste an invite link"
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
             clearButtonMode="while-editing"
             accessibilityLabel="Search"
           />
-          {!searching && (
+          {!typed && (
             <ChipRow>
               {filters.tag && (
                 <Chip label={`#${filters.tag}  ✕`} selected onPress={() => setFilters((f) => ({ ...f, tag: null }))} />
@@ -333,7 +354,37 @@ export default function ExploreScreen() {
           )}
         </View>
 
-        {searching ? (
+        {inviteCode ? (
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader title="Invitation" />
+            {shownInvite === undefined && <PersonListSkeleton rows={1} />}
+            {shownInvite === 'error' && <Text variant="body" tone="muted">{LOAD_ERROR}</Text>}
+            {shownInvite === null && (
+              <Card>
+                <Text variant="body" tone="strong">
+                  This invite link doesn't work any more. The host may have reset it, or the event was deleted. Ask your friend for a new link.
+                </Text>
+              </Card>
+            )}
+            {!!shownInvite && shownInvite !== 'error' && (
+              <PlainRow
+                thumbUrl={shownInvite.cover_image}
+                thumbSize="lg"
+                title={shownInvite.title}
+                onPress={() => openInvite(inviteCode)}
+                accessibilityLabel={`Invitation to ${shownInvite.title}, from ${shownInvite.host_name}`}
+              >
+                <RowText>{`Hosted by ${shownInvite.host_name}`}</RowText>
+                <RowText tone="muted">
+                  {[shownInvite.date_time && formatWhen(shownInvite.date_time), shownInvite.location].filter(Boolean).join(' · ')}
+                </RowText>
+                <View style={{ alignItems: 'flex-start' }}>
+                  <Button label="Open invitation" size="sm" onPress={() => openInvite(inviteCode)} />
+                </View>
+              </PlainRow>
+            )}
+          </View>
+        ) : searching ? (
           <>
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="People & orgs" />

@@ -69,5 +69,6 @@ export { EditMemoryDialog } from './EditMemoryDialog';
 export { EventTile } from './EventTile';
 export { FaceRow } from './FaceRow';
 export { StatBlock } from './StatBlock';
+export { LinkText } from './LinkText';
 export { ListRow } from './ListRow';
 export { PhotoImage } from './PhotoImage';

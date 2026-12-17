@@ -73,9 +73,14 @@ and current state that grew out of building it. Update it when something here ch
   starting a feature that hits it; move to Pro before launch.
 - **Crash reporting** (EAS Observe) is added when we move from Expo Go to development builds.
 - **Expo:** the project is `@meanddanzel/evIDent` on expo.dev (org `meanddanzel`).
-- **Group chat link** (2026-12-16): optional field in the event form → "Open WhatsApp group"
-  on the event page. Only the host and guests confirmed going see it (a chat invite link
-  lets anyone join), so it lives in `event_chats`, not the public `events.external_chat_link`.
+- **Links in notes** (2026-12-17): no separate group-chat field (built 12-16, removed 12-17).
+  Hosts paste links (WhatsApp group, Google Form…) into the notes; the event page makes
+  them tappable. Notes are visible to everyone who can see the event, so a group link in
+  the notes of a public event is public. There's no guests-only text field (only online
+  links and How to pay are guests-only).
+- **Invite links in Explore search** (2026-12-17): pasting an invite link (or a bare
+  12-character code) into the Explore search bar shows that invitation instead of search
+  results; tapping it opens the invite screen (src/lib/events.ts inviteCodeInSearch).
 - **Thumbnails** (2026-12-16): new photos upload a 480px copy (`.t.jpg`) beside the full one
   (`.m.jpg`); grids use the copy. Photos from before have none and load full size.
 - **"Please update"** (2026-12-16): `app_config.min_version`; apps older than it show only

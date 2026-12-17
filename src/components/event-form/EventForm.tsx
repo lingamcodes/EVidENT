@@ -13,7 +13,6 @@ import {
   hasStarted,
   startsAt,
   onlineLinkProblem,
-  chatLinkProblem,
   googleMapsSearchUrl,
   isPlaceTbc,
   inviteLink,
@@ -205,9 +204,9 @@ export function EventForm({ initial }: Props) {
       setAttempted(true);
       setError('A draft needs at least a title.');
       return;
-    } else if (onlineLinkProblem(form) || chatLinkProblem(form)) {
+    } else if (onlineLinkProblem(form)) {
       setAttempted(true);
-      setError(onlineLinkProblem(form) ?? chatLinkProblem(form));
+      setError(onlineLinkProblem(form));
       return;
     }
     setSaving(status);
@@ -615,24 +614,6 @@ export function EventForm({ initial }: Props) {
 
       <Divider />
 
-      {/* Chat stays in WhatsApp / Telegram: Evlore's event page is announcements only. */}
-      <View style={styles.stack}>
-        <Text variant="eyebrow">Group chat (optional)</Text>
-        <Input
-          size="sm"
-          value={form.chatLink}
-          onChangeText={(v) => set('chatLink', v)}
-          placeholder="WhatsApp or Telegram group invite link"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          error={errors.chat}
-          hint="Only you and guests who are going see it."
-        />
-      </View>
-
-      <Divider />
-
       <View style={styles.stack}>
         <QuestionnaireSection questions={form.questions} onChange={(q) => set('questions', q)} />
         {errors.questions && <Text variant="small" tone="danger">{errors.questions}</Text>}
@@ -644,6 +625,7 @@ export function EventForm({ initial }: Props) {
         placeholder="Additional notes…"
         multiline
         accessibilityLabel="Additional notes"
+        hint="Links (a WhatsApp group, a Google Form…) can be tapped on the event page. Everyone who can see the event sees the notes."
       />
 
       {/* What's it about: only public events show in Explore. */}

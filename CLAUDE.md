@@ -184,12 +184,6 @@ event_invites              -- who can see/join a private event
   -- invite links: join_event_by_code(code); public preview: get_invite_preview(code)
   --   (title, host, when, where, cover — never guests or media)
 
-event_chats                -- group chat link (WhatsApp / Telegram …): host + guests CONFIRMED going read it
-  event_id (pk →events), url (https only, ≤ 500), updated_at
-  -- saved by save_event (p_event.chat_link; '' removes, missing keeps). Event page "Open
-  --   WhatsApp group". events.external_chat_link (initial schema) is unused and stays empty —
-  --   it would be readable by anyone who can see the event.
-
 app_config                 -- one row: min_version ("Please update" screen, src/lib/appVersion.ts)
   -- readable by everyone, writable by nobody through the API; raise it in the SQL editor
   --   only when old apps would break.
