@@ -9,7 +9,11 @@ const path = require('path');
 const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const key = (process.env.SUPABASE_ANON_KEY || '').trim();
 if (!url || !key) {
-  console.error('Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variable.');
+  // Names only, never values: says what to fix in Vercel → Settings → Environment Variables.
+  const missing = [!url && 'SUPABASE_URL', !key && 'SUPABASE_ANON_KEY'].filter(Boolean);
+  const similar = Object.keys(process.env).filter((n) => /supabase/i.test(n));
+  console.error(`Missing for the "${process.env.VERCEL_ENV || 'local'}" environment (branch ${process.env.VERCEL_GIT_COMMIT_REF || '?'}): ${missing.join(' and ')}.`);
+  console.error(`Names containing "supabase" that this build can see: ${similar.join(', ') || 'none'}.`);
   process.exit(1);
 }
 
