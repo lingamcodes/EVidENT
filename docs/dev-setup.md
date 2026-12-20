@@ -63,3 +63,15 @@ npx expo start
 ```
 If the app shows a red error after updating, stop the server, run `npx expo start -c`
 (clears the cache), and reload Expo Go.
+
+## Development build (our own app instead of Expo Go)
+
+Set up on 2026-12-21. After pulling, run `npm install` (new native packages).
+
+- **Expo Go still works:** `npx expo start --go`. Plain `npx expo start` now opens the development build.
+- **Development build:** `npx expo start --dev-client`, then open Evlore on the phone. It uses `.env.local` (dev database), like Expo Go.
+- **Make one:** iPhone: `npx eas-cli@latest device:create`, then `npx eas-cli@latest build -p ios --profile development`. Android: `npx eas-cli@latest build -p android --profile development`.
+- Make a new build only when `app.json`, the icon or a native package changes. Screens and code update from the laptop.
+- The Android map needs `GOOGLE_MAPS_ANDROID_KEY` set on EAS (read by `app.config.js`, never in git).
+- `expo-notifications`, `expo-observe` and `expo-apple-authentication` are in the build but not used by any screen yet. Importing them may break Expo Go.
+- The "E" icon (`assets/images/evlore-*.png`) is a stand-in until the real logo is ready.

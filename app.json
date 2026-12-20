@@ -5,26 +5,45 @@
     "owner": "meanddanzel",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/evlore-icon.png",
     "scheme": "evlore",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.evlore.app",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:evlore.app"
+      ]
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#F5EAD8",
+        "foregroundImage": "./assets/images/evlore-android-foreground.png",
+        "monochromeImage": "./assets/images/evlore-android-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.evlore.app"
+      "package": "com.evlore.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "evlore.app",
+              "pathPrefix": "/invite/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "output": "static",
@@ -35,12 +54,17 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#F5EAD8",
+          "image": "./assets/images/evlore-splash.png",
+          "imageWidth": 120
         }
       ],
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Evlore does not use Face ID."
+        }
+      ],
       "@react-native-community/datetimepicker",
       "expo-sharing",
       "expo-font",
@@ -67,7 +91,18 @@
         {
           "locationWhenInUsePermission": "Evlore uses your phone's map service only to find the places you type for events. It doesn't track where you are.",
           "isIosBackgroundLocationEnabled": false,
-          "isAndroidBackgroundLocationEnabled": false
+          "isAndroidBackgroundLocationEnabled": false,
+          "locationAlwaysAndWhenInUsePermission": "Evlore uses your phone's map service only to find the places you type for events. It doesn't track where you are.",
+          "locationAlwaysPermission": "Evlore uses your phone's map service only to find the places you type for events. It doesn't track where you are.",
+          "motionUsagePermission": "Evlore doesn't use your motion activity."
+        }
+      ],
+      "expo-observe",
+      "expo-apple-authentication",
+      [
+        "expo-notifications",
+        {
+          "color": "#C67139"
         }
       ]
     ],
@@ -79,6 +114,12 @@
       "eas": {
         "projectId": "7769ac89-b274-4c1b-b5c3-bd5a53ea6cde"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7769ac89-b274-4c1b-b5c3-bd5a53ea6cde"
     }
   }
 }
