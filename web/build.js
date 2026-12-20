@@ -36,7 +36,7 @@ console.log('Wrote', out);
 // robots.txt and sitemap.xml need the full site address: SITE_URL if set (own domain),
 // otherwise Vercel's production address. /invite and /web are noindex, and Terms / Privacy
 // are drafts, so only the home page is listed until those are final.
-const host = process.env.SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'evident-app-ruby.vercel.app';
+const host = process.env.SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'evlore.app';
 const site = `https://${host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
 const pages = ['/'];
 fs.writeFileSync(path.join(__dirname, 'public', 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`);

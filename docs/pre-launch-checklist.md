@@ -37,9 +37,10 @@ Merging to `main` applies migrations automatically; auth settings are manual.
       `associatedDomains` / intent filters in `app.json`
 - [ ] Real App Store / Google Play links on the invite page ("Get the app")
 - [ ] Optional: custom domain (e.g. evident.sg) on Vercel
-- [ ] When the site moves to its own domain: set `SITE_URL` in Vercel (sitemap) and change the
-      `og:image` address in `web/public/*.html`. Swap `favicon.*`, `apple-touch-icon.png` and
-      `social-preview.png` once the real Evlore icon exists
+- [ ] Own domain: `evlore.app` (Cloudflare, bought 2026-12-20) is on the Vercel project
+      `evlore-web`. Set `SITE_URL` = `https://evlore.app` there (Production); prod Supabase must
+      accept `https://evlore.app/web`
+- [ ] Swap `favicon.*`, `apple-touch-icon.png` and `social-preview.png` once the real Evlore icon exists
 - [ ] **Website (`/web`)**: add `https://<vercel-site>/web` to Supabase → Authentication →
       URL Configuration → Redirect URLs (dev AND prod) so Google sign-in and password-reset
       emails can come back to the site
