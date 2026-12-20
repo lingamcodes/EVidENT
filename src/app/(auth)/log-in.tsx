@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Chevron, Divider, IconButton, Input, Screen, Text } from '@/components';
+import { AppleSignInButton, Button, Chevron, Divider, IconButton, Input, Screen, Text } from '@/components';
 import { checkAccount, resendConfirmation, signInWithEmail, signInWithUsername, useGoogleSignIn } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
 
@@ -11,7 +11,7 @@ type Problem = 'no-account' | 'unconfirmed' | 'google-only' | 'wrong-password' |
 const problemText: Record<Problem, string> = {
   'no-account': "There's no account with this email yet.",
   unconfirmed: 'This account is waiting for you to confirm your email.',
-  'google-only': 'This account signs in with Google and has no password yet.',
+  'google-only': 'This account signs in with Google or Apple and has no password yet.',
   'wrong-password': "That password doesn't match. Try again or reset it.",
   other: 'Could not log you in.',
 };
@@ -78,7 +78,7 @@ export default function LogInScreen() {
 
       <View style={{ gap: spacing.xs }}>
         <Text variant="title">Welcome back</Text>
-        <Text variant="body" tone="muted">Log in with your email or username and your password, or with Google.</Text>
+        <Text variant="body" tone="muted">Log in with your email or username and your password, or use a button below.</Text>
       </View>
 
       <View style={{ gap: spacing.md }}>
@@ -120,6 +120,7 @@ export default function LogInScreen() {
       <Divider label="or" />
 
       <View style={{ gap: spacing.sm }}>
+        <AppleSignInButton />
         <Button
           label="Continue with Google"
           variant={problem === 'google-only' ? 'primary' : 'secondary'}

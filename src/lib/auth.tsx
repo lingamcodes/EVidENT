@@ -1,5 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { makeRedirectUri } from 'expo-auth-session';
+import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -202,6 +204,44 @@ export async function signInWithGoogle(): Promise<'existing' | 'new' | null> {
   return Date.now() - new Date(createdAt).getTime() > NEW_ACCOUNT_WINDOW_MS ? 'existing' : 'new';
 }
 
+/**
+ * Apple's own sign-in sheet (iPhone only). Resolves like signInWithGoogle. An Apple account
+ * that shares its real email joins the existing account with that email.
+ */
+export async function signInWithApple(): Promise<'existing' | 'new' | null> {
+  // One-time code that ties Apple's answer to this request: Apple gets the hash, Supabase checks it.
+  const nonce = Crypto.randomUUID();
+  const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce);
+  let credential: AppleAuthentication.AppleAuthenticationCredential;
+  try {
+    credential = await AppleAuthentication.signInAsync({
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      ],
+      nonce: hashedNonce,
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return null;
+    throw e;
+  }
+  if (!credential.identityToken) throw new Error('Apple sign-in failed. Try again.');
+
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: 'apple',
+    token: credential.identityToken,
+    nonce,
+  });
+  if (error) throw error;
+
+  // Apple gives the name only the first time, and never to Supabase: save it before
+  // onboarding shows it. An account that has finished onboarding keeps its own name.
+  const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ').trim();
+  if (name) await supabase.from('users').update({ name }).eq('id', data.user.id).is('onboarded_at', null);
+
+  return Date.now() - new Date(data.user.created_at).getTime() > NEW_ACCOUNT_WINDOW_MS ? 'existing' : 'new';
+}
+
 /** Returns true when Supabase needs the user to confirm their email first. */
 export async function signUpWithEmail(name: string, email: string, password: string) {
   const { data, error } = await supabase.auth.signUp({
@@ -254,6 +294,26 @@ export async function signOut() {
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
+
+/** Apple button behaviour (AppleSignInButton). */
+export function useAppleSignIn() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const start = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await signInWithApple();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Apple sign-in failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return { start, busy, error };
+}
 
 /** Google button behaviour shared by the welcome and log-in screens. */
 export function useGoogleSignIn() {

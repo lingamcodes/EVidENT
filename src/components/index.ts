@@ -43,6 +43,7 @@ export { Tabs } from './Tabs';
 export { Tag } from './Tag';
 export { Text } from './Text';
 export { Toggle } from './Toggle';
+export { AppleSignInButton } from './AppleSignInButton';
 export { Toast } from './Toast';
 export { UpdateRequired } from './UpdateRequired';
 export { QuestionEditor } from './questionnaire/QuestionEditor';

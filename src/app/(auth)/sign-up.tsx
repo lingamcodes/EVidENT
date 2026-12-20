@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chevron, IconButton, Input, Screen, Text } from '@/components';
+import { AppleSignInButton, Button, Card, Chevron, IconButton, Input, Screen, Text } from '@/components';
 import {
   checkAccount,
   MIN_PASSWORD_LENGTH,
@@ -109,9 +109,10 @@ export default function SignUpScreen() {
                     ? 'Log in with your password, or continue with Google.'
                     : existing.has_password
                       ? 'Log in with your password instead.'
-                      : 'It signs in with Google. Continue with Google, then add a password from Home if you want one.'}
+                      : `It signs in with ${existing.has_google ? 'Google' : 'Apple'} and has no password yet. Continue below.`}
                 </Text>
                 {existing.has_password && <Button label="Log in instead" size="sm" onPress={goToLogIn} fullWidth />}
+                {!existing.has_google && !existing.has_password && <AppleSignInButton />}
                 {existing.has_google && (
                   <Button
                     label="Continue with Google"

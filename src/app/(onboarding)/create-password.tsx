@@ -7,13 +7,14 @@ import { spacing } from '@/theme/tokens';
 
 /**
  * Google/Apple sign-ins land here first: their email (locked) and a password, so they
- * can also log in by email. No name field — it comes from Google, and onboarding
+ * can also log in by email. No name field — it comes from Google or Apple, and onboarding
  * step 1 lets them check it. (The email sign-up page still asks for a name.)
  */
 export default function CreatePasswordScreen() {
   const { session, profile, refreshProfile } = useAuth();
   const email = session?.user.email ?? profile?.email ?? '';
   const userId = session?.user.id;
+  const provider = session?.user.app_metadata.provider === 'apple' ? 'Apple' : 'Google';
 
   const [password, setPw] = useState('');
   const [error, setError] = useState<string>();
@@ -41,12 +42,12 @@ export default function CreatePasswordScreen() {
       <View style={{ gap: spacing.xs, paddingTop: spacing.xl }}>
         <Text variant="title">Make your account</Text>
         <Text variant="body" tone="muted">
-          You're in with Google. Add a password so you can also log in with your email.
+          You're in with {provider}. Add a password so you can also log in with your email.
         </Text>
       </View>
 
       <View style={{ gap: spacing.md }}>
-        <Input label="Email" value={email} editable={false} hint="From your Google account" />
+        <Input label="Email" value={email} editable={false} hint={`From your ${provider} account`} />
         <Input
           label="Password"
           value={password}
