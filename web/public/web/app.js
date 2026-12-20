@@ -29,6 +29,11 @@
   var session = null;
   var me = null; // own users row (get_my_profile)
   var recovering = false; // opened from a password-reset email
+  var currentUser = null; // whose pages are showing (user id)
+  var started = false;
+  // Goes up each time a page opens. A page that was still loading when another one
+  // opened checks this and stops, so it can't draw over the newer page.
+  var view = 0;
 
   // ── Small DOM helpers (text only, never HTML) ─────────────────────────
   function h(tag, props) {
@@ -116,39 +121,52 @@
     me = r.data && r.data[0] ? r.data[0] : null;
   }
 
+  // Where they were headed before signing in. Kept for a day in localStorage, because the
+  // link in a confirmation email opens in a new tab.
   function rememberReturn() {
     var hash = location.hash;
-    if (hash && hash !== '#/' && hash.indexOf('#/sign') !== 0) sessionStorage.setItem(RETURN_KEY, hash);
+    if (hash && hash !== '#/' && hash.indexOf('#/sign') !== 0 && hash.indexOf('#/forgot') !== 0) {
+      localStorage.setItem(RETURN_KEY, JSON.stringify({ hash: hash, at: Date.now() }));
+    }
   }
   function afterSignIn() {
-    var back = sessionStorage.getItem(RETURN_KEY);
-    sessionStorage.removeItem(RETURN_KEY);
-    go(back || '#/');
+    var back = null;
+    try { back = JSON.parse(localStorage.getItem(RETURN_KEY)); } catch (_) {}
+    localStorage.removeItem(RETURN_KEY);
+    go(back && typeof back.hash === 'string' && back.hash[0] === '#' && Date.now() - back.at < 864e5 ? back.hash : '#/');
+  }
+
+  // Opens the right page for whoever is signed in now.
+  async function enter() {
+    var id = currentUser = session ? session.user.id : null;
+    me = null;
+    await loadMe();
+    if (id !== currentUser) return; // signed out / switched meanwhile
+    // Just signed in from a sign-in page (or back from Google): go where they were headed.
+    var page = (location.hash || '').replace(/^#\/?/, '').split('/')[0];
+    if (session && !recovering && ['', 'signin', 'signup', 'forgot'].indexOf(page) >= 0) afterSignIn();
+    else route();
   }
 
   sb.auth.onAuthStateChange(function (event, s) {
     session = s;
-    if (event === 'PASSWORD_RECOVERY') { recovering = true; }
-    // Re-route on sign-in / sign-out (not on token refreshes), outside this callback.
-    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'PASSWORD_RECOVERY') {
-      setTimeout(function () {
-        loadMe().then(function () {
-          // Just signed in from a sign-in page (or back from Google): go where they were headed.
-          var page = (location.hash || '').replace(/^#\/?/, '').split('/')[0];
-          if (event === 'SIGNED_IN' && ['', 'signin', 'signup', 'forgot'].indexOf(page) >= 0) afterSignIn();
-          else route();
-        });
-      }, 0);
-    }
+    if (event === 'PASSWORD_RECOVERY') recovering = true;
+    // Before start-up is done, start() below opens the page.
+    if (!started) return;
+    // SIGNED_IN repeats whenever this tab comes back into view. Only a different person (or
+    // a reset link) opens a page again: anything else would wipe what they're typing.
+    var changed = (s ? s.user.id : null) !== currentUser;
+    if (changed || event === 'PASSWORD_RECOVERY') setTimeout(enter, 0); // outside this callback
   });
 
   document.getElementById('sign-out').addEventListener('click', async function () {
-    await sb.auth.signOut();
+    await sb.auth.signOut({ scope: 'local' }); // this browser only, not their phone
     go('#/signin');
   });
 
   // ── Router ────────────────────────────────────────────────────────────
   async function route() {
+    var v = ++view;
     var parts = (location.hash || '#/').replace(/^#\/?/, '').split('/');
     var page = parts[0] || '';
     document.getElementById('nav').hidden = !(session && me && me.onboarded_at);
@@ -162,6 +180,7 @@
       return signInPage();
     }
     if (!me) await loadMe();
+    if (v !== view) return;
     if (!me) return render(h('p', { class: 'error', text: "Couldn't load your account. Refresh to try again." }));
     if (!me.onboarded_at) { rememberReturn(); return onboardingPage(); }
     if (page === 'join' && parts[1]) return joinPage(parts[1]);
@@ -263,6 +282,7 @@
         }
         if (r.error) throw r.error;
         if (!r.data.session) {
+          view++;
           render(h('div', { class: 'stack narrow' },
             h('h1', { text: 'Check your email' }),
             h('p', { class: 'note', text: 'We sent a link to ' + e + '. Open it to finish making your account.' })));
@@ -407,8 +427,10 @@
   }
 
   async function homePage() {
+    var v = view;
     loading();
     var res = await Promise.all([sb.rpc('get_my_invites'), sb.rpc('get_my_going')]);
+    if (v !== view) return;
     var invites = (res[0].data || []).filter(function (i) { return i.my_status === null; });
     var going = res[1].data || [];
     render(
@@ -435,8 +457,10 @@
   }
 
   async function joinPreviewPage(code) {
+    var v = view;
     loading();
     var r = await sb.rpc('get_invite_preview', { code: code });
+    if (v !== view) return;
     var p = r.data;
     if (!p || !p.title) return render(invalidInvite());
     rememberReturn();
@@ -458,8 +482,10 @@
   }
 
   async function joinPage(code) {
+    var v = view;
     loading();
     var res = await Promise.all([sb.rpc('get_invite_preview', { code: code }), sb.rpc('get_invite_status', { p_code: code })]);
+    if (v !== view) return;
     var p = res[0].data, st = res[1].data || { status: 'none' };
     if (!p || !p.title) return render(invalidInvite());
     if (st.status !== 'none' && st.event_id) return go('#/event/' + st.event_id);
@@ -468,6 +494,7 @@
     btn.addEventListener('click', async function () {
       busy(btn, true, 'Joining…');
       var j = await sb.rpc('join_event_by_code', { code: code });
+      if (v !== view) return;
       if (j.error) { busy(btn, false, 'Join event'); return msg(out, errText(j.error)); }
       go('#/event/' + j.data);
     });
@@ -483,11 +510,13 @@
   var COLS = 'id, title, date_time, ends_at, location, location_type, cover_image, host_id, rsvp_by, cost';
 
   async function eventPage(id) {
+    var v = ++view;
     loading();
     var res = await Promise.all([
       sb.from('events').select(COLS + ', event_links(url), event_payments(details, qr_path)').eq('id', id).maybeSingle(),
       sb.rpc('get_event_social', { p_event_id: id }),
     ]);
+    if (v !== view) return;
     var e = res[0].data, social = res[1].data;
     if (!e || !social) {
       return render(h('div', { class: 'card narrow' },
@@ -495,6 +524,7 @@
         h('p', { class: 'note', text: 'It may be private, or it was deleted. Ask the host for an invite link.' })));
     }
     var hostRes = await sb.from('users').select('name, avatar_url').eq('id', e.host_id).maybeSingle();
+    if (v !== view) return;
     var host = hostRes.data || { name: 'the host' };
     var isHost = session.user.id === e.host_id;
     var going = social.my_status === 'yes' && !social.my_waitlist_rank;
@@ -550,8 +580,10 @@
     var canSayNo = social.my_status !== 'no';
 
     async function setRsvp(status, btn) {
+      var v = view;
       busy(btn, true);
       var r = await sb.rpc('set_rsvp', { p_event_id: e.id, p_status: status });
+      if (v !== view) return;
       if (r.error) { busy(btn, false); return msg(out, errText(r.error)); }
       eventPage(e.id);
     }
@@ -628,8 +660,10 @@
         }
       });
       if (missing) return msg(out, 'Answer every question first.');
+      var v = view;
       busy(send, true, 'Sending…');
       var res = await sb.rpc('rsvp_with_answers', { p_event_id: e.id, p_answers: answers });
+      if (v !== view) return;
       if (res.error) { busy(send, false, 'Send'); return msg(out, errText(res.error)); }
       eventPage(e.id);
     });
@@ -657,9 +691,10 @@
   }
 
   // ── Start ────────────────────────────────────────────────────────────
-  sb.auth.getSession().then(async function (r) {
+  // getSession waits until a Google / email link in the address has been handled.
+  sb.auth.getSession().then(function (r) {
     session = r.data.session;
-    await loadMe();
-    route();
+    started = true;
+    enter();
   });
 })();

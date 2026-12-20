@@ -498,7 +498,7 @@ export function EventForm({ initial }: Props) {
         </View>
         <Text variant="small" tone="subtle">
           {form.approveGuests
-            ? 'People ask to join and you accept each one. People you invite yourself are already in.'
+            ? 'People ask to join and you accept each one, even with the invite link. People you pick yourself are already in.'
             : 'Anyone who can see the event can join straight away.'}
         </Text>
 

@@ -29,6 +29,13 @@ and current state that grew out of building it. Update it when something here ch
   (A dev reset keeps Storage, so the buckets must be emptied and deleted first, or the
   migrations that create them fail.)
 
+- **Two Vercel sites build this repo:** `evident-app` (evident-app-ruby.vercel.app, **dev**
+  database) and `evlore-web` (evlore-web.vercel.app, **prod** database). Merging to `main`
+  updates both. Only publishable keys go in `SUPABASE_ANON_KEY`; the build refuses secret ones.
+- **Invite links need approval** (2026-12-20, Isaac): with "Approve each guest" on, someone who
+  joins by link asks like everyone else. Only people the host picks by name are already in.
+- **Orgs can remove followers** (2026-12-20), and onboarding suggests verified orgs only.
+
 ## Working together
 - **Branches:** do new work on your own branch off `profiles` (e.g. `danzel/<feature>`),
   then merge it into `profiles`. Don't commit straight to `main`.

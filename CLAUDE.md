@@ -131,7 +131,8 @@ follows
   --   is unused). Removing either side
   --   removes both. Asking someone who asked you accepts theirs. Rules live in
   --   triggers (private.before_follow / after_follow_*); writes only via RPCs
-  --   follow_user, unfollow_user, respond_to_request; rows readable by the two parties.
+  --   follow_user, unfollow_user, respond_to_request, remove_follower (orgs only: × in their
+  --   own followers list); rows readable by the two parties.
   --   private.relation(me, other) → 'me'|'friends'|'following'|'requested'|'incoming'|'none'
   -- profiles: get_profile(user), get_profile_events(user, 'upcoming'|'past')
   --   (hosted + going; private profiles show non-friends only shared events),
@@ -192,7 +193,8 @@ events
   --   photo deletes both (withThumbPath).
 
 event_invites              -- who can see/join a private event
-  id, event_id (→events), invitee_id (→users), invited_by (→users), created_at
+  id, event_id (→events), invitee_id (→users), invited_by (→users), created_at,
+  via_link (joined with the invite link; those people still need the host's approval)
   -- who may insert (can_invite_to_event): host; guests CONFIRMED going (not just invited
   --   or waitlisted) of PUBLIC events, and of PRIVATE events with allow_guest_invites
   -- invite links: join_event_by_code(code); public preview: get_invite_preview(code)
@@ -218,7 +220,8 @@ rsvps
   2026-12-14), waitlist_position, created_at, updated_at
   -- host approval (events.approve_guests, on by default; "Approve each guest" in the form):
   --   "Ask to join" / the questionnaire makes a 'requested' row (no spot, answers kept).
-  --   People the host invited directly skip it (private.needs_approval). The host answers
+  --   People the host picked by name skip it; invite links don't (event_invites.via_link,
+  --   2026-12-20; private.needs_approval). The host answers
   --   with respond_to_join_request: accept → going (waitlist if full), decline → 'refused'
   --   (can't ask again). Requests close at RSVP-by / start; unanswered ones read like a
   --   decline ("Your request for X wasn't accepted this time"). Turning approval off lets
@@ -377,8 +380,9 @@ Username sign-in (2026-12-18): the log-in field takes an email OR a username (no
 it = username), in the app and on the website. Supabase Auth only knows emails, so the
 Edge Function `supabase/functions/sign-in-username` (service role, server side) finds the
 email and signs in, returning only the session — never the email. Same error for a wrong
-password and an unknown username; 10 failures per username / 30 per IP in 15 minutes
-(table `login_attempts`, no API access). Deploy changes with
+password and an unknown username; 10 wrong passwords per username / 300 per IP (campuses share
+one) in 15 minutes (table `login_attempts`, no API access). If Auth is busy or down it says so
+and counts nothing. Deploy changes with
 `npx supabase functions deploy sign-in-username --project-ref <dev-ref> --no-verify-jwt --use-api`
 (dev only — never CLI against prod).
 

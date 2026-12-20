@@ -4,58 +4,42 @@ import { View } from 'react-native';
 
 import { Button, Chevron, IconButton, PersonRow, Screen, StepProgress, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
-import { follow, unfollow } from '@/lib/profiles';
+import { follow, relationButton, unfollow, type Relation } from '@/lib/profiles';
 import { supabase } from '@/lib/supabase';
 import { spacing } from '@/theme/tokens';
 
 type Org = { id: string; name: string; username: string | null; avatar_url: string | null; bio: string | null };
 
-/** Onboarding 3 of 3 (design 10c, orgs only): follow a few clubs so Home isn't empty. */
+/** Onboarding 3 of 3 (design 10c): follow a few clubs so Home isn't empty. Verified orgs only, like Explore. */
 export default function FollowStep() {
   const { session, refreshProfile } = useAuth();
   const userId = session?.user.id;
 
   const [orgs, setOrgs] = useState<Org[] | null>(null);
-  const [following, setFollowing] = useState<Set<string>>(new Set());
+  const [relations, setRelations] = useState<Record<string, Relation>>({});
   const [pending, setPending] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     if (!userId) return;
-    Promise.all([
-      supabase
-        .from('users')
-        .select('id, name, username, avatar_url, bio')
-        .eq('account_type', 'org')
-        .neq('id', userId)
-        .not('onboarded_at', 'is', null)
-        .order('name')
-        .limit(50),
-      supabase.from('follows').select('target_id').eq('follower_id', userId),
-    ]).then(([orgResult, followResult]) => {
-      setOrgs(orgResult.data ?? []);
-      setFollowing(new Set((followResult.data ?? []).map((f) => f.target_id)));
-    });
+    supabase.rpc('get_suggested_orgs', { p_limit: 50 }).then(({ data }) => setOrgs(data ?? []));
   }, [userId]);
 
   const toggle = async (orgId: string) => {
     if (!userId) return;
     setPending(orgId);
     setError(undefined);
-    const isFollowing = following.has(orgId);
+    const asked = relations[orgId] === 'following' || relations[orgId] === 'requested';
     try {
-      await (isFollowing ? unfollow(orgId) : follow(orgId));
+      // A private org answers 'requested': it accepts followers itself.
+      const relation = await (asked ? unfollow(orgId) : follow(orgId));
+      setRelations((r) => ({ ...r, [orgId]: relation }));
     } catch (e) {
       return setError(e instanceof Error ? e.message : 'Could not update.');
     } finally {
       setPending(null);
     }
-
-    const next = new Set(following);
-    if (isFollowing) next.delete(orgId);
-    else next.add(orgId);
-    setFollowing(next);
   };
 
   // Marking onboarding done flips the root navigator over to the app.
@@ -88,31 +72,27 @@ export default function FollowStep() {
         {orgs?.length === 0 && (
           <Text variant="body" tone="muted">No clubs on Evlore yet. You can follow them later from their profiles.</Text>
         )}
-        {orgs?.map((org) => {
-          const isFollowing = following.has(org.id);
-          return (
-            <PersonRow
-              key={org.id}
-              name={org.name}
-              avatarUrl={org.avatar_url}
-              subtitle={org.bio ?? (org.username ? `@${org.username}` : undefined)}
-              action={
-                <Button
-                  label={isFollowing ? 'Following' : 'Follow'}
-                  variant={isFollowing ? 'secondary' : 'primary'}
-                  size="sm"
-                  loading={pending === org.id}
-                  onPress={() => toggle(org.id)}
-                />
-              }
-            />
-          );
-        })}
+        {orgs?.map((org) => (
+          <PersonRow
+            key={org.id}
+            name={org.name}
+            avatarUrl={org.avatar_url}
+            subtitle={org.bio ?? (org.username ? `@${org.username}` : undefined)}
+            action={
+              <Button
+                {...relationButton(relations[org.id] ?? 'none', 'org')}
+                size="sm"
+                loading={pending === org.id}
+                onPress={() => toggle(org.id)}
+              />
+            }
+          />
+        ))}
       </View>
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
       <Button label="Start exploring" onPress={finish} loading={finishing} fullWidth />
-      {following.size === 0 && <Button label="Skip for now" variant="ghost" onPress={finish} />}
+      {!Object.values(relations).some((r) => r === 'following' || r === 'requested') && <Button label="Skip for now" variant="ghost" onPress={finish} />}
     </Screen>
   );
 }

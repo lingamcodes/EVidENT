@@ -526,17 +526,25 @@ const JPEG = Buffer.from(
     const { data: hallPast } = await hall.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'past' });
     check('A stranger sees no events on a private profile (none shared)', !hallEvents?.length && !hallPast?.length && rHall.upcoming_count === 0,
       JSON.stringify(hallEvents?.map((e) => e.title)));
+    // Her own event that Dev has nothing to do with.
+    const { data: hersOnly } = await rachel.rpc('save_event', {
+      p_event: { approve_guests: false, title: 'Only Rachel', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * 86400e3).toISOString() },
+      p_questions: [],
+    });
     const { data: devEvents } = await dev.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
     // (2026-12-18) Friends of a private profile see everything, not just shared events.
     const { data: devOwn } = await dev.rpc('get_profile_events', { p_user: ID.dev, p_when: 'upcoming' });
     const devIds = new Set((devOwn ?? []).map((e) => e.id));
     check("A friend sees her events too, not only shared ones",
-      devEvents?.some((e) => e.id === EV.fiveK) && devEvents.some((e) => !devIds.has(e.id)), JSON.stringify(devEvents?.map((e) => e.title)));
+      devEvents?.some((e) => e.id === EV.fiveK) && devEvents.some((e) => e.id === hersOnly) && !devIds.has(hersOnly),
+      JSON.stringify(devEvents?.map((e) => e.title)));
     const { data: hallFriends } = await hall.rpc('get_followers', { p_user: ID.rachel });
     check('A stranger sees no friends on a private profile (none mutual)', Array.isArray(hallFriends) && hallFriends.length === 0, JSON.stringify(hallFriends));
     const { data: ownEvents } = await rachel.rpc('get_profile_events', { p_user: ID.rachel, p_when: 'upcoming' });
     check('You still see all your own events (incl. ones nobody else is shown)',
       (ownEvents?.length ?? 0) >= (devEvents?.length ?? 0) && ownEvents.some((e) => e.id === EV.supper), JSON.stringify(ownEvents?.map((e) => e.title)));
+    await rachel.from('events').delete().eq('id', hersOnly);
     const { data: ownFriends } = await rachel.rpc('get_followers', { p_user: ID.rachel });
     check('…and all your friends', ownFriends?.some((f) => f.id === ID.dev));
 
@@ -983,6 +991,17 @@ const JPEG = Buffer.from(
     await hall.from('event_invites').insert({ event_id: evId, invitee_id: ID.mei, invited_by: ID.hall });
     const { data: meiSoc } = await mei.rpc('get_event_social', { p_event_id: evId });
     check('People the host invited skip approval', meiSoc?.needs_approval === false, JSON.stringify(meiSoc));
+    // Invite links don't (2026-12-20): they get forwarded, so the host still approves.
+    const { data: linkCode } = await hall.rpc('get_invite_code', { p_event: evId });
+    const { error: linkErr } = await sundown.rpc('join_event_by_code', { code: linkCode });
+    const { data: linkSoc } = await sundown.rpc('get_event_social', { p_event_id: evId });
+    const { data: linkAsk } = await sundown.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
+    check('Joining by invite link still needs approval', !linkErr && linkSoc?.needs_approval === true && linkAsk?.status === 'requested',
+      errMsg(linkErr) || JSON.stringify({ linkSoc, linkAsk }));
+    await sundown.rpc('set_rsvp', { p_event_id: evId, p_status: null });
+    await mei.rpc('join_event_by_code', { code: linkCode });
+    const { data: meiSoc2 } = await mei.rpc('get_event_social', { p_event_id: evId });
+    check('…but someone the host picked can open the link and still skip it', meiSoc2?.needs_approval === false, JSON.stringify(meiSoc2));
     const { data: ev2 } = await hall.rpc('save_event', {
       p_event: { title: 'Approval test 2', status: 'published', visibility: 'public', location: 'Somewhere',
         date_time: new Date(Date.now() + 5 * day).toISOString() },
@@ -1409,6 +1428,16 @@ const JPEG = Buffer.from(
     check('…and an accepted follower sees everything', rel?.sees_all === true);
     const { data: allF } = await arjun.rpc('get_followers', { p_user: ID.kopi, p_limit: 200 });
     check('…including the full followers list', (allF ?? []).length === Number(rel?.followers_count), `${allF?.length} of ${rel?.followers_count}`);
+
+    // Removing a follower (org only).
+    const { error: notOrg } = await arjun.rpc('remove_follower', { p_follower: ID.rachel });
+    check("People can't use remove_follower", !!notOrg, errMsg(notOrg));
+    const { error: anonRem } = await anon.rpc('remove_follower', { p_follower: ID.arjun });
+    check('…nor can signed-out callers', !!anonRem, errMsg(anonRem));
+    const { error: remErr } = await kopi.rpc('remove_follower', { p_follower: ID.arjun });
+    const { data: relOut } = await arjun.rpc('get_profile', { p_user: ID.kopi });
+    check('A private org can remove a follower, who then sees only the limited profile',
+      !remErr && relOut?.relation === 'none' && relOut?.sees_all === false, errMsg(remErr) || JSON.stringify(relOut?.relation));
 
     // Declining: Mei asks, Kopi declines → no follow.
     await mei.rpc('unfollow_user', { p_target: ID.kopi });

@@ -42,7 +42,7 @@ export type EventSocial = {
   my_waitlist_rank: number;
   rsvp_open: boolean;
   has_questions: boolean;
-  /** The host approves each guest (and didn't invite you directly): "Ask to join". */
+  /** The host approves each guest (and didn't pick you by name; invite links still ask): "Ask to join". */
   needs_approval: boolean;
 };
 

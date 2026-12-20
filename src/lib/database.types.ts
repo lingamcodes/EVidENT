@@ -114,6 +114,7 @@ export type Database = {
           id: string
           invited_by: string
           invitee_id: string
+          via_link: boolean
         }
         ComputedFields: never
         Insert: {
@@ -122,6 +123,7 @@ export type Database = {
           id?: string
           invited_by: string
           invitee_id: string
+          via_link?: boolean
         }
         Update: {
           created_at?: string
@@ -129,6 +131,7 @@ export type Database = {
           id?: string
           invited_by?: string
           invitee_id?: string
+          via_link?: boolean
         }
         Relationships: [
           {
@@ -421,6 +424,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      login_attempts: {
+        Row: {
+          created_at: string
+          id: number
+          key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          key: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          key?: string
+        }
+        Relationships: []
       }
       media: {
         Row: {
@@ -1004,6 +1026,7 @@ export type Database = {
         Returns: undefined
       }
       remind_pending: { Args: { p_event: string }; Returns: number }
+      remove_follower: { Args: { p_follower: string }; Returns: undefined }
       reset_invite_code: { Args: { p_event: string }; Returns: string }
       respond_to_join_request: {
         Args: { p_accept: boolean; p_event: string; p_user: string }

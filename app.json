@@ -65,7 +65,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Evlore uses your location only to show where you are on the map when you place an event.",
+          "locationWhenInUsePermission": "Evlore uses your phone's map service only to find the places you type for events. It doesn't track where you are.",
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
         }

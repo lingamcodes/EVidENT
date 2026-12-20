@@ -1,7 +1,9 @@
 // Sign in with username + password (the app and the website call this; email sign-in
 // goes straight to Supabase Auth). The username → email lookup happens only here, with
 // the server-only key, so nobody can use it to find someone's email.
-// Slows guessing: max 10 failed tries per username and 30 per IP in 15 minutes.
+// Slows guessing: max 10 wrong passwords per username in 15 minutes, and 300 per IP — high,
+// because a whole campus can share one address. Only wrong passwords count: when Auth itself
+// is busy or down, people are told that, not "wrong password", and nobody gets locked.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const URL = Deno.env.get('SUPABASE_URL')!;
@@ -11,7 +13,7 @@ const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const USERNAME = /^[a-z0-9_.]{3,20}$/;
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_PER_USERNAME = 10;
-const MAX_PER_IP = 30;
+const MAX_PER_IP = 300;
 const WRONG = 'Wrong username or password.';
 
 const cors = {
@@ -71,8 +73,15 @@ Deno.serve(async (req) => {
     if (error?.code === 'email_not_confirmed') {
       return reply(400, { error: 'This account is waiting for you to confirm your email.', code: 'unconfirmed' });
     }
-    await recordFailure(keys);
-    return reply(400, { error: WRONG });
+    if (error?.code === 'invalid_credentials') {
+      await recordFailure(keys);
+      return reply(400, { error: WRONG });
+    }
+    console.error('sign-in failed', error?.status, error?.code);
+    if (error?.status === 429) {
+      return reply(429, { error: 'Lots of people are logging in right now. Wait a few minutes, or log in with your email.' });
+    }
+    return reply(503, { error: 'Could not log you in right now. Try again in a minute.' });
   }
   return reply(200, { access_token: data.session.access_token, refresh_token: data.session.refresh_token });
 });

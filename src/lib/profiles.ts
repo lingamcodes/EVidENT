@@ -49,7 +49,7 @@ export async function loadProfile(userId: string): Promise<Profile | null> {
 
 /**
  * How you relate to someone. People become friends by request + accept; orgs are
- * followed instantly. 'requested' = you asked and they haven't answered yet;
+ * followed instantly (private orgs: by request). 'requested' = you asked and they haven't answered yet;
  * 'incoming' = they asked you.
  */
 export type Relation = 'me' | 'friends' | 'following' | 'requested' | 'incoming' | 'none';
@@ -139,6 +139,13 @@ export async function unfollow(targetId: string): Promise<Relation> {
   if (error) throw error;
   markDataChanged();
   return data as Relation;
+}
+
+/** An org removes one of its followers (people use unfollow, which ends a friendship both ways). */
+export async function removeFollower(followerId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_follower', { p_follower: followerId });
+  if (error) throw error;
+  markDataChanged();
 }
 
 /** Accept or decline someone's friend request (declining removes it; they can ask again). */

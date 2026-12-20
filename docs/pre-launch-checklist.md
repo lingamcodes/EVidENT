@@ -48,7 +48,7 @@ Merging to `main` applies migrations automatically; auth settings are manual.
       it from the dashboard — never with the CLI against prod
 - [ ] Username log-ins all reach Supabase from the Edge Function's address, so Auth's
       per-IP sign-in limit counts them together: raise it (Authentication → Rate Limits)
-      if people get "Too many tries"
+      before launch, or when people see "Lots of people are logging in right now"
 - [ ] Vercel env vars `IOS_STORE_URL` / `ANDROID_STORE_URL` once the app is in the stores
       (the website's "Get the app" buttons)
 
