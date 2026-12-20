@@ -23,6 +23,7 @@
   });
 
   var USERNAME = /^[a-z0-9_.]{3,20}$/;
+  var EMAIL = /^\S+@\S+\.\S+$/;
   var MIN_PASSWORD = 8;
   var RETURN_KEY = 'evlore.web.return';
   var session = null;
@@ -76,6 +77,15 @@
       .replace(':00', '').replace(':', '.').replace(/\s/g, '').toLowerCase();
     var sgt = new Date().getTimezoneOffset() === -480 ? '' : ' SGT';
     return day + ' · ' + time + sgt;
+  }
+
+  // Lists show the small copy of a cover (same rule as thumbOf in src/lib/images.ts).
+  // If there is no small copy, fall back to the full one.
+  function thumb(url) {
+    var small = url.replace(/\.m\.jpg(?=$|\?)/, '.t.jpg');
+    var img = h('img', { src: small, alt: '', loading: 'lazy', decoding: 'async' });
+    if (small !== url) img.addEventListener('error', function () { img.src = url; }, { once: true });
+    return img;
   }
 
   function avatar(name, url) {
@@ -235,7 +245,7 @@
     form.addEventListener('submit', async function (ev) {
       ev.preventDefault();
       var e = email.value.trim();
-      if (!/^\S+@\S+\.\S+$/.test(e)) return msg(out, 'Enter a valid email.');
+      if (!EMAIL.test(e)) return msg(out, 'Enter a valid email.');
       if (pw.value.length < MIN_PASSWORD) return msg(out, 'Your password needs at least ' + MIN_PASSWORD + ' characters.');
       busy(btn, true, 'Creating…');
       msg(out, '');
@@ -279,6 +289,8 @@
     var form = h('form', { class: 'stack', novalidate: true }, field('Email', email), out, btn);
     form.addEventListener('submit', async function (ev) {
       ev.preventDefault();
+      if (!EMAIL.test(email.value.trim())) return msg(out, 'Enter a valid email.');
+      msg(out, '');
       busy(btn, true, 'Sending…');
       var r = await sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + '/web' });
       busy(btn, false, 'Send reset link');
@@ -386,7 +398,7 @@
   // ── Home: your invites and what you're going to ──────────────────────
   function eventItem(e, tagText) {
     return h('a', { class: 'item', href: '#/event/' + e.event_id },
-      e.cover_image ? h('img', { src: e.cover_image, alt: '' }) : h('span', { class: 'ph' }),
+      e.cover_image ? thumb(e.cover_image) : h('span', { class: 'ph' }),
       h('div', { class: 'stack', style: 'gap:2px;min-width:0' },
         tagText ? h('span', null, h('span', { class: 'tag', text: tagText })) : null,
         h('div', { class: 't', text: e.title }),
@@ -570,6 +582,11 @@
       .eq('event_id', e.id).order('position');
     var questions = r.data || [];
     box.textContent = '';
+    // Never show an empty form: without the questions the reply can't be sent.
+    if (r.error || !questions.length) {
+      showReply(box, e, social);
+      return box.appendChild(h('p', { class: 'error', text: 'Couldn’t load the host’s questions. Try again.' }));
+    }
     var out = h('p', { class: 'error', hidden: true });
     var form = h('form', { class: 'card', novalidate: true },
       h('h2', { text: 'A few questions from the host' }),
@@ -578,7 +595,7 @@
       var opts = (q.event_question_options || []).slice().sort(function (a, b) { return a.position - b.position; });
       var block = h('div', { class: 'question', 'data-q': q.id, 'data-type': q.type },
         h('div', { class: 'value', text: (qi + 1) + '. ' + q.text }),
-        q.image_url ? h('img', { src: q.image_url, alt: '' }) : null);
+        q.image_url ? h('img', { src: q.image_url, alt: 'Picture for question ' + (qi + 1), loading: 'lazy' }) : null);
       if (q.type === 'short') {
         block.appendChild(h('textarea', { maxlength: '1000', rows: '2' }));
       } else {

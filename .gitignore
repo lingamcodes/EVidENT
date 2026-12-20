@@ -44,3 +44,5 @@ example
 
 # web invite page: generated at build time from Vercel env vars
 web/public/config.js
+web/public/robots.txt
+web/public/sitemap.xml

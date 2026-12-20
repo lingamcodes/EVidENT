@@ -3,7 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>Privacy Policy · Evlore</title>
+  <meta name="description" content="What Evlore collects, who can see it, how long we keep it and how to see, fix or delete your data.">
+  <!-- Draft: remove this line when the final text is published, and add the page to the
+       sitemap in web/build.js. -->
+  <meta name="robots" content="noindex">
+  <meta property="og:site_name" content="Evlore">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Privacy Policy · Evlore">
+  <meta property="og:description" content="What Evlore collects, who can see it, how long we keep it and how to see, fix or delete your data.">
+  <meta property="og:image" content="https://evident-app-ruby.vercel.app/social-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Evlore. Build Your Lore.">
+  <meta name="twitter:card" content="summary_large_image">
   <style>
     body { margin: 0; background: #f5ead8; color: #2e2b25; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     main { max-width: 680px; margin: 0 auto; padding: 40px 20px 64px; }
@@ -71,6 +87,8 @@
     <li>Your friends, the organisations you follow, and friend requests.</li>
     <li>Invitations you send and receive.</li>
     <li>Notifications for you, and which items you've already seen (so the app can show what's new).</li>
+    <li>Failed log-ins with a username: the username tried and the IP address, used only to stop people guessing
+      passwords.</li>
   </ul>
   <h3>What stays on your phone</h3>
   <ul>
@@ -79,6 +97,9 @@
     <li><strong>Place search:</strong> when you type an event's place, your phone's map service (Apple or Google)
       looks it up. Evlore does not use your device's location.</li>
   </ul>
+  <h3>What stays in your browser</h3>
+  <p>If you use our website, your browser stores what's needed to keep you signed in. We don't use advertising or
+    tracking cookies.</p>
   <h3>What we don't collect</h3>
   <p>Your device's location, your contacts, advertising identifiers or your browsing outside Evlore. We don't
     use analytics or advertising tools. If we add crash reporting or analytics, we'll update this policy
@@ -130,7 +151,7 @@
   <table>
     <tr><th>Provider</th><th>What for</th></tr>
     <tr><td>Supabase</td><td>Database, sign-in and file storage (region: <span class="tbd">[Supabase project region]</span>)</td></tr>
-    <tr><td>Vercel</td><td>Our website: invite pages and this policy</td></tr>
+    <tr><td>Vercel</td><td>Our website: invite pages, replying on the web and this policy. Vercel handles your IP address to show you the pages.</td></tr>
     <tr><td>Expo</td><td>App updates <span class="tbd">[and, once added, push notifications and crash reports]</span></td></tr>
     <tr><td>Google and Apple</td><td>Sign-in, if you choose it</td></tr>
     <tr><td><span class="tbd">[Email provider]</span></td><td>Sign-in and password emails</td></tr>

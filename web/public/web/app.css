@@ -1,8 +1,9 @@
-/* Evlore on the web — same palette and type as the app (src/theme/tokens.ts).
+/* Evlore on the web — same palette and type as the app (src/theme/tokens.ts), except
+   --accent-button and --subtle: darker here so text meets the 4.5:1 contrast standard.
    Phone first; wider screens get a two-column layout (see the media query at the end). */
 :root {
-  --bg: #f5ead8; --surface: #ebddc5; --sunken: #e3d3b8; --text: #201e1d; --muted: #645c50; --subtle: #82796a;
-  --accent: #c67139; --accent-pressed: #8c491a; --accent-soft: #ffc6a5; --on-accent: #fff;
+  --bg: #f5ead8; --surface: #ebddc5; --sunken: #e3d3b8; --text: #201e1d; --muted: #645c50; --subtle: #645c50;
+  --accent: #c67139; --accent-button: #ad5c28; --accent-pressed: #8c491a; --accent-soft: #ffc6a5; --on-accent: #fff;
   --success: #3f6b4a; --danger: #a33a2c; --border: rgba(32, 30, 29, 0.16);
   --heading: "Caprasimo", system-ui, sans-serif; --body: "Figtree", system-ui, sans-serif;
   --radius: 28px; --gutter: 22px;
@@ -43,7 +44,7 @@ h2 { margin: 0; font: 400 22px/1.15 var(--heading); }
 .initial { display: grid; place-items: center; background: var(--accent-soft); color: #643312; font: 400 14px var(--heading); }
 
 .btn { display: block; width: 100%; padding: 14px 18px; border-radius: 999px; text-align: center; font: 700 15px var(--body);
-  text-decoration: none; border: 1px solid transparent; cursor: pointer; background: var(--accent); color: var(--on-accent); }
+  text-decoration: none; border: 1px solid transparent; cursor: pointer; background: var(--accent-button); color: var(--on-accent); }
 .btn:hover { background: var(--accent-pressed); }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.secondary { background: transparent; color: var(--text); border-color: var(--border); }

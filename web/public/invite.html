@@ -3,16 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>You're invited · Evlore</title>
-  <meta name="description" content="You've been invited to an event on Evlore.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+  <meta name="description" content="Open this invite to see the event and say if you're going.">
+  <!-- Only for people with the link: kept out of search engines (not blocked in robots.txt,
+       or WhatsApp and others couldn't read the preview tags). -->
+  <meta name="robots" content="noindex">
+  <meta property="og:site_name" content="Evlore">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="You're invited · Evlore">
+  <meta property="og:description" content="Open this invite to see the event and say if you're going.">
+  <meta property="og:image" content="https://evident-app-ruby.vercel.app/social-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Evlore. Build Your Lore.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/caprasimo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
   <style>
     /* Same palette and type as the app (src/theme/tokens.ts). */
     :root {
-      --bg: #f5ead8; --surface: #ebddc5; --text: #201e1d; --muted: #645c50; --subtle: #82796a;
-      --accent: #c67139; --accent-pressed: #8c491a; --border: rgba(32, 30, 29, 0.16);
+      --bg: #f5ead8; --surface: #ebddc5; --text: #201e1d; --muted: #645c50; --subtle: #645c50;
+      --accent: #c67139; --accent-button: #ad5c28; --accent-pressed: #8c491a; --border: rgba(32, 30, 29, 0.16);
       --heading: "Caprasimo", system-ui, sans-serif; --body: "Figtree", system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
@@ -29,7 +44,7 @@
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 28px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
     .card .value { font-weight: 700; font-size: 15px; margin-top: 3px; }
     .btn { display: block; width: 100%; padding: 15px; border-radius: 999px; text-align: center; font: 700 15px var(--body); text-decoration: none; border: 1px solid transparent; cursor: pointer; }
-    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary { background: var(--accent-button); color: #fff; }
     .btn-primary:active { background: var(--accent-pressed); }
     .btn-secondary { background: transparent; color: var(--text); border-color: var(--border); }
     .note { font-size: 13px; line-height: 1.5; color: var(--muted); text-align: center; margin: 0; }
@@ -60,11 +75,12 @@
 
       <a id="open" class="btn btn-primary" href="#">Open in Evlore</a>
       <a id="web" class="btn btn-secondary" href="#">No app? Reply on the web</a>
-      <a class="btn btn-secondary" href="#" id="get" aria-disabled="true">Get the app — coming soon</a>
+      <span class="btn btn-secondary" id="soon" style="cursor:default">Get the app — coming soon</span>
+      <a class="btn btn-secondary" id="get" hidden>Get the app</a>
       <div class="card" style="align-items:center;text-align:center">
         <div class="eyebrow">Already have the app?</div>
         <div class="code" id="code"></div>
-        <p class="note">On Home, paste this code under "Got an invite?"</p>
+        <p class="note">In Explore, paste this code into the search bar.</p>
         <button class="btn btn-secondary" id="copy" type="button">Copy code</button>
       </div>
     </section>
@@ -119,7 +135,9 @@
           $('code').textContent = code;
           $('open').href = 'evlore://invite/' + encodeURIComponent(code);
           $('web').href = '/web#/join/' + encodeURIComponent(code);
-          $('get').addEventListener('click', function (ev) { ev.preventDefault(); });
+          // Once the app is in the stores (Vercel env vars), link this device's store.
+          var store = /android/i.test(navigator.userAgent) ? cfg.androidStoreUrl : cfg.iosStoreUrl;
+          if (store) { $('get').href = store; $('get').hidden = false; $('soon').hidden = true; }
           $('copy').addEventListener('click', function () {
             navigator.clipboard && navigator.clipboard.writeText(code).then(function () { $('copy').textContent = 'Copied'; });
           });
