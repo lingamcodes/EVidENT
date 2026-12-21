@@ -1,7 +1,7 @@
 import { Caprasimo_400Regular } from '@expo-google-fonts/caprasimo';
 import { Figtree_400Regular, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
 import { useFonts } from 'expo-font';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -9,10 +9,11 @@ import { Toast, UpdateRequired } from '@/components';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { useUpdateRequired } from '@/lib/appVersion';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { markReady, observeRoot } from '@/lib/observe';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
+function RootLayout() {
   const [fontsLoaded] = useFonts({
     Caprasimo_400Regular,
     Figtree_400Regular,
@@ -32,6 +33,8 @@ export default function RootLayout() {
     </ThemeProvider>
   );
 }
+
+export default observeRoot(RootLayout);
 
 /** Picks which part of the app is reachable: signed out, onboarding, or the app itself. */
 function RootNavigator() {
@@ -55,6 +58,10 @@ function RootNavigator() {
   if (current && JSON.stringify(current) !== JSON.stringify(decided)) setDecided(current);
   // First launch: keep the splash until the stored session and profile are known.
   const routes = current ?? decided;
+  // Ready to use once the first real screen can show (for start-up times).
+  useEffect(() => {
+    if (routes) markReady();
+  }, [routes]);
   if (!routes) return null;
   const { hasSession, recovery, signedIn, onboarded } = routes;
   // Too old to keep working (app_config.min_version): only the update screen.
