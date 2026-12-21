@@ -152,6 +152,10 @@ blocks                     -- either side blocking hides both from each other
 reports                    -- insert-only for users; reviewed in the dashboard
   id, reporter_id, target_user_id | target_event_id, reason, details,
   status ('open' | 'reviewed' | 'actioned'), created_at   -- max 20/day/person
+  target_photo  -- one photo's url (album: + event; on a memory post: + person and event).
+  -- "Report post" (someone's memory) = target_user_id + target_event_id.
+  -- Deleted after 1 year by a nightly pg_cron job ('delete-old-reports'; Privacy Policy promise).
+  --   'delete-old-login-attempts' clears login_attempts older than a day.
 
 -- delete_my_account(): deletes the caller's auth user → cascades everything;
 --   the app removes their Storage files first (SQL can't delete storage objects)

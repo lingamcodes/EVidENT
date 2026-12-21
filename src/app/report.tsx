@@ -11,21 +11,27 @@ const DETAILS_MAX = 1000;
 
 /** Report a person or an event: a reason and optional details, sent for review. */
 export default function ReportScreen() {
-  const { user, event, name } = useLocalSearchParams<{ user?: string; event?: string; name?: string }>();
+  const { user, event, photo, post, name } = useLocalSearchParams<{
+    user?: string;
+    event?: string;
+    photo?: string;
+    post?: string;
+    name?: string;
+  }>();
   const { session, showNotice } = useAuth();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
 
-  const what = event ? 'event' : 'person';
+  const what = photo ? 'photo' : post ? 'post' : event ? 'event' : 'person';
 
   const send = async () => {
     if (!session || !reason) return;
     setSending(true);
     setError(undefined);
     try {
-      await sendReport(session.user.id, { userId: user, eventId: event }, reason, details);
+      await sendReport(session.user.id, { userId: user, eventId: event, photo }, reason, details);
       showNotice('Thanks, your report was sent. We review every report.');
       router.back();
     } catch (e) {
@@ -53,14 +59,18 @@ export default function ReportScreen() {
       </View>
 
       <View style={{ gap: spacing.xs }}>
-        <Text variant="heading">{name ? `What's wrong with ${what === 'event' ? `"${name}"` : name}?` : `What's wrong with this ${what}?`}</Text>
+        <Text variant="heading">
+          {name && (what === 'event' || what === 'person')
+            ? `What's wrong with ${what === 'event' ? `"${name}"` : name}?`
+            : `What's wrong with this ${what}?`}
+        </Text>
         <Text variant="body" tone="muted">
-          Reports are private: {what === 'event' ? 'the host' : 'they'} won't know who sent it.
+          Reports are private: {what === 'event' ? 'the host' : what === 'person' ? 'they' : 'nobody'} won't know who sent it.
         </Text>
       </View>
 
       <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
-        {REPORT_REASONS.filter((r) => r.key !== 'photo' || what === 'event').map((r) => (
+        {REPORT_REASONS.filter((r) => r.key !== 'photo' || what === 'event' || what === 'post').map((r) => (
           <ChoiceRow key={r.key} selected={reason === r.key} onPress={() => setReason(r.key)} accessibilityLabel={r.label}>
             <Text variant="bodyStrong">{r.label}</Text>
           </ChoiceRow>

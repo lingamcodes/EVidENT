@@ -988,6 +988,11 @@ export default function EventScreen() {
         onClose={() => setViewerIndex(null)}
         canDelete={(p) => p.uploaderId === userId || page.isHost}
         onDelete={removePhoto}
+        canReport={(p) => p.uploaderId !== userId}
+        onReport={(p) => {
+          setViewerIndex(null);
+          router.push(reportHref({ eventId: page.id, photo: p.url, name: page.title }));
+        }}
         canKeep={(p) => page.isHost && !p.reviewed}
         onKeep={keepAndNext}
         credit={(p) => (page.isHost && !p.reviewed ? (p.uploader ?? { name: 'a guest' }) : null)}

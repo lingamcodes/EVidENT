@@ -75,8 +75,8 @@ Merging to `main` applies migrations automatically; auth settings are manual.
 - [ ] **Apple sign-in, before App Review** — built 2026-12-21. Still to do: turn the Apple provider on in prod
       (client ID `com.evlore.app`), and revoke the Apple sign-in when an account is deleted (Apple requires it;
       needs an Apple key held on the server)
-- [ ] **Promises in the policy pages to keep** — reports reviewed within 24 hours; reports deleted after 1 year (by
-      hand until there is a job); push codes and crash reports are described already, so update the store privacy answers too
+- [ ] **Promises in the policy pages to keep** — reports reviewed within 24 hours; reports deleted after 1 year (nightly
+      job since 2026-12-21); push codes and crash reports are described already, so update the store privacy answers too
 - [ ] **Support email** — set `EXPO_PUBLIC_SUPPORT_EMAIL` (Settings → Contact us / Report a problem)
 - [x] **Review reports** — decided 2026-12-18: both founders, daily on alternate days (see team-notes)
 - [ ] **Report & block** for events, photos and profiles, plus a way to act on reports

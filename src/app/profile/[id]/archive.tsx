@@ -14,6 +14,7 @@ import {
   Text,
 } from '@/components';
 import { useAuth } from '@/lib/auth';
+import { reportHref } from '@/lib/safety';
 import { formatDate } from '@/lib/format';
 import { placeLabel } from '@/lib/events';
 import { deleteFromArchive, RESTORE_HINT } from '@/lib/memories';
@@ -23,7 +24,7 @@ import { layout, spacing } from '@/theme/tokens';
 /**
  * A profile's Archive as posts (opened by tapping a cover in the Archive grid): every
  * past event (a page at a time), scrolled to the one tapped. On your own, ··· → Edit
- * memory (which also deletes it from your archive).
+ * memory (which also deletes it from your archive); on anyone else's, ··· → Report post.
  */
 export default function ArchiveScreen() {
   const { id, event } = useLocalSearchParams<{ id: string; event?: string }>();
@@ -172,7 +173,14 @@ export default function ArchiveScreen() {
                       { label: 'Edit memory', onPress: () => setMemoryEvent(e.id) },
                       { label: 'Cancel', onPress: () => {} },
                     ]
-                  : undefined
+                  : [
+                      {
+                        label: 'Report post',
+                        tone: 'danger',
+                        onPress: () => router.push(reportHref({ userId: id, eventId: e.id, post: true, name: e.title })),
+                      },
+                      { label: 'Cancel', onPress: () => {} },
+                    ]
               }
             />
           )}

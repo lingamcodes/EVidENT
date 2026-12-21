@@ -648,6 +648,7 @@ export type Database = {
           reporter_id: string | null
           status: string
           target_event_id: string | null
+          target_photo: string | null
           target_user_id: string | null
         }
         ComputedFields: never
@@ -659,6 +660,7 @@ export type Database = {
           reporter_id?: string | null
           status?: string
           target_event_id?: string | null
+          target_photo?: string | null
           target_user_id?: string | null
         }
         Update: {
@@ -669,6 +671,7 @@ export type Database = {
           reporter_id?: string | null
           status?: string
           target_event_id?: string | null
+          target_photo?: string | null
           target_user_id?: string | null
         }
         Relationships: [

@@ -44,7 +44,7 @@ export type ReportReason = (typeof REPORT_REASONS)[number]['key'];
 
 export async function sendReport(
   myId: string,
-  target: { userId?: string; eventId?: string },
+  target: { userId?: string; eventId?: string; photo?: string },
   reason: ReportReason,
   details: string,
 ) {
@@ -52,6 +52,7 @@ export async function sendReport(
     reporter_id: myId,
     target_user_id: target.userId ?? null,
     target_event_id: target.eventId ?? null,
+    target_photo: target.photo ?? null,
     reason,
     details: details.trim() || null,
   });
@@ -59,11 +60,17 @@ export async function sendReport(
 }
 
 /** The report screen for a person or an event. */
-export const reportHref = (target: { userId?: string; eventId?: string; name: string }) => {
+/**
+ * The report screen. A post = someone's memory of an event (userId + eventId); a photo =
+ * one photo (its url) in an event's album or on someone's post.
+ */
+export const reportHref = (target: { userId?: string; eventId?: string; photo?: string; post?: boolean; name: string }) => {
   // (Built by hand: React Native's URLSearchParams can't set values.)
   const parts = [
     target.userId && `user=${encodeURIComponent(target.userId)}`,
     target.eventId && `event=${encodeURIComponent(target.eventId)}`,
+    target.photo && `photo=${encodeURIComponent(target.photo)}`,
+    target.post && 'post=1',
     `name=${encodeURIComponent(target.name)}`,
   ].filter(Boolean);
   return `/report?${parts.join('&')}` as Href;

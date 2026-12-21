@@ -23,12 +23,15 @@ type Props<P extends Photo> = {
   /** Host reviewing: a Keep button for photos this returns true for. */
   canKeep?: (photo: P) => boolean;
   onKeep?: (photo: P) => void;
+  /** Shown as a Report button for photos this returns true for (other people's). */
+  canReport?: (photo: P) => boolean;
+  onReport?: (photo: P) => void;
   /** "Added by …" along the bottom (e.g. for the host reviewing guests' photos). */
   credit?: (photo: P) => { name: string; avatarUrl?: string | null } | null | undefined;
 };
 
-/** Full-screen photos on a dark background: swipe sideways, "3 / 12", ✕ to close, optional Keep / Delete. */
-export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete, onDelete, canKeep, onKeep, credit }: Props<P>) {
+/** Full-screen photos on a dark background: swipe sideways, "3 / 12", ✕ to close, optional Keep / Report / Delete. */
+export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete, onDelete, canKeep, onKeep, canReport, onReport, credit }: Props<P>) {
   const { width, height } = useWindowDimensions();
   // Inside a Modal the native SafeAreaView can measure 0, leaving ✕ under the notch.
   const insets = useSafeAreaInsets();
@@ -77,6 +80,9 @@ export function PhotoViewer<P extends Photo>({ photos, index, onClose, canDelete
           <View style={styles.side}>
             {photo && canKeep?.(photo) && onKeep && (
               <Button label="Keep" size="sm" onPress={() => onKeep(photo)} />
+            )}
+            {photo && canReport?.(photo) && onReport && (
+              <Button label="Report" variant="dangerSoft" size="sm" onPress={() => onReport(photo)} />
             )}
             {photo && canDelete?.(photo) && onDelete && (
               <Button
