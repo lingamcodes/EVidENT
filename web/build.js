@@ -34,11 +34,10 @@ fs.writeFileSync(out, `window.EVIDENT_CONFIG = ${JSON.stringify({ supabaseUrl: u
 console.log('Wrote', out);
 
 // robots.txt and sitemap.xml need the full site address: SITE_URL if set (own domain),
-// otherwise Vercel's production address. /invite and /web are noindex, and Terms / Privacy
-// are drafts, so only the home page is listed until those are final.
+// otherwise Vercel's production address. /invite and /web are noindex, so they aren't listed.
 const host = process.env.SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'evlore.app';
 const site = `https://${host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
-const pages = ['/'];
+const pages = ['/', '/privacy', '/terms'];
 fs.writeFileSync(path.join(__dirname, 'public', 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`);
 fs.writeFileSync(path.join(__dirname, 'public', 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${site}${p}</loc></url>\n`).join('')}</urlset>\n`);

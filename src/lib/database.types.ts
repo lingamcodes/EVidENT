@@ -844,6 +844,7 @@ export type Database = {
           linkedin: string | null
           name: string
           onboarded_at: string | null
+          terms_accepted_at: string | null
           username: string | null
           verified_at: string | null
         }
@@ -864,6 +865,7 @@ export type Database = {
           linkedin?: string | null
           name?: string
           onboarded_at?: string | null
+          terms_accepted_at?: string | null
           username?: string | null
           verified_at?: string | null
         }
@@ -883,6 +885,7 @@ export type Database = {
           linkedin?: string | null
           name?: string
           onboarded_at?: string | null
+          terms_accepted_at?: string | null
           username?: string | null
           verified_at?: string | null
         }
@@ -966,6 +969,7 @@ export type Database = {
           linkedin: string | null
           name: string
           onboarded_at: string | null
+          terms_accepted_at: string | null
           username: string | null
           verified_at: string | null
         }[]

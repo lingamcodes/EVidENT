@@ -107,6 +107,9 @@ users
   is_private   -- private profile (people AND orgs, 2026-12-18): friends / accepted followers
                --   see everything; others see only shared friends/events
                --   (private.sees_all(me, owner); get_profile returns sees_all)
+  terms_accepted_at  -- ticked "I'm 13+ and agree to the Terms and Privacy Policy" in onboarding
+               --   step 1 (app + website). Server sets the time once; onboarding can't finish
+               --   without it (guard_user_update). Null for accounts made before 2026-12-21.
   verified_at  -- verified org: set by us in the SQL editor only (never via the API).
                --   Only verified orgs appear in "Orgs to follow"; the app shows a tick.
   -- avatar_url = profile photo. Storage bucket 'avatars' at <user_id>/avatar.jpg

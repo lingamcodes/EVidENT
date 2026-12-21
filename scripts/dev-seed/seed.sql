@@ -88,7 +88,8 @@ begin
     );
     update public.users
       set username = f.username, bio = f.bio, city = 'Singapore',
-          account_type = f.account_type::public.account_type, onboarded_at = now() - interval '30 days'
+          account_type = f.account_type::public.account_type, onboarded_at = now() - interval '30 days',
+          terms_accepted_at = now()
       where id = f.id;
   end loop;
   -- Verified orgs (shown in Explore's "Orgs to follow"); Kopi Club stays unverified.

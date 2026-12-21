@@ -346,6 +346,8 @@
     var userMsg = h('span', { class: 'hint', text: '3–20 letters, numbers, . or _' });
     var out = h('p', { class: 'error', hidden: true });
     var btn = h('button', { class: 'btn', type: 'submit', text: 'Continue', disabled: true });
+    var agree = h('input', { type: 'checkbox' });
+    agree.checked = !!me.terms_accepted_at;
     var available = false, timer = null, seq = 0;
 
     function check() {
@@ -363,21 +365,29 @@
         if (mine !== seq) return;
         available = !r.data || r.data.id === me.id;
         userMsg.textContent = available ? '@' + v + ' is free' : '@' + v + ' is taken';
-        btn.disabled = !(available && name.value.trim());
+        btn.disabled = !(available && name.value.trim() && agree.checked);
       }, 350);
     }
     user.addEventListener('input', check);
-    name.addEventListener('input', function () { btn.disabled = !(available && name.value.trim()); });
+    function ready() { btn.disabled = !(available && name.value.trim() && agree.checked); }
+    name.addEventListener('input', ready);
+    agree.addEventListener('change', ready);
     if (user.value) check();
 
     var form = h('form', { class: 'stack', novalidate: true },
-      field('Your name', name), field('Username', user), userMsg, out, btn);
+      field('Your name', name), field('Username', user), userMsg,
+      h('label', { class: 'choice' }, agree,
+        h('span', null, 'I’m 13 or older, and I’ve read and agree to the ',
+          h('a', { href: '/terms', target: '_blank', rel: 'noopener', text: 'Terms' }), ' and ',
+          h('a', { href: '/privacy', target: '_blank', rel: 'noopener', text: 'Privacy Policy' }), '.')),
+      out, btn);
     form.addEventListener('submit', async function (ev) {
       ev.preventDefault();
-      if (!available || !name.value.trim()) return;
+      if (!available || !name.value.trim() || !agree.checked) return;
       busy(btn, true, 'Saving…');
       var r = await sb.from('users').update({
         account_type: 'individual', name: name.value.trim(), username: user.value.trim(), onboarded_at: new Date().toISOString(),
+        terms_accepted_at: new Date().toISOString(), // the server stamps its own time, once
       }).eq('id', me.id);
       if (r.error) {
         busy(btn, false, 'Continue');
