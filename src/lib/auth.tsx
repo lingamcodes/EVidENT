@@ -7,6 +7,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { Database } from './database.types';
+import { turnOffPush } from './push';
 import { supabase } from './supabase';
 import { getQueryParams } from './urlParams';
 
@@ -290,6 +291,8 @@ export async function setPassword(userId: string, password: string) {
 }
 
 export async function signOut() {
+  // This phone stops getting the account's notifications (needs the session, so first).
+  await turnOffPush(false).catch(() => {});
   await supabase.auth.signOut();
 }
 

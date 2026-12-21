@@ -10,6 +10,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { useUpdateRequired } from '@/lib/appVersion';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { markReady, observeRoot } from '@/lib/observe';
+import { usePushNotifications } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -62,6 +63,8 @@ function RootNavigator() {
   useEffect(() => {
     if (routes) markReady();
   }, [routes]);
+  // Push: asks once and saves this phone's token when signed in and onboarded.
+  usePushNotifications(routes?.signedIn && routes.onboarded ? session?.user.id : null);
   if (!routes) return null;
   const { hasSession, recovery, signedIn, onboarded } = routes;
   // Too old to keep working (app_config.min_version): only the update screen.

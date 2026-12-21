@@ -1717,6 +1717,19 @@ const JPEG = Buffer.from(
     const text = JSON.stringify(mine ?? {});
     check('Download my data returns your own account and replies', !exErr && mine?.account?.id === ID.mei
       && (mine?.replies ?? []).some((r) => r.event === 'Remove test'), errMsg(exErr));
+    // Push tokens: save your own, nobody can read them, junk is refused, only you remove yours.
+    const tok = 'ExponentPushToken[personaTestToken0001]';
+    const { error: regErr } = await mei.rpc('register_push_token', { p_token: tok, p_platform: 'ios' });
+    const { data: peek, error: peekErr } = await hall.from('push_tokens').select('token');
+    const { data: ownPeek } = await mei.from('push_tokens').select('token');
+    check('A phone saves its push token; nobody can read tokens', !regErr && !(peek ?? []).length && !(ownPeek ?? []).length,
+      errMsg(regErr) || errMsg(peekErr) || JSON.stringify(peek));
+    const { error: junk } = await mei.rpc('register_push_token', { p_token: 'not-a-token', p_platform: 'ios' });
+    check('…anything that isn\'t an Expo token is refused', !!junk, 'accepted');
+    await hall.rpc('unregister_push_token', { p_token: tok });
+    const { error: takeErr } = await mei.rpc('register_push_token', { p_token: tok, p_platform: 'ios' });
+    const { error: offErr } = await mei.rpc('unregister_push_token', { p_token: tok });
+    check('…and only the owner removes it', !takeErr && !offErr, errMsg(takeErr) || errMsg(offErr));
     check("…and nobody else's email", !text.includes('kopiclub@example.com') && !text.includes('hallensemble@example.com') && !text.includes('invite_code'));
   }
 

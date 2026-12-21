@@ -314,7 +314,15 @@ notifications
   --   gets a spot; actor_id = who), 'reminder' (host's Remind button for
   --   invitees who haven't replied: remind_pending = Remind all, remind_guest = one person; no limit, one unread per person). Shown on the
   --   Notifications screen (bell on Home, dot when unread; src/lib/notifications.ts).
-  --   Users may only update `read`. Push provider still undecided.
+  --   Users may only update `read`. Every new row is also sent as a push (below).
+
+push_tokens                -- Expo push tokens, one per device (no API access; RPCs only)
+  token (pk, 'ExponentPushToken[…]'), user_id, platform, created_at, updated_at
+  -- register_push_token / unregister_push_token (src/lib/push.ts: asks once after
+  --   onboarding, re-saves each launch, removed on sign-out / Settings switch off).
+  --   Trigger notifications_send_push → private.push_body (same words as the bell
+  --   screen) → pg_net POST to exp.host. Tap opens the event. Unused 60 days → dropped
+  --   ('clean-push-tokens' cron). Our own builds only — not Expo Go.
 
 seen_items                 -- Home badges: items viewed since the watermark (own rows only)
   user_id (→users), kind ('friends' | 'invites'), item_key, seen_at
@@ -403,9 +411,8 @@ via Google/Apple using the same email, MERGE into a single account/user
 row rather than creating a duplicate. Same identity, multiple auth methods.
 
 ## Decided
-- Push notifications: **Expo Push** (decided 2026-12-15). Not built yet — needs a
-  development build (real push doesn't work in Expo Go). Plan: store device tokens,
-  send each new `notifications` row to the phone from Supabase.
+- Push notifications: **Expo Push** (decided 2026-12-15, built 2026-12-21 — see push_tokens).
+  iOS needs the APNs push key in EAS credentials; Android needs FCM (not set up yet).
 
 ## Open items not yet resolved (do not assume — ask)
 

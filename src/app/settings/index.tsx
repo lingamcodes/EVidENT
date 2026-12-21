@@ -1,12 +1,13 @@
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { router, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Chevron, Icon, IconButton, ListRow, Screen, SectionHeader, Text, Toggle } from '@/components';
 import { signOut, useAuth } from '@/lib/auth';
 import { downloadMyData } from '@/lib/exportData';
+import { pushEnabled, pushSupported, turnOffPush, turnOnPush } from '@/lib/push';
 import { markDataChanged } from '@/lib/freshness';
 import { emailSupport, siteUrl } from '@/lib/links';
 import { supabase } from '@/lib/supabase';
@@ -20,6 +21,23 @@ export default function SettingsScreen() {
   // Shown straight away; put back if saving fails.
   const [isPrivate, setIsPrivate] = useState<boolean | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [push, setPush] = useState(false);
+  useEffect(() => {
+    pushEnabled().then(setPush).catch(() => {});
+  }, []);
+  const togglePush = async (on: boolean) => {
+    setPush(on);
+    try {
+      if (!on) return await turnOffPush();
+      if (!(await turnOnPush())) {
+        setPush(false);
+        showNotice('Notifications are off for Evlore in your phone\'s Settings. Turn them on there first.');
+      }
+    } catch (e) {
+      setPush(!on);
+      showNotice(e instanceof Error ? e.message : 'Could not change notifications.');
+    }
+  };
   const exportData = async () => {
     setExporting(true);
     try {
@@ -120,7 +138,15 @@ export default function SettingsScreen() {
 
       <View style={{ gap: spacing.xs }}>
         <SectionHeader title="Notifications" />
-        <ListRow label="Push notifications" detail="Coming soon" />
+        {pushSupported ? (
+          <ListRow
+            label="Push notifications"
+            onPress={() => togglePush(!push)}
+            trailing={<Toggle value={push} onChange={togglePush} accessibilityLabel="Push notifications" />}
+          />
+        ) : (
+          <ListRow label="Push notifications" detail="Not in Expo Go" />
+        )}
       </View>
 
       <View style={{ gap: spacing.xs }}>
