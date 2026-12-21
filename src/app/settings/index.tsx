@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import { Chevron, Icon, IconButton, ListRow, Screen, SectionHeader, Text, Toggle } from '@/components';
 import { signOut, useAuth } from '@/lib/auth';
+import { downloadMyData } from '@/lib/exportData';
 import { markDataChanged } from '@/lib/freshness';
 import { emailSupport, siteUrl } from '@/lib/links';
 import { supabase } from '@/lib/supabase';
@@ -18,6 +19,17 @@ export default function SettingsScreen() {
   const { session, profile, refreshProfile, showNotice } = useAuth();
   // Shown straight away; put back if saving fails.
   const [isPrivate, setIsPrivate] = useState<boolean | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const exportData = async () => {
+    setExporting(true);
+    try {
+      await downloadMyData();
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not prepare your data.');
+    } finally {
+      setExporting(false);
+    }
+  };
   const privateShown = isPrivate ?? profile?.is_private ?? false;
   const providers = ((session?.user.app_metadata?.providers as string[] | undefined) ?? [session?.user.app_metadata?.provider])
     .filter(Boolean)
@@ -97,6 +109,12 @@ export default function SettingsScreen() {
                 : 'Anyone can see your friends and the events you host or go to.'}
           </Text>
           <ListRow label="Blocked accounts" onPress={() => router.push('/settings/blocked' as Href)} divided />
+          <ListRow
+            label="Download my data"
+            detail={exporting ? 'Preparing…' : undefined}
+            onPress={exporting ? undefined : exportData}
+            divided
+          />
         </View>
       </View>
 

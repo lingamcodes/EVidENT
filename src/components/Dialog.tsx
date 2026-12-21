@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, radii, shadows, spacing } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing } from '@/theme/tokens';
 import { Text } from './Text';
 
 type Props = {
@@ -38,6 +38,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.scrim,
   },
   dialog: {
+    width: '100%',
+    maxWidth: layout.dialogMaxWidth,
+    alignSelf: 'center',
     gap: spacing.md,
     padding: spacing.lg,
     borderRadius: radii.lg,

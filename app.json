@@ -10,7 +10,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.evlore.app",
-      "supportsTablet": false,
+      "supportsTablet": true,
+      "requireFullScreen": true,
       "config": {
         "usesNonExemptEncryption": false
       },

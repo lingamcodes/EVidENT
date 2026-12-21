@@ -160,6 +160,8 @@ reports                    -- insert-only for users; reviewed in the dashboard
   -- Deleted after 1 year by a nightly pg_cron job ('delete-old-reports'; Privacy Policy promise).
   --   'delete-old-login-attempts' clears login_attempts older than a day.
 
+-- export_my_data(): Settings → "Download my data" — the caller's own data as JSON (others by
+--   name/username only); the app adds 7-day links for their own photos (src/lib/exportData.ts).
 -- delete_my_account(): deletes the caller's auth user → cascades everything;
 --   the app removes their Storage files first (SQL can't delete storage objects)
 
@@ -223,6 +225,9 @@ rsvps
   id, event_id (→events), user_id (→users),
   paid_at ("I've paid": mark_paid(event, paid) by a guest going; set_guest_paid(event,
   user, paid) by the host),
+  removed_at (host's "Remove" on a going/waitlisted guest until the event ends: remove_guest(event,
+  user) → 'refused' + removed_at, invite deleted, album photos go, waitlist moves up,
+  'removed_from_event' notification; they see my_status / invite status 'removed', can't rejoin),
   status ('yes' | 'no' | 'requested' | 'refused'; 'maybe' is refused by a check since
   2026-12-14), waitlist_position, created_at, updated_at
   -- host approval (events.approve_guests, on by default; "Approve each guest" in the form):
@@ -415,6 +420,9 @@ then uploaded. No server-side processing.
 - Screens compose components from src/components/. Screens may only apply layout styles (flex, margin, gap, width). Never colour, typography, border, or radius.
 - Visual variations are component props (variant, size), not style overrides.
 - Before creating a new component, check src/components/ for an existing one to extend.
+- iPad (2026-12-21): supportsTablet + requireFullScreen (portrait). `Screen` caps content at
+  layout.contentMaxWidth, centred; dialogs/toasts at layout.dialogMaxWidth. Measure widths with
+  onLayout, never the window width, so things size to the column.
 - Keyboard must never cover what the user is typing. Every screen is wrapped in
   `<Screen>`, which scrolls a focused field above the iOS keyboard (Android
   resizes natively). Text fields use `<Input>`, which hooks into this; any new

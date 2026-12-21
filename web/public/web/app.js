@@ -250,8 +250,7 @@
         h('a', { href: '#/forgot', class: 'small', text: 'Forgot password?' }),
         h('div', { class: 'divider', text: 'or' }),
         googleButton(),
-        h('p', { class: 'note' }, 'New to Evlore? ', h('a', { href: '#/signup', text: 'Create an account' })),
-        h('p', { class: 'small', text: 'By continuing you agree to the Terms and Privacy Policy, and confirm you’re 13 or older.' }))));
+        h('p', { class: 'note' }, 'New to Evlore? ', h('a', { href: '#/signup', text: 'Create an account' })))));
   }
 
   function signUpPage() {
@@ -298,8 +297,7 @@
         form,
         h('div', { class: 'divider', text: 'or' }),
         googleButton(),
-        h('p', { class: 'note' }, 'Already have one? ', h('a', { href: '#/signin', text: 'Log in' })),
-        h('p', { class: 'small', text: 'By continuing you agree to the Terms and Privacy Policy, and confirm you’re 13 or older.' }))));
+        h('p', { class: 'note' }, 'Already have one? ', h('a', { href: '#/signin', text: 'Log in' })))));
   }
 
   function forgotPage() {

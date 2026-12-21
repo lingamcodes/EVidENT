@@ -69,6 +69,8 @@ import { loadResponses, responsesHref, type EventResponses } from '@/lib/respons
 import {
   loadEventSocial,
   loadParticipants,
+  removedText,
+  removeGuest,
   requestNotAcceptedText,
   letInFromWaitlist,
   remindGuest,
@@ -191,6 +193,24 @@ export default function EventScreen() {
       showNotice(`${person.name.split(' ')[0]} is in.`);
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not let them in.');
+    } finally {
+      setAnswering(null);
+    }
+  };
+  // Host: take someone off the guest list (asks first).
+  const [removing, setRemoving] = useState<Person | null>(null);
+  const confirmRemove = async () => {
+    const person = removing;
+    if (!person) return;
+    setRemoving(null);
+    setAnswering(person.id);
+    try {
+      await removeGuest(id, person.id);
+      if (userId) setPage(await loadEventPage(id, userId));
+      setSocial(await loadEventSocial(id));
+      showNotice(`${person.name.split(' ')[0]} is off the guest list.`);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not remove them.');
     } finally {
       setAnswering(null);
     }
@@ -445,6 +465,16 @@ export default function EventScreen() {
   // Once it's over, "going" reads "went".
   const endMs = page.endsAt ? new Date(page.endsAt).getTime() : startMs;
   const ended = endMs !== null && endMs < Date.now();
+  const removeButton = (p: Person) => (
+    <Button
+      label="Remove"
+      variant="ghost"
+      size="xs"
+      onPress={() => setRemoving(p)}
+      disabled={answering === p.id}
+      accessibilityLabel={`Remove ${p.name} from the event`}
+    />
+  );
   const goingWord = ended ? 'went' : 'going';
   const goingTitle = ended ? 'Went' : 'Going';
   const goingNames = page.going.slice(0, 2).map((p) => p.name.split(' ')[0]);
@@ -773,18 +803,23 @@ export default function EventScreen() {
             people={page.going}
             // Asking for payment: tick who's paid (guests can tick themselves too).
             action={
-              asksPayment
+              asksPayment || !ended
                 ? (p) => {
                     const paid = page.paidIds.includes(p.id);
                     return (
-                      <Button
-                        label={paid ? '✓ Paid' : 'Mark paid'}
-                        variant={paid ? 'secondary' : 'ghost'}
-                        size="xs"
-                        onPress={() => toggleGuestPaid(p)}
-                        disabled={answering === p.id}
-                        accessibilityLabel={paid ? `${p.name} has paid. Tap to undo` : `Mark ${p.name} as paid`}
-                      />
+                      <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+                        {asksPayment && (
+                          <Button
+                            label={paid ? '✓ Paid' : 'Mark paid'}
+                            variant={paid ? 'secondary' : 'ghost'}
+                            size="xs"
+                            onPress={() => toggleGuestPaid(p)}
+                            disabled={answering === p.id}
+                            accessibilityLabel={paid ? `${p.name} has paid. Tap to undo` : `Mark ${p.name} as paid`}
+                          />
+                        )}
+                        {!ended && removeButton(p)}
+                      </View>
                     );
                   }
                 : undefined
@@ -796,15 +831,20 @@ export default function EventScreen() {
             people={page.waitlist}
             // Approving each guest: the host moves people up themselves when there's room.
             action={
-              page.approveGuests
+              page.approveGuests || !ended
                 ? (p) => (
-                    <IconButton
-                      icon={<Icon name={{ ios: 'checkmark', android: 'check' }} tone="onAccent" />}
-                      onPress={() => letIn(p)}
-                      accessibilityLabel={`Let ${p.name} in`}
-                      variant="confirm"
-                      disabled={answering === p.id}
-                    />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                      {!ended && removeButton(p)}
+                      {page.approveGuests && (
+                        <IconButton
+                          icon={<Icon name={{ ios: 'checkmark', android: 'check' }} tone="onAccent" />}
+                          onPress={() => letIn(p)}
+                          accessibilityLabel={`Let ${p.name} in`}
+                          variant="confirm"
+                          disabled={answering === p.id}
+                        />
+                      )}
+                    </View>
                   )
                 : undefined
             }
@@ -1075,6 +1115,19 @@ export default function EventScreen() {
       />
 
       <Dialog
+        visible={!!removing}
+        onClose={() => setRemoving(null)}
+        title={`Remove ${removing?.name.split(' ')[0] ?? 'them'} from the event?`}
+        message="They come off the guest list and can't join again. Photos they added to the album are deleted. They'll get a notification."
+        actions={
+          <>
+            <Button label="Keep" variant="secondary" size="sm" onPress={() => setRemoving(null)} />
+            <Button label="Remove" variant="danger" size="sm" onPress={confirmRemove} />
+          </>
+        }
+      />
+
+      <Dialog
         visible={allGoingOpen}
         onClose={() => setAllGoingOpen(false)}
         title={`${goingTitle} · ${participants.length}`}
@@ -1157,6 +1210,14 @@ type GuestProps = {
 function GuestFooter({ title, social, busy, onRespond, onOpenAnswers, onLeave }: GuestProps & { title: string; onLeave: () => void }) {
   const status = social.my_status;
   const waitlisted = status === 'yes' && social.my_waitlist_rank > 0;
+
+  if (status === 'removed') {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        <Text variant="label" tone="muted" align="center">{removedText(title)}</Text>
+      </View>
+    );
+  }
 
   // Declined, or still waiting when requests closed: the same words either way.
   if (status === 'refused' || (status === 'requested' && !social.rsvp_open)) {
@@ -1252,7 +1313,7 @@ function GoingButton({
 function GuestStatus({ social, busy, onRespond }: Omit<GuestProps, 'onOpenAnswers'>) {
   const status = social.my_status;
   // Going / asked to join: the footer covers editing answers, leaving and cancelling.
-  if (!status || status === 'yes' || status === 'requested' || status === 'refused') return null;
+  if (!status || status === 'yes' || status === 'requested' || status === 'refused' || status === 'removed') return null;
 
   // ("maybe" is no longer accepted; anything else here is a "no".)
   const line = 'You left this event';

@@ -1689,6 +1689,37 @@ const JPEG = Buffer.from(
     check('Events can be reported for an inappropriate photo', !photoReport, errMsg(photoReport));
   }
 
+  section = 'Remove guest & my data';
+  {
+    const day = 24 * 60 * 60 * 1000;
+    const { data: evR, error: mkErr } = await hall.rpc('save_event', {
+      p_event: { approve_guests: false, title: 'Remove test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), capacity: '1' },
+      p_questions: [],
+    });
+    await kopi.rpc('set_rsvp', { p_event_id: evR, p_status: 'yes' });
+    await mei.rpc('set_rsvp', { p_event_id: evR, p_status: 'yes' });
+    const { error: notHost } = await mei.rpc('remove_guest', { p_event: evR, p_user: ID.kopi });
+    check('Only the host can remove a guest', !mkErr && !!notHost, errMsg(mkErr) || 'guest was allowed');
+    const { error: rmErr } = await hall.rpc('remove_guest', { p_event: evR, p_user: ID.kopi });
+    const { data: kopiView } = await kopi.rpc('get_event_social', { p_event_id: evR });
+    const { data: meiView } = await mei.rpc('get_event_social', { p_event_id: evR });
+    check('The host removes a going guest; they see "removed"', !rmErr && kopiView?.my_status === 'removed', errMsg(rmErr) || JSON.stringify(kopiView));
+    check('…and the first on the waitlist moves up', meiView?.my_status === 'yes' && meiView?.my_waitlist_rank === 0, JSON.stringify(meiView));
+    const { error: rejoin } = await kopi.rpc('set_rsvp', { p_event_id: evR, p_status: 'yes' });
+    check("…and the removed guest can't join again", !!rejoin, 'rejoined');
+    const { data: note } = await kopi.from('notifications').select('type').eq('related_event_id', evR);
+    check('…and gets a notification', (note ?? []).some((n) => n.type === 'removed_from_event'), JSON.stringify(note));
+    const { error: again } = await hall.rpc('remove_guest', { p_event: evR, p_user: ID.kopi });
+    check('Removing someone not on the guest list is refused', !!again, 'allowed');
+
+    const { data: mine, error: exErr } = await mei.rpc('export_my_data');
+    const text = JSON.stringify(mine ?? {});
+    check('Download my data returns your own account and replies', !exErr && mine?.account?.id === ID.mei
+      && (mine?.replies ?? []).some((r) => r.event === 'Remove test'), errMsg(exErr));
+    check("…and nobody else's email", !text.includes('kopiclub@example.com') && !text.includes('hallensemble@example.com') && !text.includes('invite_code'));
+  }
+
   // ── Report ───────────────────────────────────────────────────────────
   let last = '';
   for (const r of results) {

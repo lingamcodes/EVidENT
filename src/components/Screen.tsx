@@ -126,7 +126,7 @@ export function Screen({ children, scroll = true, footer, collapsingHeader }: Pr
                   style={[styles.collapsingHeader, { transform: [{ translateY: headerOffset }] }]}
                   onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
                 >
-                  {collapsingHeader}
+                  <View style={styles.column}>{collapsingHeader}</View>
                 </Animated.View>
               )}
             </View>
@@ -135,14 +135,27 @@ export function Screen({ children, scroll = true, footer, collapsingHeader }: Pr
       ) : (
         <View style={[styles.content, styles.fill]}>{children}</View>
       )}
-      {footer && <View style={styles.footer}>{footer}</View>}
+      {footer && (
+        <View style={styles.footer}>
+          <View style={styles.footerRow}>{footer}</View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: layout.screenGutter, paddingVertical: spacing.lg, gap: spacing.xl },
+  content: {
+    width: '100%',
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: 'center',
+    paddingHorizontal: layout.screenGutter,
+    paddingVertical: spacing.lg,
+    gap: spacing.xl,
+  },
+  /** Keeps header / footer content in line with the page on wide screens. */
+  column: { width: '100%', maxWidth: layout.contentMaxWidth - 2 * layout.screenGutter, alignSelf: 'center' },
   fill: { flex: 1 },
   scrollArea: { flex: 1, overflow: 'hidden' },
   collapsingHeader: {
@@ -155,9 +168,14 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     backgroundColor: colors.background,
   },
-  footer: {
+  footerRow: {
     flexDirection: 'row',
     gap: spacing.sm,
+    width: '100%',
+    maxWidth: layout.contentMaxWidth - 2 * layout.screenGutter,
+    alignSelf: 'center',
+  },
+  footer: {
     paddingHorizontal: layout.screenGutter,
     paddingTop: spacing.md,
     paddingBottom: spacing.xl,

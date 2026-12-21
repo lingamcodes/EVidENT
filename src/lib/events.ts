@@ -749,7 +749,7 @@ export async function getInvitePreview(code: string): Promise<InvitePreview | nu
 
 /** Where you stand with an invite's event; event_id only when you're already involved. */
 export type InviteStatus = {
-  status: 'hosting' | 'going' | 'waitlist' | 'requested' | 'refused' | 'declined' | 'invited' | 'none';
+  status: 'hosting' | 'going' | 'waitlist' | 'requested' | 'refused' | 'removed' | 'declined' | 'invited' | 'none';
   event_id: string | null;
 };
 

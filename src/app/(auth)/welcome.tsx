@@ -38,14 +38,9 @@ export default function WelcomeScreen() {
         <Button label="New here? Sign up with email" variant="ghost" onPress={() => router.push('/sign-up')} fullWidth />
       </View>
 
-      <View style={{ gap: spacing.xs }}>
-        <Text variant="caption" align="center">
-          By continuing you confirm you're 13 or older and agree to the Terms, community rules and Privacy Policy. Be normal.
-        </Text>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.md }}>
-          <Button label="Terms" variant="ghost" size="xs" onPress={() => openPage('/terms')} />
-          <Button label="Privacy Policy" variant="ghost" size="xs" onPress={() => openPage('/privacy')} />
-        </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.md }}>
+        <Button label="Terms" variant="ghost" size="xs" onPress={() => openPage('/terms')} />
+        <Button label="Privacy Policy" variant="ghost" size="xs" onPress={() => openPage('/privacy')} />
       </View>
     </Screen>
   );

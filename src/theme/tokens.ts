@@ -127,6 +127,10 @@ export const spacing = {
 export const layout = {
   screenGutter: spacing.xl,
   touchTarget: 44,
+  /** Widest a page's content gets (iPad, tablets); it sits centred beyond that. */
+  contentMaxWidth: 680,
+  /** Widest a dialog gets. */
+  dialogMaxWidth: 480,
 } as const;
 
 /* ── Radii ── */

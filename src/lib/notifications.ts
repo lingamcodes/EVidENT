@@ -8,6 +8,7 @@ import { supabase } from './supabase';
  *  - 'photos_added': guests added photos to an event you host (until you review them)
  *  - 'join_requests': people asked to join an event you host (until you answer them)
  *  - 'request_accepted' / 'request_declined': the host answered your request
+ *  - 'removed_from_event': the host took you off the guest list
  *  - 'invite_accepted': someone invited to your event accepted (actor = who)
  * Push notifications come later (Expo Push, with the development build).
  */

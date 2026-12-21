@@ -6,13 +6,13 @@ import { View } from 'react-native';
 import { Chevron, IconButton, PlainRow, PersonListSkeleton, RowBold, RowText, Screen, Text } from '@/components';
 import { timeAgo } from '@/lib/format';
 import { loadNotifications, markUpdatesRead, type AppNotification } from '@/lib/notifications';
-import { requestNotAcceptedText } from '@/lib/rsvp';
+import { removedText, requestNotAcceptedText } from '@/lib/rsvp';
 
 /** How much of an update to show before "…" (the full text is on the event page). */
 const PREVIEW_CHARS = 120;
 
 /** Read once you've seen them here (photo reviews and requests wait for the host). */
-const SEEN_ON_OPEN = new Set(['announcement', 'request_accepted', 'request_declined', 'reminder', 'invite_accepted']);
+const SEEN_ON_OPEN = new Set(['announcement', 'request_accepted', 'request_declined', 'removed_from_event', 'reminder', 'invite_accepted']);
 
 const preview = (text: string) => (text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS).trimEnd()}…` : text);
 
@@ -43,6 +43,8 @@ function sentence(n: AppNotification) {
       return <><RowBold>{n.actor?.name ?? 'Someone'}</RowBold> accepted your invite to {title}</>;
     case 'request_declined':
       return requestNotAcceptedText(n.event?.title ?? 'this event');
+    case 'removed_from_event':
+      return removedText(n.event?.title ?? 'this event');
     default:
       return <><RowBold>{n.event?.host?.name ?? 'The host'}</RowBold> posted an update on {title}</>;
   }

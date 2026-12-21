@@ -15,6 +15,7 @@ const ALREADY: Record<Exclude<InviteStatus['status'], 'none'>, { eyebrow: string
   waitlist: { eyebrow: "You're on the waitlist", line: "You're on the waitlist. You'll get a spot if one opens up." },
   requested: { eyebrow: 'Request sent', line: "You've asked to join. The host will let you know." },
   refused: { eyebrow: "You're invited", line: "The host didn't accept your request this time." },
+  removed: { eyebrow: 'Not on the guest list', line: 'The host took you off the guest list for this event.' },
   declined: { eyebrow: "You're invited", line: "You said you can't go. You can change that on the event page." },
   invited: { eyebrow: "You're invited", line: "You're already invited. Reply on the event page." },
 };

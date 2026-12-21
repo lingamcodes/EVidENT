@@ -754,6 +754,7 @@ export type Database = {
           event_id: string
           id: string
           paid_at: string | null
+          removed_at: string | null
           status: Database["public"]["Enums"]["rsvp_status"]
           updated_at: string
           user_id: string
@@ -765,6 +766,7 @@ export type Database = {
           event_id: string
           id?: string
           paid_at?: string | null
+          removed_at?: string | null
           status?: Database["public"]["Enums"]["rsvp_status"]
           updated_at?: string
           user_id: string
@@ -775,6 +777,7 @@ export type Database = {
           event_id?: string
           id?: string
           paid_at?: string | null
+          removed_at?: string | null
           status?: Database["public"]["Enums"]["rsvp_status"]
           updated_at?: string
           user_id?: string
@@ -916,6 +919,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      export_my_data: { Args: Record<PropertyKey, never>; Returns: Json }
       follow_user: { Args: { p_target: string }; Returns: string }
       generate_invite_code: {
         Args: Record<PropertyKey, never>
@@ -1034,6 +1038,10 @@ export type Database = {
       }
       remind_pending: { Args: { p_event: string }; Returns: number }
       remove_follower: { Args: { p_follower: string }; Returns: undefined }
+      remove_guest: {
+        Args: { p_event: string; p_user: string }
+        Returns: undefined
+      }
       reset_invite_code: { Args: { p_event: string }; Returns: string }
       respond_to_join_request: {
         Args: { p_accept: boolean; p_event: string; p_user: string }

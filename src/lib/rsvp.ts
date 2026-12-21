@@ -38,7 +38,8 @@ export type EventSocial = {
   waitlist_count: number;
   followed_going_count: number;
   followed_going: FollowedPerson[];
-  my_status: RsvpStatus | null;
+  /** 'removed': the host took you off the guest list (you can't join again). */
+  my_status: RsvpStatus | 'removed' | null;
   my_waitlist_rank: number;
   rsvp_open: boolean;
   has_questions: boolean;
@@ -237,6 +238,16 @@ export async function letInFromWaitlist(eventId: string, userId: string): Promis
   if (error) throw error;
   markDataChanged();
 }
+
+/** Host: take someone off the guest list (going or waitlisted). They can't join again. */
+export async function removeGuest(eventId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_guest', { p_event: eventId, p_user: userId });
+  if (error) throw error;
+  markDataChanged();
+}
+
+/** What a removed guest sees. */
+export const removedText = (title: string) => `The host took you off the guest list for ${title}`;
 
 /** What a guest sees once a request was declined, or wasn't answered in time. */
 export const requestNotAcceptedText = (title: string) => `Your request for ${title} wasn't accepted`;

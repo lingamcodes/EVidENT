@@ -4,13 +4,17 @@ import { forwardRef, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { borders, colors, radii, shadows, sizes, spacing } from '@/theme/tokens';
+import { borders, colors, layout, radii, shadows, sizes, spacing } from '@/theme/tokens';
 import { Text } from './Text';
 
 /** The design's bottom bar: surface background, hairline on top. Children are the tabs. */
 export function TabBar({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  return <View style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>{children}</View>;
+  return (
+    <View style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
+      <View style={styles.row}>{children}</View>
+    </View>
+  );
 }
 
 type ItemProps = TabTriggerSlotProps & {
@@ -55,14 +59,19 @@ export function CreateButton({ onPress }: { onPress: () => void }) {
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingTop: spacing.sm + 1,
     paddingHorizontal: spacing.xxl - 2,
     backgroundColor: colors.surface,
     borderTopWidth: borders.hairline,
     borderTopColor: colors.border,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: 'center',
   },
   item: { alignItems: 'center', gap: spacing.xxs, minWidth: sizes.tabBarCreate },
   create: {

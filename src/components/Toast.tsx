@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { borders, colors, layout, radii, shadows, spacing } from '@/theme/tokens';
@@ -27,22 +27,19 @@ export function Toast({ message, onDismiss, duration = DEFAULT_DURATION }: Props
   if (!message) return null;
 
   return (
-    <Pressable
-      onPress={onDismiss}
-      accessibilityRole="alert"
-      accessibilityHint="Tap to dismiss"
-      style={[styles.toast, { top: insets.top + spacing.sm }]}
-    >
-      <Text variant="body">{message}</Text>
-    </Pressable>
+    <View pointerEvents="box-none" style={[styles.wrap, { top: insets.top + spacing.sm }]}>
+      <Pressable onPress={onDismiss} accessibilityRole="alert" accessibilityHint="Tap to dismiss" style={styles.toast}>
+        <Text variant="body">{message}</Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: { position: 'absolute', left: layout.screenGutter, right: layout.screenGutter, alignItems: 'center' },
   toast: {
-    position: 'absolute',
-    left: layout.screenGutter,
-    right: layout.screenGutter,
+    width: '100%',
+    maxWidth: layout.dialogMaxWidth,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     borderRadius: radii.lg,
