@@ -164,6 +164,13 @@ reports                    -- insert-only for users; reviewed in the dashboard
 --   name/username only); the app adds 7-day links for their own photos (src/lib/exportData.ts).
 -- delete_my_account(): deletes the caller's auth user → cascades everything;
 --   the app removes their Storage files first (SQL can't delete storage objects)
+--   Apple-linked accounts confirm with Apple first; Edge Function `apple-revoke` swaps that
+--   code and revokes Evlore's access (App Store 5.1.1(v); secrets APPLE_TEAM_ID, APPLE_KEY_ID,
+--   APPLE_PRIVATE_KEY; deploy like sign-in-username, dev only by CLI). If it fails, deletion
+--   still goes ahead (reported to Observe).
+-- App Store reviewer: accounts appreview + evloredemo; their private sample events come from
+--   scripts/review-account/review-data.sql (run in the prod SQL editor; only touches them).
+-- Universal links: web/public/.well-known/apple-app-site-association (Team ID + /invite/*).
 
 events
   id, host_id (→users), title, description, date_time, location,

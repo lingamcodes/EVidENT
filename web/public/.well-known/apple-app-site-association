@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.evlore.app"],
+        "components": [{ "/": "/invite/*", "comment": "Invite links open the app when it's installed" }]
+      }
+    ]
+  }
+}

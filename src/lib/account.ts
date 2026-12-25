@@ -1,5 +1,37 @@
+import * as AppleAuthentication from 'expo-apple-authentication';
+import type { User } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
+
 import { signOut } from './auth';
+import { reportError } from './observe';
 import { supabase } from './supabase';
+
+/** Is this account linked to Sign in with Apple (and can this phone show Apple's sheet)? */
+export const usesApple = (user: User | undefined) =>
+  Platform.OS === 'ios' && !!user?.identities?.some((i) => i.provider === 'apple');
+
+/**
+ * Before deleting an Apple-linked account: confirm with Apple once more, then the server
+ * (Edge Function apple-revoke) revokes Evlore's access to their Apple ID (App Store rule).
+ * Returns false if they cancelled Apple's sheet. If Apple or our server fails, the
+ * deletion still goes ahead — nobody should be stuck with an account — and it's reported.
+ */
+export async function revokeApple(): Promise<boolean> {
+  let code: string | null;
+  try {
+    const credential = await AppleAuthentication.signInAsync({ requestedScopes: [] });
+    code = credential.authorizationCode;
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return false;
+    reportError(e);
+    return true;
+  }
+  if (code) {
+    const { error } = await supabase.functions.invoke('apple-revoke', { body: { code } });
+    if (error) reportError(error);
+  }
+  return true;
+}
 
 // Every bucket with a folder per user (event-payments: hosts' PayNow QR codes).
 const BUCKETS = ['avatars', 'event-covers', 'event-media', 'event-payments'] as const;

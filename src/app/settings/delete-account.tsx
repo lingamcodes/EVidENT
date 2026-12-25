@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Card, Chevron, Icon, IconButton, Input, Screen, Text } from '@/components';
-import { deleteMyAccount } from '@/lib/account';
+import { deleteMyAccount, revokeApple, usesApple } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
 
@@ -21,6 +21,12 @@ export default function DeleteAccountScreen() {
     setDeleting(true);
     setError(undefined);
     try {
+      // Signed in with Apple: confirm with Apple first so Evlore's access is revoked too.
+      if (usesApple(session.user) && !(await revokeApple())) {
+        setError('Confirm with Apple to delete your account.');
+        setDeleting(false);
+        return;
+      }
       // Ends by signing out, which takes the app back to the welcome screen.
       await deleteMyAccount(session.user.id);
     } catch (e) {
