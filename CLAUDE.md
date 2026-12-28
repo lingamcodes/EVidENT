@@ -355,7 +355,7 @@ rsvp_answers               -- one row per answer; checkbox = one row per ticked 
 
 Two Supabase projects (both free tier):
 - **evident-dev** — used by Expo Go and the CLI. Safe to break or reset.
-- **evident (prod)** — the project connected to the GitHub integration.
+- **Evlore.app (prod; was "evident", renamed 2026-12-28 — label only, ref unchanged)** — the project connected to the GitHub integration.
   Only changes merged into `main` reach it; never run CLI commands
   against prod.
 

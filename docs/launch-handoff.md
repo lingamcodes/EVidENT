@@ -11,7 +11,9 @@ until he confirms (merging to `main` needs Danzel's OK too).
    9 new migrations), list what could go wrong, then guide the merge. Prod needs `pg_cron`
    and `pg_net` allowed. Afterwards confirm the Edge Functions `sign-in-username` and
    `apple-revoke` exist on prod; if not, Isaac deploys them from the dashboard editor
-   (Verify JWT off for `sign-in-username`) — never with the CLI against prod. Then check an
+   (Verify JWT off for `sign-in-username`) — never with the CLI against prod. Type the name
+   BEFORE the first deploy: renaming later changes only the label, not the address (done
+   2026-12-28: both live on prod). Then check an
    old public photo link no longer opens.
 2. **Sign-up emails on prod.** Connect Resend (domain `mail.evlore.app`, sender
    `noreply@mail.evlore.app`) as custom SMTP in Supabase prod; raise the email rate limit.
