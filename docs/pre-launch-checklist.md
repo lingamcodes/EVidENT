@@ -9,17 +9,17 @@ Isaac can see; tick them once confirmed.
       20261218100000, 20261218110000, 20261218120000, 20261220235000, 20261221100000 (pg_cron),
       20261221120000 (terms), 20261221130000 (remove guest), 20261221140000 (export),
       20261221150000 (push, pg_net). pg_cron and pg_net must be allowed on prod.
-- [ ] After merging: Edge Functions `sign-in-username` and `apple-revoke` exist on **prod**
+- [x] After merging: Edge Functions `sign-in-username` and `apple-revoke` exist on **prod**
       (deploy from the dashboard editor if not — never with the CLI against prod)
-- [ ] After merging: an old public photo link no longer opens on prod (private photos)
+- [x] After merging: an old public photo link no longer opens on prod (private photos)
 
-## Prod Supabase setup (EVidENT project, `geruengtswnxlobjvfid`)
+## Prod Supabase setup (Evlore.app project, `geruengtswnxlobjvfid`)
 - [ ] Authentication → URL Configuration: Site URL `evlore://`, Redirect URLs `evlore://**` and
       `https://evlore.app/web` (check)
 - [x] Providers → Google on (with prod OAuth client) and Apple on (client ID `com.evlore.app`)
 - [x] Providers → Email: **Confirm email** on
-- [ ] Custom SMTP through **Resend** on prod, and the `_dmarc` record fixed
-      (currently `rua=mailto:hello@yourdomain` → `hello@evlore.app`)
+- [x] Custom SMTP through **Resend** on prod, and the `_dmarc` record fixed
+      (DMARC → `hello@evlore.app`; sender must be `noreply@mail.evlore.app` — done 2026-12-29)
 - [ ] Security Advisor: no warnings (check)
 - [ ] Leaked password protection on; minimum password length 8 (check)
 - [ ] Auth rate limit for sign-ins raised (username log-ins share one address)
