@@ -34,7 +34,7 @@ Isaac can see; tick them once confirmed.
 - [x] Team ID filled into `web/public/.well-known/apple-app-site-association` (invite links)
 - [ ] APNs push key in EAS credentials (push notifications on iPhone)
 - [ ] New development build (iPad support, push, Danzel's phone registered)
-- [ ] Test on an **iPad**; iPad screenshots for the store
+- [ ] iPad: off for launch (supportsTablet false, 2026-12-29). If turned on later: test on an iPad + iPad screenshots
 - [ ] EAS environment variables for preview/production builds: prod Supabase URL + anon key,
       `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_INVITE_BASE_URL`, `GOOGLE_MAPS_ANDROID_KEY`
 - [ ] Reviewer accounts `appreview` + `evloredemo` on prod, then run

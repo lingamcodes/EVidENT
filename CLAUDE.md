@@ -434,7 +434,8 @@ then uploaded. No server-side processing.
 - Screens compose components from src/components/. Screens may only apply layout styles (flex, margin, gap, width). Never colour, typography, border, or radius.
 - Visual variations are component props (variant, size), not style overrides.
 - Before creating a new component, check src/components/ for an existing one to extend.
-- iPad (2026-12-21): supportsTablet + requireFullScreen (portrait). `Screen` caps content at
+- iPad: OFF for launch (2026-12-29, supportsTablet false — iPads run the iPhone layout). The
+  layout is ready if we turn it back on: `Screen` caps content at
   layout.contentMaxWidth, centred; dialogs/toasts at layout.dialogMaxWidth. Measure widths with
   onLayout, never the window width, so things size to the column.
 - Keyboard must never cover what the user is typing. Every screen is wrapped in
