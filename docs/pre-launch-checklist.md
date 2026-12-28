@@ -1,7 +1,7 @@
 # Pre-launch checklist
 
 Everything to do before the first App Store / Play Store submission.
-Last brought up to date 2026-12-27. Items marked "(check)" are dashboard settings only
+Last brought up to date 2026-12-29. Items marked "(check)" are dashboard settings only
 Isaac can see; tick them once confirmed.
 
 ## 0. Merge `profiles` → `main` (unlocks most of the rest)
@@ -21,9 +21,11 @@ Isaac can see; tick them once confirmed.
 - [x] Custom SMTP through **Resend** on prod, and the `_dmarc` record fixed
       (DMARC → `hello@evlore.app`; sender must be `noreply@mail.evlore.app` — done 2026-12-29)
 - [x] Security Advisor checked 2026-12-29: only the expected "definer function callable" warnings
+- [ ] Optional: `check_account` lets anyone see whether an email has an account (log-in screen
+      hints). Fine for launch; could give one reply for all emails later
 - [x] Leaked password protection on; minimum password length 8 (check)
 - [x] Auth rate limit for sign-ins raised (username log-ins share one address)
-- [x] **Upgrade to Pro** before real users (free projects pause and have no backups); keep the
+- [x] **Upgrade to Pro** (done 2026-12-29: daily backups, no pausing); keep the
       **spend cap on**
 
 ## Apple / App Store
@@ -34,7 +36,8 @@ Isaac can see; tick them once confirmed.
 - [x] Team ID filled into `web/public/.well-known/apple-app-site-association` (invite links — tested from WhatsApp 2026-12-29)
 - [x] APNs push key in EAS credentials (push notifications on iPhone)
 - [x] New development build (push, invite links) — 2026-12-29; push tested on iPhone
-- [ ] iPad: off for launch (supportsTablet false, 2026-12-29). If turned on later: test on an iPad + iPad screenshots
+- [x] iPad: off for launch (supportsTablet false, 2026-12-29; iPads run the iPhone layout).
+      If turned on later: test on an iPad + iPad screenshots
 - [ ] EAS environment variables for preview/production builds: prod Supabase URL + anon key,
       `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_INVITE_BASE_URL`, `GOOGLE_MAPS_ANDROID_KEY`
 - [ ] Reviewer accounts `appreview` + `evloredemo` on prod, then run
@@ -48,6 +51,7 @@ Isaac can see; tick them once confirmed.
 - [ ] Android push: Firebase (FCM) set up for Expo Push
 - [ ] `assetlinks.json` for Android app links (needs the app's SHA-256)
 - [ ] Run through every screen on an **Android** phone
+- [ ] Play closed test: upload the build to the closed track, invite the 12+ testers Danzel collects
 
 ## Website (evlore.app)
 - [x] Own domain on Vercel `evlore-web`, `SITE_URL` set
@@ -58,7 +62,7 @@ Isaac can see; tick them once confirmed.
 ## Legal & safety
 - [x] Report (event, photo, post, profile) and block; agree-to-Terms checkbox; Remove guest;
       Download my data; nightly deletion of year-old reports
-- [ ] Lawyer check of the Terms and Privacy Policy
+- [ ] Lawyer check of the Terms and Privacy Policy (PDFs sent to a law-school friend 2026-12-28)
 - [x] Test that support@ and hello@ reach you (Cloudflare Email Routing) — tested 2026-12-28
 - [ ] Two-factor sign-in on Supabase, Vercel, Apple, Google, Cloudflare and GitHub accounts
 - [ ] Written breach plan (who does what; PDPC within 3 days)
@@ -70,7 +74,7 @@ Isaac can see; tick them once confirmed.
 - [ ] Storage clean-up job for files nothing points to
 - [ ] Scale test on dev (thousands of fake users / events / photos), light pass before testers
 - [x] Photo thumbnails; private photo links; crash reporting (EAS Observe); development build
-- [x] Push notifications built (2026-12-21) — need the APNs key above to deliver on iPhone
+- [x] Push notifications (built 2026-12-21, working on iPhone 2026-12-29)
 
 ## Nice-to-have once on a development build
 - [ ] Share a Google Maps link straight into Evlore (share extension)
