@@ -31,9 +31,9 @@ Isaac can see; tick them once confirmed.
 - [x] Delete account in the app; revoke Apple sign-in on delete (built 2026-12-25)
 - [x] Apple key (.p8, Sign in with Apple) created; secrets APPLE_TEAM_ID / APPLE_KEY_ID /
       APPLE_PRIVATE_KEY set on dev and prod
-- [x] Team ID filled into `web/public/.well-known/apple-app-site-association` (invite links)
-- [ ] APNs push key in EAS credentials (push notifications on iPhone)
-- [ ] New development build (iPad support, push, Danzel's phone registered)
+- [x] Team ID filled into `web/public/.well-known/apple-app-site-association` (invite links — tested from WhatsApp 2026-12-29)
+- [x] APNs push key in EAS credentials (push notifications on iPhone)
+- [x] New development build (push, invite links) — 2026-12-29; push tested on iPhone
 - [ ] iPad: off for launch (supportsTablet false, 2026-12-29). If turned on later: test on an iPad + iPad screenshots
 - [ ] EAS environment variables for preview/production builds: prod Supabase URL + anon key,
       `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_INVITE_BASE_URL`, `GOOGLE_MAPS_ANDROID_KEY`
