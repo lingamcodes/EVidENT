@@ -73,7 +73,7 @@ Isaac can see; tick them once confirmed.
 - [ ] Merging to `main` deploys to prod instantly: read every migration in the PR; consider CI
 - [ ] Storage clean-up job for files nothing points to
 - [ ] Scale test on dev (thousands of fake users / events / photos), light pass before testers
-- [x] Photo thumbnails; private photo links; crash reporting (EAS Observe); development build
+- [x] Photo thumbnails; private photo links; no location/camera data in uploads (checked 2026-12-29); crash reporting (EAS Observe); development build
 - [x] Push notifications (built 2026-12-21, working on iPhone 2026-12-29)
 
 ## Nice-to-have once on a development build
