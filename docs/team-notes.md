@@ -19,7 +19,7 @@ and current state that grew out of building it. Update it when something here ch
 - Prod (free plan) pauses after about a week idle. If the Supabase check on a merge fails with
   "failed to connect to postgres", open that check on GitHub and click **Re-run**. An empty
   commit doesn't retrigger it (no `supabase/` changes → skipped).
-- Prod Security Advisor (2026-12-17): 0 errors; 45 warnings, all "definer function callable",
+- Prod Security Advisor (2026-12-29): 0 errors; 52 "definer function callable" warnings (+ leaked passwords, now on),
   which is how the app's RPCs work on purpose (only `check_account` and `get_invite_preview`
   work signed out).
 - **Rename:** the app is called **Evlore** in everything users see. Internal names stay

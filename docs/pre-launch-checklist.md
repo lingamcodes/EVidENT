@@ -14,16 +14,16 @@ Isaac can see; tick them once confirmed.
 - [x] After merging: an old public photo link no longer opens on prod (private photos)
 
 ## Prod Supabase setup (Evlore.app project, `geruengtswnxlobjvfid`)
-- [ ] Authentication → URL Configuration: Site URL `evlore://`, Redirect URLs `evlore://**` and
+- [x] Authentication → URL Configuration: Site URL `evlore://`, Redirect URLs `evlore://**` and
       `https://evlore.app/web` (check)
 - [x] Providers → Google on (with prod OAuth client) and Apple on (client ID `com.evlore.app`)
 - [x] Providers → Email: **Confirm email** on
 - [x] Custom SMTP through **Resend** on prod, and the `_dmarc` record fixed
       (DMARC → `hello@evlore.app`; sender must be `noreply@mail.evlore.app` — done 2026-12-29)
-- [ ] Security Advisor: no warnings (check)
-- [ ] Leaked password protection on; minimum password length 8 (check)
-- [ ] Auth rate limit for sign-ins raised (username log-ins share one address)
-- [ ] **Upgrade to Pro** before real users (free projects pause and have no backups); keep the
+- [x] Security Advisor checked 2026-12-29: only the expected "definer function callable" warnings
+- [x] Leaked password protection on; minimum password length 8 (check)
+- [x] Auth rate limit for sign-ins raised (username log-ins share one address)
+- [x] **Upgrade to Pro** before real users (free projects pause and have no backups); keep the
       **spend cap on**
 
 ## Apple / App Store
