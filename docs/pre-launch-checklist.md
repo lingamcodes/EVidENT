@@ -5,7 +5,7 @@ Last brought up to date 2026-12-27. Items marked "(check)" are dashboard setting
 Isaac can see; tick them once confirmed.
 
 ## 0. Merge `profiles` → `main` (unlocks most of the rest)
-- [ ] Run-through on the dev build, then merge with Danzel's OK. Prod gets 9 migrations:
+- [x] Run-through on the dev build, then merge with Danzel's OK. Prod gets 9 migrations:
       20261218100000, 20261218110000, 20261218120000, 20261220235000, 20261221100000 (pg_cron),
       20261221120000 (terms), 20261221130000 (remove guest), 20261221140000 (export),
       20261221150000 (push, pg_net). pg_cron and pg_net must be allowed on prod.
@@ -29,7 +29,7 @@ Isaac can see; tick them once confirmed.
 ## Apple / App Store
 - [x] Sign in with Apple (2026-12-21)
 - [x] Delete account in the app; revoke Apple sign-in on delete (built 2026-12-25)
-- [ ] Apple key (.p8, Sign in with Apple) created; secrets APPLE_TEAM_ID / APPLE_KEY_ID /
+- [x] Apple key (.p8, Sign in with Apple) created; secrets APPLE_TEAM_ID / APPLE_KEY_ID /
       APPLE_PRIVATE_KEY set on dev and prod
 - [x] Team ID filled into `web/public/.well-known/apple-app-site-association` (invite links)
 - [ ] APNs push key in EAS credentials (push notifications on iPhone)
