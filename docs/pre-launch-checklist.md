@@ -31,7 +31,7 @@ Isaac can see; tick them once confirmed.
 - [x] Delete account in the app; revoke Apple sign-in on delete (built 2026-12-25)
 - [ ] Apple key (.p8, Sign in with Apple) created; secrets APPLE_TEAM_ID / APPLE_KEY_ID /
       APPLE_PRIVATE_KEY set on dev and prod
-- [ ] Team ID filled into `web/public/.well-known/apple-app-site-association` (invite links)
+- [x] Team ID filled into `web/public/.well-known/apple-app-site-association` (invite links)
 - [ ] APNs push key in EAS credentials (push notifications on iPhone)
 - [ ] New development build (iPad support, push, Danzel's phone registered)
 - [ ] Test on an **iPad**; iPad screenshots for the store
