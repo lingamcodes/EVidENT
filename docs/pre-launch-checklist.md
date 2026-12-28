@@ -38,8 +38,8 @@ Isaac can see; tick them once confirmed.
 - [x] New development build (push, invite links) — 2026-12-29; push tested on iPhone
 - [x] iPad: off for launch (supportsTablet false, 2026-12-29; iPads run the iPhone layout).
       If turned on later: test on an iPad + iPad screenshots
-- [ ] EAS environment variables for preview/production builds: prod Supabase URL + anon key,
-      `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_INVITE_BASE_URL`, `GOOGLE_MAPS_ANDROID_KEY`
+- [x] EAS environment variables (production, set 2026-12-29): prod Supabase URL + publishable key,
+      `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_INVITE_BASE_URL`. Still to add for Android: `GOOGLE_MAPS_ANDROID_KEY` (Sensitive)
 - [ ] Reviewer accounts `appreview` + `evloredemo` on prod, then run
       `scripts/review-account/review-data.sql` in the prod SQL editor; log-in in App Review Information
 - [ ] App Store Connect: privacy answers (incl. push, crash reports), age rating, availability
