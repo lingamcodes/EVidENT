@@ -153,8 +153,9 @@ and current state that grew out of building it. Update it when something here ch
   paths (`get_invite_preview`) check `private.is_banned` themselves. The API refuses a banned
   person's requests through PostgREST's pre-request hook (`public.refuse_banned_requests`,
   set on the `authenticator` role). Their guest spots still count towards capacity.
-- **Dev has ~1,200 empty reports** left by old test runs (both targets gone). The staff queue
-  skips them and the seed now removes test reports. They can be deleted once we agree.
+- **Reports whose person and event are both gone** are skipped by the staff queue. Dev's 1,196
+  such leftovers from old test runs were deleted on 2026-12-29 (Isaac's OK); the seed now
+  removes test reports itself.
 
 ## Where things live
 - `CLAUDE.md` — product scope, data model, styling rules (read first).
