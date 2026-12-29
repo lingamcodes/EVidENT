@@ -40,7 +40,7 @@ Isaac can see; tick them once confirmed.
       If turned on later: test on an iPad + iPad screenshots
 - [x] EAS environment variables (production, set 2026-12-29): prod Supabase URL + publishable key,
       `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_INVITE_BASE_URL`. Still to add for Android: `GOOGLE_MAPS_ANDROID_KEY` (Sensitive)
-- [ ] Reviewer accounts `appreview` + `evloredemo` on prod, then run
+- [x] Reviewer accounts `appreview` + `evloredemo` on prod (2026-12-29), then run
       `scripts/review-account/review-data.sql` in the prod SQL editor; log-in in App Review Information
 - [x] App Store Connect app record for com.evlore.app created
 - [ ] App Store Connect listing: privacy answers (incl. push, crash reports), age rating, availability
@@ -51,6 +51,7 @@ Isaac can see; tick them once confirmed.
 - [x] Google OAuth consent screen published (2026-12-29)
 - [ ] Android push: Firebase (FCM) set up for Expo Push
 - [ ] `assetlinks.json` for Android app links (needs the app's SHA-256)
+- [x] Play Console app created (com.evlore.app, 2026-12-29)
 - [ ] Run through every screen on an **Android** phone
 - [ ] `evlore.app/delete-account` page (Google asks for a web link to request deletion) before the Play listing
 - [ ] Play closed test: upload the build to the closed track, invite the 12+ testers Danzel collects
