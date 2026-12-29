@@ -74,8 +74,8 @@ Isaac can see; tick them once confirmed.
 
 ## Workflow & operations
 - [ ] Merging to `main` deploys to prod instantly: read every migration in the PR; consider CI
-- [ ] Storage clean-up job for files nothing points to
-- [ ] Scale test on dev (thousands of fake users / events / photos), light pass before testers
+- [ ] Storage clean-up: built 2026-12-29 on dev (storage_orphans + clean-storage, report first, delete only when asked). Left: try a delete on dev, then deploy to prod and decide on a schedule
+- [x] Scale test on dev (2026-12-29, `npm run test:scale-dev`): every main call under 0.1 s after fixing Explore For you (2.8 s) and the going list
 - [x] Photo thumbnails; private photo links; no location/camera data in uploads (checked 2026-12-29); crash reporting (EAS Observe); development build
 - [x] Push notifications (built 2026-12-21, working on iPhone 2026-12-29)
 

@@ -381,8 +381,18 @@ One-time CLI setup: `npx supabase login`, then
 - Regression test (dev only): `npm run test:dev` signs in as each fake account
   and exercises privacy, private events/invites, questionnaire RSVPs,
   capacity/waitlist, deadlines, editing, feed, badges, guest invites, host
-  responses and storage through the real API (~100 checks). Resets the fake data before and after; refuses to run unless
+  responses and storage through the real API (~380 checks). Resets the fake data before and after; refuses to run unless
   `.env.local` points at the linked dev project. Run it after any migration.
+- Scale test (dev only): `npm run test:scale-dev` makes ~1,000 people, 800 events and 12,000
+  RSVPs inside ONE transaction, times the main RPCs as one of them, then raises an error with
+  the results so everything is rolled back (scripts/dev-seed/scale-test.sql). The CLI query
+  limit is ~2 minutes, so keep it about this size. Watch for per-row function calls on
+  guest lists (fixed 2026-12-29: friends are worked out once in get_explore_events and
+  get_my_going).
+- Storage clean-up: `public.storage_orphans(min_age)` (service role only) lists files in our
+  four buckets that no row points to; Edge Function `clean-storage` (service role only)
+  reports them, and deletes them only when called with {"delete": true}. Not scheduled yet:
+  run it by hand after checking the report.
 
 ## Styling conventions
 
