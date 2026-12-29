@@ -1,4 +1,4 @@
-# Store privacy answers (draft, 2026-12-17)
+# Store privacy answers (updated 2026-12-29: push notifications and crash reports added)
 
 Answers for **App Store Connect → App Privacy** and **Play Console → Data safety**, worked out
 from the code on `profiles` (a1ea785+). Re-check before each submission, and update both
@@ -15,8 +15,9 @@ Ground rules both stores use:
 
 ## Apple App Store — App Privacy
 
-Answer **"Yes, we collect data"**. Every type below is **linked to the user** (it sits on their
-account), **not used for tracking**, and its only purpose is **App Functionality**.
+Answer **"Yes, we collect data"**. Every type below is **not used for tracking**. All are
+**linked to the user** (they sit on their account) except the two Diagnostics types, which
+EAS Observe records without any account ID.
 
 | Category | Data type | Why we collect it |
 |---|---|---|
@@ -28,9 +29,12 @@ account), **not used for tracking**, and its only purpose is **App Functionality
 | User Content | Other User Content | Events, notes, announcements, questionnaire answers, bio, reports |
 | Identifiers | User ID | Account ID |
 | Usage Data | Product Interaction | RSVPs, follows, which feed items were seen (Home badges) |
+| Identifiers | Device ID | Push notification token (Expo Push), saved with the account. Purpose: App Functionality |
+| Diagnostics | Crash Data | Crash reports (EAS Observe). **Not linked** to the user. Purpose: App Functionality |
+| Diagnostics | Performance Data | Start-up and screen times (EAS Observe). **Not linked** to the user. Purpose: App Functionality |
 
 Not collected: Health & Fitness, Location, Sensitive Info, Contacts, Browsing History, Search
-History (search is answered and not stored), Device ID, Purchases, Diagnostics, Surroundings,
+History (search is answered and not stored), Purchases, Other Diagnostic Data, Surroundings,
 Body, Other Data.
 
 Judgement calls (decide together):
@@ -41,7 +45,7 @@ Judgement calls (decide together):
 - **Customer Support**: "Contact us" opens the phone's email app, so it's not collected in the
   app. If we add an in-app form, add User Content → Customer Support.
 
-Links Apple asks for: **Privacy Policy URL** (required) = `https://<domain>/privacy`; Privacy
+Links Apple asks for: **Privacy Policy URL** (required) = `https://evlore.app/privacy`; Privacy
 Choices URL (optional) — can point to the same page, section 8.
 
 ## Google Play — Data safety
@@ -64,22 +68,25 @@ Per data type — **collected: yes · shared: no · processed ephemerally: no**:
 | Messages | Other in-app messages (host announcements) | Optional | App functionality |
 | App activity | App interactions (RSVPs, follows, seen items) | Required | App functionality |
 | App activity | Other user-generated content (events, notes, answers, reports) | Optional | App functionality, Fraud prevention, security, and compliance |
+| Device or other IDs | Device or other IDs (push token) | Optional (only if push is turned on) | App functionality |
+| App info and performance | Crash logs | Required | App functionality |
+| App info and performance | Diagnostics (start-up and screen times) | Required | App functionality |
 
 Not collected: Location, Health and fitness (same free-text reasoning as Apple), Audio, Files
 and docs, Calendar (on the phone only), Contacts, Web browsing, In-app search history (not
-stored), Installed apps, App info and performance, Device or other IDs.
+stored), Installed apps.
 
 Account deletion (verify in Play Console): Google's account-deletion rules ask apps that let
 people create accounts for a **web link** where they can ask for deletion without the app.
-Plan: a short `https://<domain>/delete-account` page saying how (in-app steps + the DPO
-email). Needs the domain first.
+Plan: a short `https://evlore.app/delete-account` page saying how (in-app steps + the DPO
+email support@evlore.app). Not built yet: needed before the Play listing.
 
 ## When this changes
 
 | When we add | Apple | Google | Privacy Policy |
 |---|---|---|---|
-| Push notifications (Expo Push) | Identifiers → Device ID (push token) | Device or other IDs | Section 2 + Expo in section 6 |
-| Crash reporting (EAS Observe) | Diagnostics → Crash Data, Performance Data | App info and performance → Crash logs, Diagnostics | Section 2 + section 6 |
+| ~~Push notifications (Expo Push)~~ | done 2026-12-29 (above) | done | in the policy |
+| ~~Crash reporting (EAS Observe)~~ | done 2026-12-29 (above) | done | in the policy |
 | Analytics (PostHog) | Usage Data → Product Interaction gets purpose Analytics | App interactions gets purpose Analytics | Sections 2, 3, 6 |
 | Email provider (Resend / SES) | — | — | Name it in section 6 |
 

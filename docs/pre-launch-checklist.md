@@ -52,6 +52,7 @@ Isaac can see; tick them once confirmed.
 - [ ] Android push: Firebase (FCM) set up for Expo Push
 - [ ] `assetlinks.json` for Android app links (needs the app's SHA-256)
 - [ ] Run through every screen on an **Android** phone
+- [ ] `evlore.app/delete-account` page (Google asks for a web link to request deletion) before the Play listing
 - [ ] Play closed test: upload the build to the closed track, invite the 12+ testers Danzel collects
 
 ## Website (evlore.app)
