@@ -21,8 +21,8 @@ Isaac can see; tick them once confirmed.
 - [x] Custom SMTP through **Resend** on prod, and the `_dmarc` record fixed
       (DMARC → `hello@evlore.app`; sender must be `noreply@mail.evlore.app` — done 2026-12-29)
 - [x] Security Advisor checked 2026-12-29: only the expected "definer function callable" warnings
-- [ ] Optional: `check_account` lets anyone see whether an email has an account (log-in screen
-      hints). Fine for launch; could give one reply for all emails later
+- [x] `check_account` (log-in hints) limited to 200 lookups per address per 15 min (2026-12-29, dev; prod on next merge). It still tells whether an email has an account (log-in screen
+      hints), by design
 - [x] Leaked password protection on; minimum password length 8 (check)
 - [x] Auth rate limit for sign-ins raised (username log-ins share one address)
 - [x] **Upgrade to Pro** (done 2026-12-29: daily backups, no pausing); keep the

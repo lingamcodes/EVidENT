@@ -1,8 +1,9 @@
 /**
  * DEV ONLY — component gallery for checking the design on-device.
- * Delete this file and its tab in app-tabs.tsx before shipping.
+ * Only opens in development: in our own builds (TestFlight, App Store) the address sends
+ * people to Home, and Settings only shows the link in development.
  */
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -51,7 +52,12 @@ const people = [
   { id: '3', name: 'Mei Chandra' },
 ];
 
-export default function ComponentGallery() {
+export default function DevComponentsRoute() {
+  if (!__DEV__) return <Redirect href="/" />;
+  return <ComponentGallery />;
+}
+
+function ComponentGallery() {
   const [rsvp, setRsvp] = useState(false);
   const [tab, setTab] = useState<'friends' | 'invites'>('friends');
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');

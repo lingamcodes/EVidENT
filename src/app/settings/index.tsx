@@ -73,7 +73,7 @@ export default function SettingsScreen() {
   };
 
   const contact = (subject: string) => {
-    if (!emailSupport(subject)) showNotice('Support email coming soon.');
+    emailSupport(subject);
   };
 
   return (
