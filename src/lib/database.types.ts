@@ -1116,6 +1116,15 @@ export type Database = {
         }
         Returns: Json
       }
+      storage_orphans: {
+        Args: { p_min_age?: string }
+        Returns: {
+          bucket: string
+          created_at: string
+          name: string
+          size: number
+        }[]
+      }
       unfollow_user: { Args: { p_target: string }; Returns: string }
       unregister_push_token: { Args: { p_token: string }; Returns: undefined }
     }
