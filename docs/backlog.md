@@ -38,3 +38,14 @@ live in `pre-launch-checklist.md` instead.
 - [x] ~~Payments section~~ — PayNow scrapped; "How to pay" (confirmed guests only, "I've paid" tick) added 2026-12-15
 - [ ] Payment QR files aren't deleted from Storage when the host removes/changes the QR or deletes the event
 - [ ] Raising capacity doesn't auto-promote the waitlist yet
+
+## Before opening to countries beyond Singapore (decided 2026-12-29)
+Launch is App Store / Play availability **Singapore only**. Overseas guests can already reply
+through invite links on evlore.app/web, and TestFlight works abroad.
+- [ ] **Per-event time zone**: each event keeps the zone it happens in (picked from the place,
+      or the host's phone), shown in that zone with its label; today everything is
+      Singapore time with "SGT" (decided 2026-12-18). Touches the event form, event page,
+      Planner, calendar export, reminders, RSVP-by and the website.
+- [ ] Then non-EU countries (e.g. Malaysia, Australia, US): check the Privacy Policy still fits.
+- [ ] Then UK and EU: GDPR / UK GDPR sections in the Privacy Policy (lawyer check) and the EU
+      "trader" details (public address and phone) on the store listing.
