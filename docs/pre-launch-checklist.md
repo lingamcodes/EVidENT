@@ -65,7 +65,7 @@ Isaac can see; tick them once confirmed.
 - [ ] Lawyer check of the Terms and Privacy Policy (PDFs sent to a law-school friend 2026-12-28)
 - [x] Test that support@ and hello@ reach you (Cloudflare Email Routing) — tested 2026-12-28
 - [ ] Two-factor sign-in on Supabase, Vercel, Apple, Google, Cloudflare and GitHub accounts
-- [ ] Written breach plan (who does what; PDPC within 3 days)
+- [x] Written breach plan: docs/breach-plan.md (2026-12-29; both read it once)
 - [ ] Staff side (recommended before growth): ban that hides the person's content, moderator
       role with limited access, log of staff access, moderation queue
 
