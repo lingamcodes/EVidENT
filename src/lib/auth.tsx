@@ -41,7 +41,7 @@ const redirectTo = () => makeRedirectUri();
 /** Turns the tokens in a Supabase redirect URL into a signed-in session. */
 async function createSessionFromUrl(url: string) {
   const { params, errorCode } = getQueryParams(url);
-  if (errorCode) throw new Error(params.error_description ?? errorCode);
+  if (errorCode) throw suspendedOr(Object.assign(new Error(params.error_description ?? errorCode), { code: errorCode }));
 
   const { access_token, refresh_token } = params;
   if (!access_token || !refresh_token) return null;
@@ -233,7 +233,7 @@ export async function signInWithApple(): Promise<'existing' | 'new' | null> {
     token: credential.identityToken,
     nonce,
   });
-  if (error) throw error;
+  if (error) throw suspendedOr(error);
 
   // Apple gives the name only the first time, and never to Supabase: save it before
   // onboarding shows it. An account that has finished onboarding keeps its own name.
@@ -254,9 +254,14 @@ export async function signUpWithEmail(name: string, email: string, password: str
   return !data.session;
 }
 
+/** A banned account (back office) gets a plain message instead of "User is banned". */
+function suspendedOr(error: { code?: string }) {
+  return error.code === 'user_banned' ? new Error('This account has been suspended. If you think this is a mistake, email support@evlore.app.') : error;
+}
+
 export async function signInWithEmail(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) throw error;
+  if (error) throw suspendedOr(error);
 }
 
 /**

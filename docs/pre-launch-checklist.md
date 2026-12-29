@@ -69,8 +69,11 @@ Isaac can see; tick them once confirmed.
 - [x] Test that support@ and hello@ reach you (Cloudflare Email Routing) — tested 2026-12-28
 - [ ] Two-factor sign-in on Supabase, Vercel, Apple, Google, Cloudflare, GitHub, Expo and Resend: Isaac done 2026-12-29; Danzel still to do his
 - [x] Written breach plan: docs/breach-plan.md (2026-12-29; both read it once)
-- [ ] Staff side (recommended before growth): ban that hides the person's content, moderator
-      role with limited access, log of staff access, moderation queue
+- [ ] Staff side: built 2026-12-29 on dev (`/staff`: report queue with the reported content,
+      delete content, mark reviewed/actioned, undoable ban that hides everything, admin vs
+      moderator, log of every staff action; tests in test:dev). Left: Danzel's OK, merge to
+      `main` (both agree), add ourselves as staff on prod in the SQL editor, add
+      `https://evlore.app/staff` to prod's Auth Redirect URLs for Google sign-in
 
 ## Workflow & operations
 - [ ] Merging to `main` deploys to prod instantly: read every migration in the PR; consider CI

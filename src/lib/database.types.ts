@@ -73,6 +73,59 @@ export type Database = {
         }
         Relationships: []
       }
+      bans: {
+        Row: {
+          banned_at: string
+          banned_by: string | null
+          id: string
+          lifted_at: string | null
+          lifted_by: string | null
+          reason: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          banned_at?: string
+          banned_by?: string | null
+          id?: string
+          lifted_at?: string | null
+          lifted_by?: string | null
+          reason: string
+          user_id: string
+        }
+        Update: {
+          banned_at?: string
+          banned_by?: string | null
+          id?: string
+          lifted_at?: string | null
+          lifted_by?: string | null
+          reason?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bans_banned_by_fkey"
+            columns: ["banned_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bans_lifted_by_fkey"
+            columns: ["lifted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bans_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blocks: {
         Row: {
           blocked_id: string
@@ -863,6 +916,75 @@ export type Database = {
           },
         ]
       }
+      staff: {
+        Row: {
+          created_at: string
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_log: {
+        Row: {
+          action: string
+          created_at: string
+          details: Json | null
+          id: number
+          report_id: string | null
+          staff_id: string | null
+          target_event_id: string | null
+          target_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          details?: Json | null
+          id?: never
+          report_id?: string | null
+          staff_id?: string | null
+          target_event_id?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: Json | null
+          id?: never
+          report_id?: string | null
+          staff_id?: string | null
+          target_event_id?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_log_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           account_type: Database["public"]["Enums"]["account_type"]
@@ -1065,6 +1187,11 @@ export type Database = {
         Returns: undefined
       }
       my_event_photo_count: { Args: { p_event: string }; Returns: number }
+      my_staff_role: { Args: Record<PropertyKey, never>; Returns: string }
+      refuse_banned_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       register_push_token: {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
@@ -1116,6 +1243,24 @@ export type Database = {
         }
         Returns: Json
       }
+      staff_ban: {
+        Args: { p_reason: string; p_user: string }
+        Returns: undefined
+      }
+      staff_delete_content: { Args: { p_report: string }; Returns: Json }
+      staff_find_user: { Args: { p_username: string }; Returns: Json }
+      staff_get_bans: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_get_log: { Args: { p_limit?: number }; Returns: Json }
+      staff_get_reports: {
+        Args: { p_limit?: number; p_status?: string }
+        Returns: Json
+      }
+      staff_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_set_report_status: {
+        Args: { p_report: string; p_status: string }
+        Returns: undefined
+      }
+      staff_unban: { Args: { p_user: string }; Returns: undefined }
       storage_orphans: {
         Args: { p_min_age?: string }
         Returns: {

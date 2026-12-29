@@ -225,7 +225,8 @@
         if (id.indexOf('@') >= 0) {
           var r = await sb.auth.signInWithPassword({ email: id, password: pw.value });
           if (r.error) throw new Error(r.error.code === 'email_not_confirmed'
-            ? 'This account is waiting for you to confirm your email.' : 'Wrong email or password.');
+            ? 'This account is waiting for you to confirm your email.'
+            : r.error.code === 'user_banned' ? 'This account has been suspended. If you think this is a mistake, email support@evlore.app.' : 'Wrong email or password.');
         } else {
           var f = await sb.functions.invoke('sign-in-username', { body: { username: id, password: pw.value } });
           if (f.error) {

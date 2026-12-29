@@ -70,7 +70,8 @@
     "db:seed-dev": "supabase db query --linked -f scripts/dev-seed/seed.sql",
     "db:unseed-dev": "supabase db query --linked -f scripts/dev-seed/unseed.sql",
     "test:scale-dev": "supabase db query --linked -f scripts/dev-seed/scale-test.sql",
-    "test:dev": "node --env-file=.env.local scripts/dev-seed/persona-tests.cjs"
+    "test:dev": "node --env-file=.env.local scripts/dev-seed/persona-tests.cjs",
+    "web:local": "node web/serve-local.cjs"
   },
   "private": true
 }

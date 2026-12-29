@@ -36,6 +36,15 @@ and current state that grew out of building it. Update it when something here ch
   joins by link asks like everyone else. Only people the host picks by name are already in.
 - **Orgs can remove followers** (2026-12-20), and onboarding suggests verified orgs only.
 
+- **Back office (2026-12-29, Isaac — Danzel's OK on this scope still to come; dev only,
+  migration `20261229150000_staff_back_office`, not on `main`):** a `/staff` page on the
+  website for staff listed in the `staff` table (admin or moderator, set in the SQL editor
+  only). Report queue with the reported photo / post / event / profile beside each report;
+  delete content; mark reviewed / actioned; **ban that an admin can lift** (no sign-in, no API,
+  everything of theirs hidden from everyone, nothing deleted); a log of every staff action and
+  every look at the queue. Run it on your computer with `npm run web:local` →
+  http://localhost:3000/staff (needs `web/public/config.js` with the dev keys).
+
 ## Working together
 - **Branches:** do new work on your own branch off `profiles` (e.g. `danzel/<feature>`),
   then merge it into `profiles`. Don't commit straight to `main`.
@@ -137,6 +146,15 @@ and current state that grew out of building it. Update it when something here ch
 - **Test accounts:** `<username>@example.com` / `TestPass123!` — e.g. `racheltan`,
   `meiling` (hosts Bishan track night), `devkumar`, `hallensemble`, `kopiclub`,
   `sundownrunners`, `arjunrao`.
+
+- **A ban works through the block check.** `is_blocked_between(me, them)` also says yes when
+  they're banned, so every place that hides blocked people hides banned ones. Anything new
+  that shows people or their things must use it (or `can_view_event`) to stay covered. Signed-out
+  paths (`get_invite_preview`) check `private.is_banned` themselves. The API refuses a banned
+  person's requests through PostgREST's pre-request hook (`public.refuse_banned_requests`,
+  set on the `authenticator` role). Their guest spots still count towards capacity.
+- **Dev has ~1,200 empty reports** left by old test runs (both targets gone). The staff queue
+  skips them and the seed now removes test reports. They can be deleted once we agree.
 
 ## Where things live
 - `CLAUDE.md` — product scope, data model, styling rules (read first).

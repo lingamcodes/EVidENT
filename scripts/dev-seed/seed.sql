@@ -55,6 +55,10 @@ declare
 begin
   -- Start clean: deleting the fake auth users cascades to everything they made, and
   -- seeded events hosted by real accounts (archive) go too.
+  -- Reports and staff log rows made by the tests (fake accounts / events only).
+  delete from public.reports where reporter_id::text like 'f0000000-0000-4000-8000-%'
+    or target_user_id::text like 'f0000000-0000-4000-8000-%' or target_event_id::text like 'fe000000-0000-4000-8000-%';
+  delete from public.staff_log where staff_id::text like 'f0000000-0000-4000-8000-%';
   delete from auth.users where id::text like 'f0000000-0000-4000-8000-%';
   delete from public.events where id::text like 'fe000000-0000-4000-8000-%';
 

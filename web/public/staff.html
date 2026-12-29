@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96">
+  <title>Staff · Evlore</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/web/app.css">
+  <link rel="stylesheet" href="/staff/staff.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="#/">Evlore staff</a>
+    <nav id="nav" hidden>
+      <a href="#/">Reports</a>
+      <a href="#/bans">Bans</a>
+      <a href="#/people" data-admin hidden>People</a>
+      <a href="#/log" data-admin hidden>Log</a>
+      <button type="button" class="link" id="sign-out">Sign out</button>
+    </nav>
+  </header>
+  <main id="app" class="staff" aria-live="polite"><p class="note">Loading…</p></main>
+  <script src="/config.js"></script>
+  <script src="/vendor/supabase-2.117.2.js"></script>
+  <script src="/staff/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+/* Back office (/staff). Builds on /web/app.css; wider, denser layout for a computer. */
+main.staff { max-width: 1080px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs a { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border); color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px; }
+.tabs a.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.report { display: grid; gap: 14px; }
+.report .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.report .content { display: grid; gap: 14px; }
+.tag.danger { background: var(--danger); color: var(--on-accent); }
+.tag.plain { background: var(--sunken); color: var(--text); }
+.panel { background: var(--bg); border: 1px solid var(--border); border-radius: 18px; padding: 14px; display: grid; gap: 8px; }
+.panel .head { display: flex; align-items: center; gap: 10px; }
+.panel .avatar { width: 44px; height: 44px; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.photos img, .photos .ph { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 12px; background: var(--sunken); display: block; }
+.big-photo { max-width: 360px; width: 100%; border-radius: 16px; display: block; background: var(--sunken); }
+.cover-sm { width: 120px; height: 120px; object-fit: cover; border-radius: 14px; background: var(--sunken); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions .btn { width: auto; padding: 10px 16px; font-size: 14px; }
+.btn.danger { background: var(--danger); }
+.btn.danger:hover { background: var(--danger); filter: brightness(.85); }
+.desc { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: 14px; }
+table.log { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.log th, table.log td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.log td.d { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; max-width: 420px; }
+@media (min-width: 860px) {
+  .report .content { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

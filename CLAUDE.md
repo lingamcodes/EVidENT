@@ -71,7 +71,9 @@ upcoming public events first, then those of your most recent events (get_categor
   (going / not going / ask to join) INCLUDING the questionnaire, and for confirmed guests the
   online link and How to pay. Nothing else — no memories, photos, profiles, Explore,
   hosting or announcements; every page points to the app. Vanilla JS, no build step,
-  supabase-js vendored in `web/public/vendor/`; all user text via textContent.)
+  supabase-js vendored in `web/public/vendor/`; all user text via textContent. Plus the staff-only
+  back office at `/staff` (2026-12-29, see staff in the data model); run both locally with
+  `npm run web:local`.)
 - Analytics dashboard for organisers
 - AI-generated event suggestions or photo curation (the rules-based "For you" and
   word-list categories above are not AI and are in scope)
@@ -159,6 +161,23 @@ reports                    -- insert-only for users; reviewed in the dashboard
   -- "Report post" (someone's memory) = target_user_id + target_event_id.
   -- Deleted after 1 year by a nightly pg_cron job ('delete-old-reports'; Privacy Policy promise).
   --   'delete-old-login-attempts' clears login_attempts older than a day.
+
+staff                      -- back office (2026-12-29, dev only; Danzel's OK pending)
+  user_id (pk →users), role ('admin' | 'moderator'), created_at
+  -- set by us in the SQL editor only. No API access to staff, bans or staff_log: the /staff
+  --   page (web/public/staff.html + staff/, like /web) uses staff_* RPCs, which check the role
+  --   (private.require_staff) and log. Moderators: staff_get_reports (queue + reported
+  --   content), staff_delete_content (photo / post / profile; event = admins), staff_set_report_status,
+  --   staff_get_bans. Admins also: staff_ban / staff_unban, staff_find_user, staff_get_log, staff_list.
+  --   my_staff_role() lets the page in. Staff may sign photo files of reported events only
+  --   (private.staff_may_see_file in can_read_event_media).
+bans                       -- undoable: user_id, reason, banned_by, banned_at, lifted_at, lifted_by
+  -- one in force per person (lifted_at null). While banned: Auth ban (no sign-in), sessions
+  --   ended, the API refuses them (public.refuse_banned_requests = PostgREST db-pre-request),
+  --   and is_blocked_between counts them as blocked for everyone, so their profile, events,
+  --   photos and posts are hidden. Nothing is deleted; staff_unban restores it all.
+staff_log                  -- every staff action and look at the queue: staff_id, action,
+  target_user_id, target_event_id, report_id, details (jsonb), created_at   -- never edited
 
 -- export_my_data(): Settings → "Download my data" — the caller's own data as JSON (others by
 --   name/username only); the app adds 7-day links for their own photos (src/lib/exportData.ts).
@@ -381,7 +400,7 @@ One-time CLI setup: `npx supabase login`, then
 - Regression test (dev only): `npm run test:dev` signs in as each fake account
   and exercises privacy, private events/invites, questionnaire RSVPs,
   capacity/waitlist, deadlines, editing, feed, badges, guest invites, host
-  responses and storage through the real API (~380 checks). Resets the fake data before and after; refuses to run unless
+  responses and storage through the real API (~400 checks). Resets the fake data before and after; refuses to run unless
   `.env.local` points at the linked dev project. Run it after any migration.
 - Scale test (dev only): `npm run test:scale-dev` makes ~1,000 people, 800 events and 12,000
   RSVPs inside ONE transaction, times the main RPCs as one of them, then raises an error with

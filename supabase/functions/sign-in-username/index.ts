@@ -73,6 +73,9 @@ Deno.serve(async (req) => {
     if (error?.code === 'email_not_confirmed') {
       return reply(400, { error: 'This account is waiting for you to confirm your email.', code: 'unconfirmed' });
     }
+    if (error?.code === 'user_banned') {
+      return reply(403, { error: 'This account has been suspended. If you think this is a mistake, email support@evlore.app.', code: 'suspended' });
+    }
     if (error?.code === 'invalid_credentials') {
       await recordFailure(keys);
       return reply(400, { error: WRONG });

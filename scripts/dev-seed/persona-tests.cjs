@@ -10,6 +10,12 @@ const { createClient } = require('@supabase/supabase-js');
 const { execSync } = require('child_process');
 
 const reseed = () => execSync('npm run db:seed-dev', { stdio: 'ignore' });
+// Runs SQL on dev as the database owner (for things only we do in the SQL editor, e.g. staff).
+const sql = (query) => {
+  const f = path.join(require('os').tmpdir(), `persona-tests-${process.pid}.sql`);
+  fs.writeFileSync(f, query);
+  try { execSync(`npx supabase db query --linked -f "${f}"`, { stdio: 'ignore' }); } finally { fs.unlinkSync(f); }
+};
 
 const URL = (process.env.EXPO_PUBLIC_SUPABASE_URL || '').trim();
 const KEY = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '').trim();
@@ -1731,6 +1737,156 @@ const JPEG = Buffer.from(
     const { error: offErr } = await mei.rpc('unregister_push_token', { p_token: tok });
     check('…and only the owner removes it', !takeErr && !offErr, errMsg(takeErr) || errMsg(offErr));
     check("…and nobody else's email", !text.includes('kopiclub@example.com') && !text.includes('hallensemble@example.com') && !text.includes('invite_code'));
+  }
+
+  // ── Back office: staff, report queue, ban, log ───────────────────────
+  section = 'Back office';
+  {
+    const day = 86400e3;
+    const publicUrl = (p) => `${URL}/storage/v1/object/public/event-media/${p}`;
+    const signs = async (who, p) => !!(await who.storage.from('event-media').createSignedUrl(p, 60)).data?.signedUrl;
+    // Staff are set in the SQL editor only: Hall Ensemble = admin, Kopi Club = moderator.
+    sql(`insert into public.staff (user_id, role) values ('${ID.hall}', 'admin'), ('${ID.kopi}', 'moderator');`);
+
+    const { data: noRole } = await rachel.rpc('my_staff_role');
+    const { data: adminRole } = await hall.rpc('my_staff_role');
+    const { data: modRole } = await kopi.rpc('my_staff_role');
+    check('Staff roles: admin and moderator; everyone else none', noRole === null && adminRole === 'admin' && modRole === 'moderator',
+      JSON.stringify([noRole, adminRole, modRole]));
+    const { error: nq } = await rachel.rpc('staff_get_reports', { p_status: 'open' });
+    const { error: aq } = await anon.rpc('staff_get_reports', { p_status: 'open' });
+    const { error: nb } = await rachel.rpc('staff_ban', { p_user: ID.dev, p_reason: 'x' });
+    const { error: nl } = await rachel.rpc('staff_get_log', {});
+    check('Non-staff and signed-out visitors are refused everything', !!nq && !!aq && !!nb && !!nl, 'allowed');
+    const tables = await Promise.all(['staff', 'bans', 'staff_log'].map((t) => hall.from(t).select('*').limit(1)));
+    const { error: selfStaff } = await rachel.from('staff').insert({ user_id: ID.rachel, role: 'admin' });
+    const { error: logWrite } = await hall.from('staff_log').insert({ action: 'fake' });
+    check("Nobody reads or writes the staff, ban or log tables directly (not even staff)",
+      tables.every((t) => t.error || !(t.data ?? []).length) && !!selfStaff && !!logWrite, 'readable or writable');
+
+    // Content to report: Dev's photo in the album of a private event Kopi isn't part of.
+    // (Arjun deleted his account earlier in this run, so Mei does the reporting.)
+    const { data: evP } = await hall.rpc('save_event', {
+      p_event: { title: 'Staff photo test', status: 'published', visibility: 'private', location: 'Hall',
+        date_time: new Date(Date.now() + 3 * day).toISOString(), approve_guests: false },
+      p_questions: [],
+    });
+    await hall.from('event_invites').insert([{ event_id: evP, invitee_id: ID.dev, invited_by: ID.hall },
+      { event_id: evP, invitee_id: ID.mei, invited_by: ID.hall }]);
+    await dev.rpc('set_rsvp', { p_event_id: evP, p_status: 'yes' });
+    await mei.rpc('set_rsvp', { p_event_id: evP, p_status: 'yes' });
+    const file = `${ID.dev}/${evP}-staff-0.m.jpg`;
+    await dev.storage.from('event-media').upload(file, JPEG, { contentType: 'image/jpeg' });
+    const { error: mErr } = await dev.from('media').insert({ event_id: evP, uploader_id: ID.dev, type: 'photo', url: publicUrl(file) });
+    const before = await signs(kopi, file);
+
+    // Dev hosts a public event (to check a ban hides it).
+    const { data: evD } = await dev.rpc('save_event', {
+      p_event: { title: 'Dev ban test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 4 * day).toISOString(), approve_guests: false },
+      p_questions: [],
+    });
+    const { data: codeD } = await dev.rpc('get_invite_code', { p_event: evD });
+    await sundown.from('users').update({ bio: 'Runs every week' }).eq('id', ID.sundown);
+
+    const rep = async (who, row) => (await who.from('reports').insert({ reason: 'inappropriate', ...row })).error;
+    const repErrs = [
+      await rep(mei, { target_event_id: evP, target_user_id: ID.dev, target_photo: publicUrl(file) }),
+      await rep(mei, { target_user_id: ID.rachel, target_event_id: EV.past }),
+      await rep(mei, { target_user_id: ID.sundown, details: 'Rude bio' }),
+      await rep(mei, { target_event_id: evD }),
+    ].filter(Boolean);
+    check('Test reports are filed (photo, post, profile, event)', !mErr && !repErrs.length && !!evP && !!evD,
+      errMsg(mErr) || repErrs.map(errMsg).join('; '));
+
+    const { data: queue, error: qErr } = await kopi.rpc('staff_get_reports', { p_status: 'open' });
+    const find = (q, kind, pred) => (q ?? []).find((r) => r.kind === kind && pred(r));
+    const rPhoto = find(queue, 'photo', (r) => r.photo === publicUrl(file));
+    const rPost = find(queue, 'post', (r) => r.person?.id === ID.rachel && r.event?.id === EV.past);
+    const rProfile = find(queue, 'profile', (r) => r.person?.id === ID.sundown);
+    const rEvent = find(queue, 'event', (r) => r.event?.id === evD);
+    check('A moderator sees the queue with each kind of report', !qErr && rPhoto && rPost && rProfile && rEvent,
+      errMsg(qErr) || JSON.stringify((queue ?? []).slice(0, 3)));
+    check('…with what was reported beside it (the post\'s photos, the profile, the event and its host)',
+      (rPost?.post?.photos ?? []).length > 0 && rProfile?.person?.bio === 'Runs every week'
+      && rEvent?.event?.host?.id === ID.dev && rPhoto?.photo_exists === true && rPhoto?.reporter?.id === ID.mei,
+      JSON.stringify({ post: rPost?.post, bio: rProfile?.person?.bio }));
+    check("Staff can open a reported photo they couldn't see before; others still can't",
+      !before && (await signs(kopi, file)) && !(await signs(rachel, file)));
+
+    const { error: modBan } = await kopi.rpc('staff_ban', { p_user: ID.dev, p_reason: 'test' });
+    const { error: modLog } = await kopi.rpc('staff_get_log', {});
+    const { error: modEvent } = rEvent ? await kopi.rpc('staff_delete_content', { p_report: rEvent.id }) : { error: null };
+    check("A moderator can't ban, read the log or delete a whole event", !!modBan && !!modLog && !!modEvent, 'allowed');
+
+    const del = async (who, r) => (r ? (await who.rpc('staff_delete_content', { p_report: r.id })).error : new Error('no report'));
+    const ePhoto = await del(kopi, rPhoto);
+    const { data: gone } = await hall.from('media').select('id').eq('url', publicUrl(file));
+    check('Delete photo removes it from the album', !ePhoto && !(gone ?? []).length, errMsg(ePhoto));
+    const ePost = await del(kopi, rPost);
+    const eProfile = await del(kopi, rProfile);
+    const { data: sun } = await rachel.from('users').select('name, bio').eq('id', ID.sundown).single();
+    check('Delete post hides it; delete profile clears the bio but keeps the name',
+      !ePost && !eProfile && sun?.bio === null && sun?.name === 'Sundown Runners', errMsg(ePost) || errMsg(eProfile) || JSON.stringify(sun));
+    const { error: stErr } = rEvent ? await kopi.rpc('staff_set_report_status', { p_report: rEvent.id, p_status: 'reviewed' }) : {};
+    const { data: actioned } = await kopi.rpc('staff_get_reports', { p_status: 'actioned' });
+    const { data: reviewed } = await kopi.rpc('staff_get_reports', { p_status: 'reviewed' });
+    const postNow = (actioned ?? []).find((r) => r.id === rPost?.id);
+    check('Reports move to actioned / reviewed', !stErr && postNow?.post?.hidden === true
+      && (actioned ?? []).some((r) => r.id === rPhoto?.id) && (reviewed ?? []).some((r) => r.id === rEvent?.id),
+      errMsg(stErr) || JSON.stringify(postNow));
+
+    // Ban Dev: can't sign in or use the API; profile, events and photos hidden for everyone.
+    const seesProfile = async () => ((await rachel.from('users').select('id').eq('id', ID.dev)).data ?? []).length === 1;
+    const seesEvent = async () => ((await rachel.from('events').select('id').eq('id', evD)).data ?? []).length === 1;
+    const file2 = `${ID.dev}/${evP}-staff-1.m.jpg`;
+    await dev.from('media').insert({ event_id: evP, uploader_id: ID.dev, type: 'photo', url: publicUrl(file2) });
+    const seesPhotos = async () => ((await mei.from('media').select('id').eq('event_id', evP).eq('uploader_id', ID.dev)).data ?? []).length > 0;
+    const seesPreview = async () => !!(await anon.rpc('get_invite_preview', { code: codeD })).data?.title;
+    const searchDev = async () => ((await mei.from('users').select('id').ilike('username', 'devkumar')).data ?? []).length === 1;
+    const visible = async () => [await seesProfile(), await seesEvent(), await seesPhotos(), await seesPreview(), await searchDev()];
+    const pre = await visible();
+    check('Before a ban: Dev\'s profile, event, photos, invite link and search result show', pre.every(Boolean), JSON.stringify(pre));
+
+    const { error: banErr } = await hall.rpc('staff_ban', { p_user: ID.dev, p_reason: 'Persona test ban' });
+    check('An admin bans an account (with a reason)', !banErr, errMsg(banErr));
+    const during = await visible();
+    check('While banned, all of it is hidden from everyone', during.every((v) => !v), JSON.stringify(during));
+    const { error: apiErr } = await dev.rpc('get_my_profile');
+    const { error: writeErr } = await dev.from('users').update({ bio: 'still here' }).eq('id', ID.dev);
+    check("…their log-in that hadn't run out can't use the API", /suspended/i.test(errMsg(apiErr)) && !!writeErr, errMsg(apiErr));
+    const relog = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error: loginErr } = await relog.auth.signInWithPassword({ email: 'devkumar@example.com', password: PW });
+    const viaName = await relog.functions.invoke('sign-in-username', { body: { username: 'devkumar', password: PW } });
+    let nameMsg = '';
+    try { nameMsg = (await viaName.error?.context?.json())?.error ?? ''; } catch (_) { /* no body */ }
+    check('…and they can\'t sign in, by email or username, and are told the account is suspended',
+      loginErr?.code === 'user_banned' && /suspended/i.test(nameMsg), `${loginErr?.code} / ${nameMsg}`);
+    const { data: bans } = await kopi.rpc('staff_get_bans');
+    const { error: twice } = await hall.rpc('staff_ban', { p_user: ID.dev, p_reason: 'again' });
+    const { error: banStaff } = await hall.rpc('staff_ban', { p_user: ID.kopi, p_reason: 'x' });
+    const { error: banSelf } = await hall.rpc('staff_ban', { p_user: ID.hall, p_reason: 'x' });
+    const { error: modUnban } = await kopi.rpc('staff_unban', { p_user: ID.dev });
+    check('Staff see the ban list; no double bans, no banning staff or yourself; moderators can\'t lift a ban',
+      (bans ?? []).some((b) => b.user?.id === ID.dev && b.reason === 'Persona test ban') && !!twice && !!banStaff && !!banSelf && !!modUnban,
+      JSON.stringify(bans));
+
+    const { error: unErr } = await hall.rpc('staff_unban', { p_user: ID.dev });
+    const after = await visible();
+    check('Lifting the ban brings everything back', !unErr && after.every(Boolean), errMsg(unErr) || JSON.stringify(after));
+    const back = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error: backErr } = await back.auth.signInWithPassword({ email: 'devkumar@example.com', password: PW });
+    const { data: meBack } = await back.rpc('get_my_profile').single();
+    check('…and they can sign in and use the app again', !backErr && meBack?.id === ID.dev, errMsg(backErr));
+
+    const { data: log, error: logErr } = await hall.rpc('staff_get_log', { p_limit: 100 });
+    const actions = new Set((log ?? []).filter((l) => l.staff === 'kopiclub' || l.staff === 'hallensemble').map((l) => l.action));
+    const want = ['view_reports', 'delete_photo', 'delete_post', 'delete_profile', 'report_status', 'ban', 'unban'];
+    check('Every staff action and look at the queue is in the log', !logErr && want.every((a) => actions.has(a)),
+      errMsg(logErr) || [...actions].join(', '));
+    const banRow = (log ?? []).find((l) => l.action === 'ban');
+    check('…saying who did it, to whom and why', banRow?.staff === 'hallensemble' && banRow?.person === 'devkumar'
+      && banRow?.details?.reason === 'Persona test ban', JSON.stringify(banRow));
   }
 
   // ── Report ───────────────────────────────────────────────────────────
