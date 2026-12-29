@@ -25,7 +25,7 @@ Isaac can see; tick them once confirmed.
       hints), by design
 - [x] Leaked password protection on; minimum password length 8 (check)
 - [x] Auth rate limit for sign-ins raised (username log-ins share one address)
-- [x] **Upgrade to Pro** (done 2026-12-29: daily backups, no pausing); keep the
+- [x] **Upgrade to Pro** (done 2026-12-29: daily backups confirmed, no pausing); keep the
       **spend cap on**
 
 ## Apple / App Store
@@ -42,12 +42,13 @@ Isaac can see; tick them once confirmed.
       `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_INVITE_BASE_URL`. Still to add for Android: `GOOGLE_MAPS_ANDROID_KEY` (Sensitive)
 - [ ] Reviewer accounts `appreview` + `evloredemo` on prod, then run
       `scripts/review-account/review-data.sql` in the prod SQL editor; log-in in App Review Information
-- [ ] App Store Connect: privacy answers (incl. push, crash reports), age rating, availability
+- [x] App Store Connect app record for com.evlore.app created
+- [ ] App Store Connect listing: privacy answers (incl. push, crash reports), age rating, availability
       **Singapore only** (keeps GDPR and the EU trader-address rule out), screenshots, description
 - [ ] TestFlight round with a few real organisers before submitting
 
 ## Google / Android
-- [ ] Publish the Google OAuth consent screen (in "Testing" only listed users can sign in)
+- [x] Google OAuth consent screen published (2026-12-29)
 - [ ] Android push: Firebase (FCM) set up for Expo Push
 - [ ] `assetlinks.json` for Android app links (needs the app's SHA-256)
 - [ ] Run through every screen on an **Android** phone
