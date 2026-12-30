@@ -11,6 +11,10 @@ import { useUpdateRequired } from '@/lib/appVersion';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { markReady, observeRoot } from '@/lib/observe';
 import { usePushNotifications } from '@/lib/push';
+import { colors } from '@/theme/tokens';
+
+// Behind screens while they slide in: the page colour, not the default grey-white.
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.background } };
 
 SplashScreen.preventAutoHideAsync();
 
@@ -27,7 +31,7 @@ function RootLayout() {
 
   // Light mode only for MVP.
   return (
-    <ThemeProvider value={DefaultTheme}>
+    <ThemeProvider value={theme}>
       <AuthProvider>
         <RootNavigator />
       </AuthProvider>

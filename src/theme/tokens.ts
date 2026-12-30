@@ -54,34 +54,57 @@ export const palette = {
   red700: '#902822',
   // Not in the design — bright red for unseen-count badges (notification convention).
   alertRed: '#e0443a',
+
+  // ── Evlore mood board (2026-12-31, Isaac's mockup): red, cream, yellow, orange ──
+  red: '#ca3537',
+  redSoft: '#fde4e1',
+  redMuted: '#f0a19b',
+  redLight: '#e0635f',
+  redDeep: '#b02b2e',
+  redPressed: '#932326',
+  redDarkest: '#7a1c1f',
+  /** Delete / leave / remove: a heavier red so it never reads as Continue. */
+  maroon: '#8e1f22',
+  maroonPressed: '#6e1619',
+  maroonSoft: '#f5d9d6',
+  maroonBorder: '#b5474a',
+  cream: '#f7feee',
+  creamRaised: '#fbfff6',
+  creamSunken: '#efedd6',
+  yellow: '#fcde96',
+  yellowTop: '#fddf99',
+  peach: '#f6b48b',
+  orange: '#fb845a',
 } as const;
 
 /* ── Semantic colours: name = job, not hue ── */
 export const colors = {
-  background: palette.sand,
-  surface: palette.sandDeep,
-  surfaceSunken: palette.neutral200,
+  background: palette.yellow,
+  /** Page background fade, top to bottom (Screen). */
+  backgroundGradient: [palette.yellowTop, palette.peach] as const,
+  surface: palette.cream,
+  surfaceSunken: palette.creamSunken,
   /** Loading placeholders (skeleton shapes). */
-  skeleton: palette.neutral200,
-  surfaceRaised: palette.neutral100,
+  skeleton: 'rgba(247, 254, 238, 0.55)',
+  surfaceRaised: palette.creamRaised,
 
   text: palette.ink,
   textStrong: palette.neutral800,
   textMuted: palette.neutral700,
   textSubtle: palette.neutral600,
-  textOnAccent: palette.white,
+  textOnAccent: palette.cream,
   textOnOverlay: palette.white,
 
   border: 'rgba(32, 30, 29, 0.16)',
-  borderFocus: palette.clay400,
+  borderFocus: palette.redLight,
 
-  accent: palette.clay,
-  accentPressed: palette.clay700,
-  accentSoft: palette.clay100,
-  accentSoftBorder: palette.clay600,
-  accentText: palette.clay700,
-  accentStrongText: palette.clay800,
-  accentMuted: palette.clay300,
+  accent: palette.red,
+  accentPressed: palette.redPressed,
+  accentSoft: palette.redSoft,
+  accentSoftBorder: palette.redDeep,
+  accentText: palette.redDeep,
+  accentStrongText: palette.redDarkest,
+  accentMuted: palette.redMuted,
 
   secondary: palette.sage,
   secondarySoft: palette.sage100,
@@ -94,22 +117,23 @@ export const colors = {
   toggleOff: palette.neutral400,
 
   success: palette.sage800,
-  danger: palette.red700,
-  dangerBorder: palette.red400,
-  dangerSoft: palette.red100,
+  danger: palette.maroon,
+  dangerPressed: palette.maroonPressed,
+  dangerBorder: palette.maroonBorder,
+  dangerSoft: palette.maroonSoft,
   alertBadge: palette.alertRed,
 
   markerBorder: palette.neutral500,
-  dashedBorder: palette.clay400,
+  dashedBorder: palette.redLight,
 
   overlay: 'rgba(32, 30, 29, 0.72)',
   scrim: 'rgba(46, 43, 37, 0.5)',
-  /** Planner map: the date bar / date list floating over the map (sand, slightly see-through). */
-  backgroundFrosted: 'rgba(245, 234, 216, 0.94)',
+  /** Planner map: the date bar / date list floating over the map (yellow, slightly see-through). */
+  backgroundFrosted: 'rgba(252, 222, 150, 0.94)',
   /** Full-screen photo viewer background. */
   viewer: 'rgb(18, 17, 16)',
   pressedTint: 'rgba(32, 30, 29, 0.14)',
-  pressedAccentTint: 'rgba(198, 113, 57, 0.18)',
+  pressedAccentTint: 'rgba(202, 53, 55, 0.18)',
 } as const;
 
 /* ── Spacing (rounded from the phone mockups) ── */

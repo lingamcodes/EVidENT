@@ -13,7 +13,7 @@ type Props = {
 export function SectionHeader({ title, actionLabel, onAction }: Props) {
   return (
     <View style={styles.row}>
-      <Text variant="eyebrow" accessibilityRole="header">{title}</Text>
+      <Text variant="eyebrow" tone="accent" accessibilityRole="header">{title}</Text>
       {actionLabel && onAction && (
         <Pressable onPress={onAction} accessibilityRole="link" hitSlop={spacing.sm}>
           <Text variant="small" tone="accent">{actionLabel}</Text>

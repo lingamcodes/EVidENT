@@ -3,7 +3,7 @@
     "name": "Evlore",
     "slug": "evIDent",
     "owner": "meanddanzel",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/evlore-icon.png",
     "scheme": "evlore",
@@ -60,7 +60,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F5EAD8",
+          "backgroundColor": "#FDDF99",
           "image": "./assets/images/evlore-splash.png",
           "imageWidth": 120
         }
