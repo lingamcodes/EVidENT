@@ -46,3 +46,6 @@ example
 web/public/config.js
 web/public/robots.txt
 web/public/sitemap.xml
+
+# Firebase (Android push): kept on Expo as the EAS file variable GOOGLE_SERVICES_JSON
+google-services.json
