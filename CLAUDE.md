@@ -168,7 +168,8 @@ staff                      -- back office (2026-12-29, dev only; Danzel's OK pen
   --   page (web/public/staff.html + staff/, like /web) uses staff_* RPCs, which check the role
   --   (private.require_staff) and log. Moderators: staff_get_reports (queue + reported
   --   content), staff_delete_content (photo / post / profile; event = admins), staff_set_report_status,
-  --   staff_get_bans. Admins also: staff_ban / staff_unban, staff_find_user, staff_get_log, staff_list.
+  --   staff_get_bans; staff_act_on_report(report, delete, clear_profile, ban, reason) applies any
+  --   ticked mix at once (all or nothing; ban = admins). Admins also: staff_ban / staff_unban, staff_find_user, staff_get_log, staff_list.
   --   my_staff_role() lets the page in. Staff may sign photo files of reported events only
   --   (private.staff_may_see_file in can_read_event_media).
 bans                       -- undoable: user_id, reason, banned_by, banned_at, lifted_at, lifted_by

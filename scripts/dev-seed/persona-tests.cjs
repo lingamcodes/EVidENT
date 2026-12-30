@@ -1879,12 +1879,36 @@ const JPEG = Buffer.from(
     const { data: meBack } = await back.rpc('get_my_profile').single();
     check('…and they can sign in and use the app again', !backErr && meBack?.id === ID.dev, errMsg(backErr));
 
+    // Several actions on one report, applied together (all or nothing).
+    await back.from('users').update({ bio: 'Back again' }).eq('id', ID.dev);
+    await rep(mei, { target_event_id: evP, target_user_id: ID.dev, target_photo: publicUrl(file2) });
+    const { data: q2 } = await hall.rpc('staff_get_reports', { p_status: 'open' });
+    const r2 = (q2 ?? []).find((r) => r.photo === publicUrl(file2));
+    const all3 = { p_report: r2?.id, p_delete: true, p_clear_profile: true, p_ban: true, p_ban_reason: 'Combined test' };
+    const { error: modAll } = await kopi.rpc('staff_act_on_report', all3);
+    const stillThere = ((await mei.from('media').select('id').eq('url', publicUrl(file2))).data ?? []).length === 1;
+    const bioKept = (await rachel.from('users').select('bio').eq('id', ID.dev).single()).data?.bio === 'Back again';
+    check('A moderator ticking Ban with other actions is refused, and nothing is done', !!modAll && stillThere && bioKept,
+      JSON.stringify({ allowed: !modAll, stillThere, bioKept }));
+    const { error: noneErr } = await hall.rpc('staff_act_on_report', { p_report: r2?.id });
+    const { error: allErr } = await hall.rpc('staff_act_on_report', all3);
+    const { data: bans2 } = await hall.rpc('staff_get_bans');
+    const { data: acted } = await hall.rpc('staff_get_reports', { p_status: 'actioned' });
+    const photoGone = ((await hall.from('media').select('id').eq('url', publicUrl(file2))).data ?? []).length === 0;
+    await hall.rpc('staff_unban', { p_user: ID.dev });
+    const bioNow = (await rachel.from('users').select('bio').eq('id', ID.dev).single()).data;
+    check('An admin deletes the photo, clears the profile and bans in one go; the report is actioned',
+      !!noneErr && !allErr && photoGone && bioNow && bioNow.bio === null
+      && (bans2 ?? []).some((b) => b.user?.id === ID.dev && b.reason === 'Combined test')
+      && (acted ?? []).some((r) => r.id === r2?.id),
+      errMsg(allErr) || JSON.stringify({ photoGone, bioNow }));
+
     const { data: log, error: logErr } = await hall.rpc('staff_get_log', { p_limit: 100 });
     const actions = new Set((log ?? []).filter((l) => l.staff === 'kopiclub' || l.staff === 'hallensemble').map((l) => l.action));
     const want = ['view_reports', 'delete_photo', 'delete_post', 'delete_profile', 'report_status', 'ban', 'unban'];
     check('Every staff action and look at the queue is in the log', !logErr && want.every((a) => actions.has(a)),
       errMsg(logErr) || [...actions].join(', '));
-    const banRow = (log ?? []).find((l) => l.action === 'ban');
+    const banRow = (log ?? []).find((l) => l.action === 'ban' && l.details?.reason === 'Persona test ban');
     check('…saying who did it, to whom and why', banRow?.staff === 'hallensemble' && banRow?.person === 'devkumar'
       && banRow?.details?.reason === 'Persona test ban', JSON.stringify(banRow));
   }

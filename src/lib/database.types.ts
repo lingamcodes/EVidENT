@@ -1243,6 +1243,16 @@ export type Database = {
         }
         Returns: Json
       }
+      staff_act_on_report: {
+        Args: {
+          p_ban?: boolean
+          p_ban_reason?: string
+          p_clear_profile?: boolean
+          p_delete?: boolean
+          p_report: string
+        }
+        Returns: Json
+      }
       staff_ban: {
         Args: { p_reason: string; p_user: string }
         Returns: undefined

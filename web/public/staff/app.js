@@ -167,12 +167,11 @@
 
   // ── Report queue ──────────────────────────────────────────────────────
   var KIND = { photo: 'Photo', post: 'Memory post', event: 'Event', profile: 'Profile' };
-  var DELETE_LABEL = { photo: 'Delete photo', post: 'Delete post', event: 'Delete event', profile: 'Clear profile (photo, bio, links)' };
-  var DELETE_CONFIRM = {
-    photo: 'Delete this photo? It goes from the album and from any post that shows it.',
-    post: 'Delete this post? Their own photos for this event are deleted and the post is hidden.',
-    event: 'Delete this whole event for everyone? Its album, guests’ posts and replies go too. This can’t be undone.',
-    profile: 'Clear their profile photo, bio and social links? Name and username stay.',
+  var DELETE_LABEL = { photo: 'Delete the photo', post: 'Delete the post', event: 'Delete the event' };
+  var DELETE_HINT = {
+    photo: 'From the album and from any post that shows it.',
+    post: 'Their own photos for this event go; the post is hidden.',
+    event: 'For everyone, with its album, guests’ posts and replies. Can’t be undone.',
   };
 
   async function reportsPage(v, status) {
@@ -257,15 +256,53 @@
       return b;
     }
     var gone = (r.kind === 'photo' && !r.photo_exists) || (r.kind === 'event' && !r.event) || (r.kind === 'profile' && !r.person);
-    var canDelete = !gone && (r.kind !== 'event' || role === 'admin');
-    // The person to ban: the reported person, or the host of a reported event.
+    // The person: the reported person, or the host of a reported event.
     var target = r.person || (r.event && r.event.host);
+
+    // Tick any mix of actions, then apply them together (all or nothing, in the database).
+    var choices = [];
+    function choice(key, label, hint) {
+      var box = h('input', { type: 'checkbox' });
+      choices.push({ key: key, box: box, label: label });
+      return h('label', { class: 'choice' }, box, h('span', null, h('span', { class: 'value', text: label }),
+        hint ? h('span', { class: 'small', text: ' ' + hint }) : null));
+    }
+    var opts = [];
+    if (!gone && r.kind !== 'profile' && (r.kind !== 'event' || role === 'admin')) {
+      opts.push(choice('delete', DELETE_LABEL[r.kind], DELETE_HINT[r.kind]));
+    }
+    if (target) {
+      opts.push(choice('clear', 'Clear @' + (target.username || '?') + '’s profile', 'Photo, bio and links. Name and username stay.'));
+    }
+    var reason = h('input', { type: 'text', placeholder: 'Reason for the ban (goes in the log)', hidden: true });
+    if (role === 'admin' && target && !target.banned) {
+      opts.push(choice('ban', 'Ban @' + (target.username || '?'), 'Can’t sign in; everything of theirs is hidden until the ban is lifted.'));
+      var banBox = choices[choices.length - 1].box;
+      banBox.addEventListener('change', function () { reason.hidden = !banBox.checked; if (banBox.checked) reason.focus(); });
+    }
+
+    var apply = h('button', { class: 'btn danger', type: 'button', text: 'Apply ticked actions' });
+    apply.addEventListener('click', async function () {
+      var on = choices.filter(function (c) { return c.box.checked; });
+      if (!on.length) { out.textContent = 'Tick at least one action.'; out.hidden = false; return; }
+      var picked = function (k) { return on.some(function (c) { return c.key === k; }); };
+      if (picked('ban') && !reason.value.trim()) { out.textContent = 'Give a reason for the ban.'; out.hidden = false; return; }
+      var warn = picked('delete') && r.kind === 'event' ? '\n\nDeleting the event can’t be undone.' : '';
+      if (!window.confirm('Do these now?\n\n• ' + on.map(function (c) { return c.label; }).join('\n• ') + warn)) return;
+      apply.disabled = true; out.hidden = true;
+      try {
+        await call('staff_act_on_report', { p_report: r.id, p_delete: picked('delete'), p_clear_profile: picked('clear'),
+          p_ban: picked('ban'), p_ban_reason: picked('ban') ? reason.value.trim() : null });
+        route();
+      } catch (e) { out.textContent = errText(e); out.hidden = false; apply.disabled = false; }
+    });
+
+    var decide = opts.length ? h('div', { class: 'panel' },
+      h('div', { class: 'eyebrow', text: 'Actions' }), opts, reason, h('div', { class: 'actions' }, apply)) : null;
     var actions = h('div', { class: 'actions' },
-      canDelete ? button(DELETE_LABEL[r.kind], 'danger', 'staff_delete_content', { p_report: r.id }, DELETE_CONFIRM[r.kind]) : null,
-      r.status !== 'reviewed' ? button('Mark reviewed (nothing wrong)', 'secondary', 'staff_set_report_status', { p_report: r.id, p_status: 'reviewed' }) : null,
+      r.status !== 'reviewed' ? button('Nothing wrong (mark reviewed)', 'secondary', 'staff_set_report_status', { p_report: r.id, p_status: 'reviewed' }) : null,
       r.status !== 'actioned' ? button('Mark actioned', 'secondary', 'staff_set_report_status', { p_report: r.id, p_status: 'actioned' }) : null,
-      r.status !== 'open' ? button('Reopen', 'secondary', 'staff_set_report_status', { p_report: r.id, p_status: 'open' }) : null,
-      role === 'admin' && target && !target.banned ? banButton(target, out) : null);
+      r.status !== 'open' ? button('Reopen', 'secondary', 'staff_set_report_status', { p_report: r.id, p_status: 'open' }) : null);
 
     return h('article', { class: 'card report' },
       h('div', { class: 'top' },
@@ -276,7 +313,7 @@
         r.status !== 'open' ? h('span', { class: 'tag plain', text: r.status }) : null),
       r.details ? h('p', { class: 'desc', text: '“' + r.details + '”' }) : null,
       h('div', { class: 'content' }, content),
-      actions, out);
+      decide, actions, out);
   }
 
   function banButton(person, out) {
