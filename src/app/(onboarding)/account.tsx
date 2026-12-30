@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ChoiceRow, Input, Screen, SegmentedControl, StepProgress, Text } from '@/components';
+import { Button, ChoiceRow, InlineLink, Input, Screen, SegmentedControl, StepProgress, Text } from '@/components';
 import { onboardingRedirect, signOut, useAuth } from '@/lib/auth';
 import { siteUrl } from '@/lib/links';
 import { supabase } from '@/lib/supabase';
@@ -103,17 +103,15 @@ export default function AccountStep() {
         />
       </View>
 
-      <View style={{ gap: spacing.xs }}>
-        <ChoiceRow marker="checkbox" selected={agreed} onPress={() => setAgreed((a) => !a)}>
-          <View style={{ flex: 1 }}>
-            <Text variant="body">I'm 13 or older, and I've read and agree to the Terms and Privacy Policy.</Text>
-          </View>
-        </ChoiceRow>
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <Button label="Terms" variant="ghost" size="xs" onPress={() => openPage('/terms')} />
-          <Button label="Privacy Policy" variant="ghost" size="xs" onPress={() => openPage('/privacy')} />
+      <ChoiceRow marker="checkbox" selected={agreed} onPress={() => setAgreed((a) => !a)}>
+        <View style={{ flex: 1 }}>
+          <Text variant="body">
+            I'm 13 or older, and I've read and agree to the{' '}
+            <InlineLink onPress={() => openPage('/terms')}>Terms</InlineLink> and{' '}
+            <InlineLink onPress={() => openPage('/privacy')}>Privacy Policy</InlineLink>.
+          </Text>
         </View>
-      </View>
+      </ChoiceRow>
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
       <Button label="Continue" onPress={save} loading={saving} disabled={!ready} fullWidth />

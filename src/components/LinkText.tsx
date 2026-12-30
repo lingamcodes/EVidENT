@@ -52,6 +52,19 @@ export function LinkText({ children, ...rest }: Props) {
   );
 }
 
+/**
+ * A tappable word or phrase inside a <Text> (e.g. "Terms" in a sentence): underlined,
+ * accent colour, softly highlighted. Its tap doesn't reach the row around it.
+ */
+export function InlineLink({ children, onPress }: { children: string; onPress: () => void }) {
+  return (
+    <RNText style={[styles.link, styles.highlight]} onPress={onPress} accessibilityRole="link">
+      {children}
+    </RNText>
+  );
+}
+
 const styles = StyleSheet.create({
   link: { color: colors.accentText, textDecorationLine: 'underline' },
+  highlight: { backgroundColor: colors.accentSoft },
 });
