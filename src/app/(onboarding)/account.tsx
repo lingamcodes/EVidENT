@@ -3,8 +3,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ChoiceRow, InlineLink, Input, Screen, SegmentedControl, StepProgress, Text } from '@/components';
-import { onboardingRedirect, signOut, useAuth } from '@/lib/auth';
+import { Button, ChoiceRow, InlineLink, Input, Screen, SegmentedControl, StartOverButton, StepProgress, Text } from '@/components';
+import { onboardingRedirect, useAuth } from '@/lib/auth';
 import { siteUrl } from '@/lib/links';
 import { supabase } from '@/lib/supabase';
 import { cleanUsername, useUsernameCheck, usernameMessage } from '@/lib/username';
@@ -114,7 +114,7 @@ export default function AccountStep() {
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
       <Button label="Continue" onPress={save} loading={saving} disabled={!ready} fullWidth />
-      <Button label="Not you? Sign out" variant="ghost" onPress={signOut} />
+      <StartOverButton />
     </Screen>
   );
 }

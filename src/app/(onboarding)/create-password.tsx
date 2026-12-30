@@ -2,8 +2,8 @@ import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Input, Screen, Text } from '@/components';
-import { MIN_PASSWORD_LENGTH, onboardingRedirect, setPassword, signOut, useAuth } from '@/lib/auth';
+import { Button, Input, Screen, StartOverButton, Text } from '@/components';
+import { MIN_PASSWORD_LENGTH, onboardingRedirect, setPassword, useAuth } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
 
 /**
@@ -68,7 +68,7 @@ export default function CreatePasswordScreen() {
         <Button label="Continue" onPress={submit} loading={busy} disabled={!ready} fullWidth />
       </View>
 
-      <Button label="Not you? Sign out" variant="ghost" onPress={signOut} />
+      <StartOverButton />
     </Screen>
   );
 }

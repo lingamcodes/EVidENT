@@ -73,3 +73,4 @@ export { StatBlock } from './StatBlock';
 export { InlineLink, LinkText } from './LinkText';
 export { ListRow } from './ListRow';
 export { PhotoImage } from './PhotoImage';
+export { StartOverButton } from './auth/StartOverButton';

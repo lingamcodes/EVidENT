@@ -66,3 +66,11 @@ export async function deleteMyAccount(userId: string) {
   }
   await signOut();
 }
+
+/**
+ * "Not you? Sign out" during onboarding (StartOverButton): the unfinished account is
+ * deleted the same way, so signing in again starts from scratch. Only called while
+ * onboarded_at is still empty. Apple access isn't revoked here (no Apple sheet on sign-out);
+ * the next Apple sign-in simply makes a new account.
+ */
+export const discardUnfinishedAccount = deleteMyAccount;
