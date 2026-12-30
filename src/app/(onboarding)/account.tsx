@@ -14,7 +14,7 @@ type AccountType = 'individual' | 'org';
 
 /** Onboarding 1 of 3 (design 10a): who you are and your handle. */
 export default function AccountStep() {
-  const { session, profile, showNotice } = useAuth();
+  const { session, profile, showNotice, refreshProfile } = useAuth();
   const userId = session?.user.id;
 
   const [accountType, setAccountType] = useState<AccountType>(profile?.account_type ?? 'individual');
@@ -43,12 +43,15 @@ export default function AccountStep() {
       .update({ account_type: accountType, name: name.trim(), username, terms_accepted_at: new Date().toISOString() })
       .eq('id', userId);
 
-    setSaving(false);
     if (updateError) {
+      setSaving(false);
       if (updateError.code === '23505') setStatus('taken');
       else setError(updateError.message);
       return;
     }
+    // Steps 2 and 3 open only once step 1 is saved (stepOneDone), so load it first.
+    await refreshProfile();
+    setSaving(false);
     router.push('/profile');
   };
 

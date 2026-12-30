@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Avatar, Button, Chevron, IconButton, Input, Screen, StepProgress, Text } from '@/components';
-import { useAuth } from '@/lib/auth';
+import { stepOneDone, useAuth } from '@/lib/auth';
 import { pickAndUploadAvatar } from '@/lib/avatar';
 import { supabase } from '@/lib/supabase';
 import { spacing } from '@/theme/tokens';
@@ -54,6 +54,10 @@ export default function ProfileStep() {
   };
 
   const name = profile?.name || 'You';
+
+  // Step 1 (name, username, Terms) not saved yet: go back to it. Google/Apple sign-ups
+  // could land here straight from the password screen (TestFlight, 30 Dec).
+  if (profile && !stepOneDone(profile)) return <Redirect href="/account" />;
 
   return (
     <Screen>

@@ -254,6 +254,11 @@ export async function signUpWithEmail(name: string, email: string, password: str
   return !data.session;
 }
 
+/** Onboarding step 1 is saved: name, username and the Terms tick. Steps 2 and 3 need it. */
+export function stepOneDone(profile: { username: string | null; terms_accepted_at: string | null }) {
+  return !!profile.username && !!profile.terms_accepted_at;
+}
+
 /** A banned account (back office) gets a plain message instead of "User is banned". */
 function suspendedOr(error: { code?: string }) {
   return error.code === 'user_banned' ? new Error('This account has been suspended. If you think this is a mistake, email support@evlore.app.') : error;

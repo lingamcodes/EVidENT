@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Chevron, IconButton, PersonRow, Screen, StepProgress, Text } from '@/components';
-import { useAuth } from '@/lib/auth';
+import { stepOneDone, useAuth } from '@/lib/auth';
 import { follow, relationButton, unfollow, type Relation } from '@/lib/profiles';
 import { supabase } from '@/lib/supabase';
 import { spacing } from '@/theme/tokens';
@@ -12,7 +12,7 @@ type Org = { id: string; name: string; username: string | null; avatar_url: stri
 
 /** Onboarding 3 of 3 (design 10c): follow a few clubs so Home isn't empty. Verified orgs only, like Explore. */
 export default function FollowStep() {
-  const { session, refreshProfile } = useAuth();
+  const { session, profile, refreshProfile } = useAuth();
   const userId = session?.user.id;
 
   const [orgs, setOrgs] = useState<Org[] | null>(null);
@@ -56,6 +56,10 @@ export default function FollowStep() {
     }
     await refreshProfile();
   };
+
+  // Step 1 (name, username, Terms) not saved yet: go back to it. Google/Apple sign-ups
+  // could land here straight from the password screen (TestFlight, 30 Dec).
+  if (profile && !stepOneDone(profile)) return <Redirect href="/account" />;
 
   return (
     <Screen>
