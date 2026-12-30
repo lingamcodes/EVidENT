@@ -69,7 +69,7 @@ If the app shows a red error after updating, stop the server, run `npx expo star
 Set up on 2026-12-21. After pulling, run `npm install` (new native packages).
 
 - **Expo Go still works:** `npx expo start --go`. Plain `npx expo start` now opens the development build.
-- **Development build:** `npx expo start --dev-client`, then open Evlore on the phone. It uses `.env.local` (dev database), like Expo Go.
+- **Development build:** `npm run dev`, then open **Evlore Dev** on the phone. Since 2026-12-30 it is a separate app (com.evlore.app.dev, scheme evlore-dev://, set by APP_VARIANT=development in app.config.js) so it sits next to the TestFlight app; before that, installing one replaced the other. Builds made before that date are the old shared app: make a new one. It uses `.env.local` (dev database), like Expo Go.
 - **Make one:** iPhone: `npx eas-cli@latest device:create`, then `npx eas-cli@latest build -p ios --profile development`. Android: `npx eas-cli@latest build -p android --profile development`.
 - Make a new build only when `app.json`, the icon or a native package changes. Screens and code update from the laptop.
 - The Android map needs `GOOGLE_MAPS_ANDROID_KEY` set on EAS (read by `app.config.js`, never in git).

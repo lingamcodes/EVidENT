@@ -17,8 +17,8 @@ Who, which phone, what they tapped, what they expected, a screenshot. If it's ab
 
 ## 2. Reproduce and fix on dev
 - New branch off `profiles`: `git checkout profiles && git pull && git checkout -b fix/<short-name>`
-- Start the app on your laptop: `npx expo start --dev-client`, open the **Evlore dev build** on
-  your phone and pick your laptop. It uses the dev database (`.env.local`), so nothing real is touched.
+- Start the app on your laptop: `npm run dev`, open **Evlore Dev** (the dev build, its own app
+  next to the TestFlight one) on your phone and pick your laptop. It uses the dev database (`.env.local`), so nothing real is touched.
 - Make the fix. Check it on the phone. Run `npx tsc --noEmit`, and `npm run test:dev` if the
   database or its rules changed (warn Danzel first, the dev data is shared).
 - **Needs a database change?** Migration → `npm run db:push-dev` → `npm run db:types` as usual.
@@ -33,9 +33,10 @@ npm run update:staging -- "Fix sign-up skipping step 1"
 It refuses if anything isn't committed, type-checks, then sends the app code to the `staging`
 branch on Expo. Organisers' apps never see this branch.
 
-On your phone: **Evlore dev build → Extensions → (sign in to Expo) → staging → newest update**.
+On your phone: **Evlore Dev → Extensions → (sign in to Expo) → staging → newest update**.
 This is exactly what organisers will get, on the **real database**: test with your own
-account. Danzel can open it the same way.
+account, signed in with email or username + password (Google sign-in in a staging preview
+bounces to the TestFlight app). Danzel can open it the same way.
 
 Not right? Fix, commit, run `update:staging` again.
 
