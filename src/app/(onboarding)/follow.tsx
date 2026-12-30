@@ -106,7 +106,7 @@ export default function FollowStep() {
       {error && <Text variant="small" tone="danger">{error}</Text>}
       <Button label="Start exploring" onPress={finish} loading={finishing} fullWidth />
       {!Object.values(relations).some((r) => r === 'following' || r === 'requested') && <Button label="Skip for now" variant="ghost" onPress={finish} />}
-      <Button label="Back to step 2" variant="ghost" onPress={goBack} />
+      <Button label="Back" variant="outline" onPress={goBack} fullWidth />
     </Screen>
   );
 }

@@ -100,7 +100,7 @@ export default function ProfileStep() {
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
       <Button label="Continue" onPress={save} loading={saving} disabled={uploading} fullWidth />
-      <Button label="Back to step 1" variant="ghost" onPress={goBack} />
+      <Button label="Back" variant="outline" onPress={goBack} fullWidth />
     </Screen>
   );
 }

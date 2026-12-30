@@ -48,7 +48,7 @@ export default function CreatePasswordScreen() {
       <View style={{ gap: spacing.xs, paddingTop: spacing.xl }}>
         <Text variant="title">Make your account</Text>
         <Text variant="body" tone="muted">
-          You're in with {provider}. Add a password so you can also log in with your email.
+          You are signed in with {provider}.
         </Text>
       </View>
 

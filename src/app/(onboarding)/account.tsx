@@ -67,8 +67,7 @@ export default function AccountStep() {
       <StepProgress total={3} current={1} />
       <View style={{ gap: spacing.xs }}>
         <Text variant="eyebrow">Step 1 of 3</Text>
-        <Text variant="title">Make your account</Text>
-        <Text variant="body" tone="muted">A name and a handle. Everything else can wait.</Text>
+        <Text variant="title">Make your account</Text>
       </View>
 
       <View style={{ gap: spacing.sm }}>
