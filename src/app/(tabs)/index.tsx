@@ -10,7 +10,6 @@ import {
   Card,
   EventCard,
   EventCarousel,
-  EventCarouselSkeleton,
   Icon,
   IconButton,
   InviteCard,
@@ -308,7 +307,6 @@ export default function HomeScreen() {
 
               <View style={{ gap: spacing.sm }}>
                 <SectionHeader title="You're going" />
-                {going === null && <EventCarouselSkeleton cardWidth={cardWidth} />}
                 {going?.length === 0 && (
                   <Card>
                     <Text variant="body" tone="strong">Nothing lined up yet. Check your invites below, or find something in Explore.</Text>
@@ -335,7 +333,6 @@ export default function HomeScreen() {
 
               <View style={{ gap: spacing.sm }}>
                 <SectionHeader title="Your events" actionLabel="See all" onAction={() => router.navigate('/you')} />
-                {hosting === null && <EventCarouselSkeleton cardWidth={cardWidth} />}
                 {hosting?.length === 0 && (
                   <Card>
                     <Text variant="body" tone="strong">No events yet. Tap the + below to host one.</Text>
