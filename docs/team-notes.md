@@ -66,6 +66,11 @@ and current state that grew out of building it. Update it when something here ch
   same Claude grading its own work.
 
 ## Decisions (and why)
+
+- **New colours** (2026-12-31, Isaac, branch `colours`): red #CA3537 (main), cream #F7FEEE (cards, tab bar),
+  a yellow-to-peach page fade (expo-linear-gradient), maroon #8E1F22 for delete / leave / remove, green kept for
+  success. All in src/theme/tokens.ts. It needs a new build, so the version went to **1.0.1**: updates made from
+  this branch only reach 1.0.1 builds, never build 3 (which would break without the fade add-on).
 - **Explore v2 (2026-12-15, Isaac — Danzel please confirm):** "For you" is rules-based,
   never AI, and every suggestion shows its reason. Categories instead of hashtags: a fixed
   list of 12, ticked automatically from the title / notes / place (all 12 shown, suggested
