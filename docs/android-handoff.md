@@ -29,6 +29,17 @@ Isaac does steps marked **(Isaac)** in dashboards and tells Claude Code when the
   `eas build -p android --profile production`. Let EAS create and keep the keystore.
 
 ## 4. Android app links: assetlinks.json
+- **Done 2026-12-30:** `web/public/.well-known/assetlinks.json` has the EAS upload key
+  (SHA-256 `4C:FF:F8:BF:…:F8:50`, from Android build 2). Intent filter for
+  `https://evlore.app/invite/` already in app.json. Left: add the **Play app signing key**
+  SHA-256 once the build is uploaded to Play, then merge to `main` so evlore.app serves it,
+  then test from WhatsApp on Android.
+- **Step 1 done 2026-12-30 (Claude Code side):** `google-services.json` is the EAS file
+  variable `GOOGLE_SERVICES_JSON` (all environments), gitignored locally; app.config.js wires it.
+  Left (Isaac): FCM V1 service account key on expo.dev.
+- **Step 3 done 2026-12-30:** Android production build 2 (versionCode 2), keystore made and
+  kept by EAS. Unneeded permissions blocked (microphone, draw over apps, old storage). Built
+  WITHOUT a Maps key (step 2 not done yet): rebuild after adding it.
 - Claude Code: add `web/public/.well-known/assetlinks.json` for `com.evlore.app` with the
   SHA-256 of **both** the EAS upload key and the **Play app signing key** (Play re-signs the
   app, so the upload key alone won't work for store installs). Add the intent filters for

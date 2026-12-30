@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.evlore.app",
+      "sha256_cert_fingerprints": [
+        "4C:FF:F8:BF:99:BC:5F:D7:A7:CF:31:F8:D4:90:55:EA:32:37:A6:BC:6F:B9:FE:75:3F:2F:CC:7A:79:AF:F8:50"
+      ]
+    }
+  }
+]
