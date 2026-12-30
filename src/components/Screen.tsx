@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Dimensions, Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,6 +18,17 @@ type Props = {
    */
   collapsingHeader?: ReactNode;
 };
+
+/**
+ * The page fade needs expo-linear-gradient inside the app (since version 1.0.1). Older builds
+ * (dev builds made before it) don't have it: they get the plain page colour instead of an error.
+ */
+const HAS_GRADIENT = Platform.OS === 'web' || requireOptionalNativeModule('ExpoLinearGradient') != null;
+
+function Background({ children }: { children: ReactNode }) {
+  if (HAS_GRADIENT) return <LinearGradient colors={colors.backgroundGradient} style={styles.fill}>{children}</LinearGradient>;
+  return <View style={[styles.fill, styles.plain]}>{children}</View>;
+}
 
 /** Lets inputs ask the screen to scroll them above the keyboard. */
 const KeyboardRevealContext = createContext<((field: ComponentRef<typeof View>) => void) | null>(null);
@@ -96,7 +108,7 @@ export function Screen({ children, scroll = true, footer, collapsingHeader }: Pr
   }, [reveal]);
 
   return (
-    <LinearGradient colors={colors.backgroundGradient} style={styles.fill}>
+    <Background>
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         {scroll ? (
           <ScrollEndContext.Provider value={registerEnd}>
@@ -143,7 +155,7 @@ export function Screen({ children, scroll = true, footer, collapsingHeader }: Pr
           </View>
         )}
       </SafeAreaView>
-    </LinearGradient>
+    </Background>
   );
 }
 
@@ -160,6 +172,7 @@ const styles = StyleSheet.create({
   /** Keeps header / footer content in line with the page on wide screens. */
   column: { width: '100%', maxWidth: layout.contentMaxWidth - 2 * layout.screenGutter, alignSelf: 'center' },
   fill: { flex: 1 },
+  plain: { backgroundColor: colors.background },
   scrollArea: { flex: 1, overflow: 'hidden' },
   collapsingHeader: {
     position: 'absolute',
