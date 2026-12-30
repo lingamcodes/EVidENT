@@ -63,13 +63,16 @@ export default function FollowStep() {
   };
 
 
+  // The step before. Goes there even when this step was opened directly (no history).
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
+
   // Every sign-up does the steps in order (see _layout.tsx).
   const goTo = onboardingRedirect('follow', profile);
   if (goTo) return <Redirect href={goTo} />;
 
   return (
     <Screen>
-      <IconButton icon={<Chevron direction="left" />} onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} accessibilityLabel="Back" variant="ghost" />
+      <IconButton icon={<Chevron direction="left" />} onPress={goBack} accessibilityLabel="Back" variant="ghost" />
       <StepProgress total={3} current={3} />
       <View style={{ gap: spacing.xs }}>
         <Text variant="eyebrow">Step 3 of 3</Text>
@@ -103,6 +106,7 @@ export default function FollowStep() {
       {error && <Text variant="small" tone="danger">{error}</Text>}
       <Button label="Start exploring" onPress={finish} loading={finishing} fullWidth />
       {!Object.values(relations).some((r) => r === 'following' || r === 'requested') && <Button label="Skip for now" variant="ghost" onPress={finish} />}
+      <Button label="Back to step 2" variant="ghost" onPress={goBack} />
     </Screen>
   );
 }

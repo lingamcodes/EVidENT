@@ -56,13 +56,16 @@ export default function ProfileStep() {
   const name = profile?.name || 'You';
 
 
+  // The step before. Goes there even when this step was opened directly (no history).
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/account'));
+
   // Every sign-up does the steps in order (see _layout.tsx).
   const goTo = onboardingRedirect('profile', profile);
   if (goTo) return <Redirect href={goTo} />;
 
   return (
     <Screen>
-      <IconButton icon={<Chevron direction="left" />} onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))} accessibilityLabel="Back" variant="ghost" />
+      <IconButton icon={<Chevron direction="left" />} onPress={goBack} accessibilityLabel="Back" variant="ghost" />
       <StepProgress total={3} current={2} />
       <View style={{ gap: spacing.xs }}>
         <Text variant="eyebrow">Step 2 of 3</Text>
@@ -97,6 +100,7 @@ export default function ProfileStep() {
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
       <Button label="Continue" onPress={save} loading={saving} disabled={uploading} fullWidth />
+      <Button label="Back to step 1" variant="ghost" onPress={goBack} />
     </Screen>
   );
 }
