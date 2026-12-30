@@ -26,6 +26,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { isPlaceTbc, loadMyEvents, type MyEvent } from '@/lib/events';
 import { needsReload } from '@/lib/freshness';
+import { loadHomeCache, saveHomePart, type HomePart } from '@/lib/homeCache';
 import { loadUnreadCount } from '@/lib/notifications';
 import { profileHref, respondToRequest } from '@/lib/profiles';
 import {
@@ -181,10 +182,15 @@ export default function HomeScreen() {
     if (!userId) return;
     if (loaded.current.userId === userId && !needsReload(loaded.current.at)) return;
     loaded.current = { userId, at: Date.now() };
-    loadMyGoing().then(setGoing).catch(() => setGoing([]));
-    loadMyEvents(userId).then(setHosting).catch(() => setHosting([]));
-    loadFeed(FEED_LIMIT).then(setFeed).catch(() => setFeed([]));
-    loadMyInvites().then(setInvites).catch(() => setInvites([]));
+    // Fresh lists replace what's on screen and are kept for the next open.
+    const keep = <T,>(part: HomePart, set: (v: T) => void) => (v: T) => {
+      set(v);
+      saveHomePart(userId, part, v);
+    };
+    loadMyGoing().then(keep('going', setGoing)).catch(() => setGoing((cur) => cur ?? []));
+    loadMyEvents(userId).then(keep('hosting', setHosting)).catch(() => setHosting((cur) => cur ?? []));
+    loadFeed(FEED_LIMIT).then(keep('feed', setFeed)).catch(() => setFeed((cur) => cur ?? []));
+    loadMyInvites().then(keep('invites', setInvites)).catch(() => setInvites((cur) => cur ?? []));
     loadUnreadCount().then(setUnread).catch(() => {});
     Promise.all([loadSeenKeys('friends'), loadSeenKeys('invites')])
       .then(([friends, invitesSeen]) => setSeenKeys({ friends, invites: invitesSeen }))
@@ -194,6 +200,17 @@ export default function HomeScreen() {
 
   // Reload whenever Home comes back into view (after RSVPing, editing, …).
   useFocusEffect(reload);
+
+  // Until the fresh lists arrive, show the ones saved on this phone last time (no placeholders).
+  useEffect(() => {
+    if (!userId) return;
+    loadHomeCache(userId).then((c) => {
+      if (c.going) setGoing((cur) => cur ?? (c.going as GoingEvent[]));
+      if (c.hosting) setHosting((cur) => cur ?? (c.hosting as MyEvent[]));
+      if (c.feed) setFeed((cur) => cur ?? (c.feed as FeedItem[]));
+      if (c.invites) setInvites((cur) => cur ?? (c.invites as MyInvite[]));
+    });
+  }, [userId]);
 
   // An invite link opened before signing in: continue to it now.
   useEffect(() => {

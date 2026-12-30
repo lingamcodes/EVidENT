@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { makeRedirectUri } from 'expo-auth-session';
+import { clearHomeCache } from './homeCache';
 import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -319,6 +320,8 @@ export async function signOut() {
   // This phone stops getting the account's notifications (needs the session, so first).
   await turnOffPush(false).catch(() => {});
   await supabase.auth.signOut();
+  // Forget the Home lists saved on this phone (src/lib/homeCache.ts).
+  await clearHomeCache();
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
