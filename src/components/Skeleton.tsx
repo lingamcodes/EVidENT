@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, motion, opacity, radii, sizes } from '@/theme/tokens';
+import { colors, motion, radii, sizes } from '@/theme/tokens';
 
 type GroupProps = {
   children: ReactNode;
@@ -12,36 +12,20 @@ type GroupProps = {
 
 /**
  * A loading placeholder made of Bones. Invisible for the first moment (so fast
- * loads don't flash), then fades in and pulses as one — a single animation per
- * group. Stays still when the phone's Reduce Motion is on.
+ * loads don't flash), then fades in once and stays still.
  */
 export function Skeleton({ children, label = 'Loading', style }: GroupProps) {
   const fade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    let animation: Animated.CompositeAnimation | null = null;
-    let cancelled = false;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((still) => {
-        if (cancelled) return;
-        const appear = Animated.sequence([
-          Animated.delay(motion.skeletonDelay),
-          Animated.timing(fade, { toValue: 1, duration: motion.skeletonFadeIn, useNativeDriver: true }),
-        ]);
-        const pulse = Animated.loop(
-          Animated.sequence([
-            Animated.timing(fade, { toValue: opacity.skeletonLow, duration: motion.skeletonPulse, useNativeDriver: true }),
-            Animated.timing(fade, { toValue: 1, duration: motion.skeletonPulse, useNativeDriver: true }),
-          ]),
-        );
-        animation = still ? appear : Animated.sequence([appear, pulse]);
-        animation.start();
-      });
-    return () => {
-      cancelled = true;
-      animation?.stop();
-    };
+    // One short fade-in, then still. No endless pulse: a never-ending native animation held
+    // back screen updates on iOS (Home kept showing placeholders until you touched the screen).
+    const appear = Animated.sequence([
+      Animated.delay(motion.skeletonDelay),
+      Animated.timing(fade, { toValue: 1, duration: motion.skeletonFadeIn, useNativeDriver: true }),
+    ]);
+    appear.start();
+    return () => appear.stop();
   }, [fade]);
 
   return (
