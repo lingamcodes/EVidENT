@@ -184,6 +184,8 @@ staff_log                  -- every staff action and look at the queue: staff_id
 --   name/username only); the app adds 7-day links for their own photos (src/lib/exportData.ts).
 -- delete_my_account(): deletes the caller's auth user → cascades everything;
 --   the app removes their Storage files first (SQL can't delete storage objects)
+--   Also used by "Not you? Sign out" during onboarding (StartOverButton, 2026-12-31): an account
+--   that hasn't finished onboarding is deleted on sign-out, so the next sign-in starts fresh.
 --   Apple-linked accounts confirm with Apple first; Edge Function `apple-revoke` swaps that
 --   code and revokes Evlore's access (App Store 5.1.1(v); secrets APPLE_TEAM_ID, APPLE_KEY_ID,
 --   APPLE_PRIVATE_KEY; deploy like sign-in-username, dev only by CLI). If it fails, deletion
