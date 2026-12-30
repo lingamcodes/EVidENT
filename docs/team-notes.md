@@ -45,6 +45,11 @@ and current state that grew out of building it. Update it when something here ch
   every look at the queue. Run it on your computer with `npm run web:local` →
   http://localhost:3000/staff (needs `web/public/config.js` with the dev keys).
 
+- **Fixing what organisers report (2026-12-30):** dev build + dev database first, then an
+  Expo update to the `staging` branch that only dev builds open, then `npm run update:release`
+  copies that exact update to organisers' apps. No new build for app-code fixes. Steps:
+  `docs/fix-workflow.md`.
+
 ## Working together
 - **Branches:** do new work on your own branch off `profiles` (e.g. `danzel/<feature>`),
   then merge it into `profiles`. Don't commit straight to `main`.
