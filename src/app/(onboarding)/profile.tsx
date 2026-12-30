@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Avatar, Button, Chevron, IconButton, Input, Screen, StepProgress, Text } from '@/components';
-import { stepOneDone, useAuth } from '@/lib/auth';
+import { onboardingRedirect, useAuth } from '@/lib/auth';
 import { pickAndUploadAvatar } from '@/lib/avatar';
 import { supabase } from '@/lib/supabase';
 import { spacing } from '@/theme/tokens';
@@ -55,9 +55,10 @@ export default function ProfileStep() {
 
   const name = profile?.name || 'You';
 
-  // Step 1 (name, username, Terms) not saved yet: go back to it. Google/Apple sign-ups
-  // could land here straight from the password screen (TestFlight, 30 Dec).
-  if (profile && !stepOneDone(profile)) return <Redirect href="/account" />;
+
+  // Every sign-up does the steps in order (see _layout.tsx).
+  const goTo = onboardingRedirect('profile', profile);
+  if (goTo) return <Redirect href={goTo} />;
 
   return (
     <Screen>

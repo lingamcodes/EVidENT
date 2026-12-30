@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Chevron, IconButton, PersonRow, Screen, StepProgress, Text } from '@/components';
-import { stepOneDone, useAuth } from '@/lib/auth';
+import { onboardingRedirect, useAuth } from '@/lib/auth';
 import { follow, relationButton, unfollow, type Relation } from '@/lib/profiles';
 import { supabase } from '@/lib/supabase';
 import { spacing } from '@/theme/tokens';
@@ -52,14 +52,20 @@ export default function FollowStep() {
       .eq('id', userId);
     if (updateError) {
       setFinishing(false);
+      // The server refuses to finish without step 1's Terms tick: take them back to it.
+      if (/Terms/.test(updateError.message)) {
+        await refreshProfile();
+        return router.replace('/account');
+      }
       return setError(updateError.message);
     }
     await refreshProfile();
   };
 
-  // Step 1 (name, username, Terms) not saved yet: go back to it. Google/Apple sign-ups
-  // could land here straight from the password screen (TestFlight, 30 Dec).
-  if (profile && !stepOneDone(profile)) return <Redirect href="/account" />;
+
+  // Every sign-up does the steps in order (see _layout.tsx).
+  const goTo = onboardingRedirect('follow', profile);
+  if (goTo) return <Redirect href={goTo} />;
 
   return (
     <Screen>

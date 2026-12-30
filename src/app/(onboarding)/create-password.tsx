@@ -1,8 +1,9 @@
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Input, Screen, Text } from '@/components';
-import { MIN_PASSWORD_LENGTH, setPassword, signOut, useAuth } from '@/lib/auth';
+import { MIN_PASSWORD_LENGTH, onboardingRedirect, setPassword, signOut, useAuth } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
 
 /**
@@ -29,13 +30,18 @@ export default function CreatePasswordScreen() {
     setError(undefined);
     try {
       await setPassword(userId, password);
-      // has_password is now true, so onboarding moves on to step 1.
+      // has_password is now true, so this screen sends you on to step 1 (onboardingRedirect).
       await refreshProfile();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your password.');
       setBusy(false);
     }
   };
+
+
+  // Every sign-up does the steps in order (see _layout.tsx).
+  const goTo = onboardingRedirect('create-password', profile);
+  if (goTo) return <Redirect href={goTo} />;
 
   return (
     <Screen>

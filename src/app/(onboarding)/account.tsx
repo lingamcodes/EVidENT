@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, ChoiceRow, Input, Screen, SegmentedControl, StepProgress, Text } from '@/components';
-import { signOut, useAuth } from '@/lib/auth';
+import { onboardingRedirect, signOut, useAuth } from '@/lib/auth';
 import { siteUrl } from '@/lib/links';
 import { supabase } from '@/lib/supabase';
 import { cleanUsername, useUsernameCheck, usernameMessage } from '@/lib/username';
@@ -56,6 +56,11 @@ export default function AccountStep() {
   };
 
   const message = usernameMessage[status];
+
+
+  // Every sign-up does the steps in order (see _layout.tsx).
+  const goTo = onboardingRedirect('account', profile);
+  if (goTo) return <Redirect href={goTo} />;
 
   return (
     <Screen>

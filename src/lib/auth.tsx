@@ -259,6 +259,21 @@ export function stepOneDone(profile: { username: string | null; terms_accepted_a
   return !!profile.username && !!profile.terms_accepted_at;
 }
 
+type OnboardingProfile = { has_password: boolean | null; username: string | null; terms_accepted_at: string | null };
+type OnboardingScreen = 'create-password' | 'account' | 'profile' | 'follow';
+
+/**
+ * Where someone on this onboarding screen must go instead, or null to stay. Google / Apple
+ * sign-ups set a password first; then everyone does step 1 before steps 2 and 3.
+ */
+export function onboardingRedirect(screen: OnboardingScreen, profile: OnboardingProfile | null) {
+  if (!profile) return null; // still loading
+  if (!profile.has_password) return screen === 'create-password' ? null : '/create-password';
+  if (screen === 'create-password') return '/account';
+  if (screen === 'account') return null;
+  return stepOneDone(profile) ? null : '/account';
+}
+
 /** A banned account (back office) gets a plain message instead of "User is banned". */
 function suspendedOr(error: { code?: string }) {
   return error.code === 'user_banned' ? new Error('This account has been suspended. If you think this is a mistake, email support@evlore.app.') : error;
