@@ -63,7 +63,7 @@ export default function FollowStep() {
 
   return (
     <Screen>
-      <IconButton icon={<Chevron direction="left" />} onPress={() => router.back()} accessibilityLabel="Back" variant="ghost" />
+      <IconButton icon={<Chevron direction="left" />} onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} accessibilityLabel="Back" variant="ghost" />
       <StepProgress total={3} current={3} />
       <View style={{ gap: spacing.xs }}>
         <Text variant="eyebrow">Step 3 of 3</Text>
