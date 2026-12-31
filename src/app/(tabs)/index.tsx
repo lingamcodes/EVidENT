@@ -376,7 +376,7 @@ export default function HomeScreen() {
               </View>
             </View>
             </View>
-            <PeekStrip direction="down" label="See Friends · Invites" badge={friendsBadge + invitesBadge} onPress={goToFeed} />
+            <PeekStrip direction="down" label="See Friends · Invites" badge={friendsBadge + invitesBadge} onPress={goToFeed} hidden={onSlide2} />
           </View>
 
           {/* ── Slide 2: Friends | Invites ─────────────────────────────── */}
