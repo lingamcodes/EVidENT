@@ -22,7 +22,7 @@ type ItemProps = TabTriggerSlotProps & {
   icon: SymbolViewProps['name'];
 };
 
-/** One tab: icon over a small bold label; accent when active. Used as a TabTrigger child. */
+/** One tab: just the icon (the name is read out by screen readers); accent when active. Used as a TabTrigger child. */
 export const TabBarItem = forwardRef<ComponentRef<typeof View>, ItemProps>(function TabBarItem(
   { label, icon, isFocused, ...pressable },
   ref,
@@ -38,7 +38,6 @@ export const TabBarItem = forwardRef<ComponentRef<typeof View>, ItemProps>(funct
       style={styles.item}
     >
       <SymbolView name={icon} size={sizes.icon} tintColor={tint} />
-      <Text variant="tabLabel" tone={isFocused ? 'accent' : 'subtle'}>{label}</Text>
     </Pressable>
   );
 });
@@ -73,7 +72,7 @@ const styles = StyleSheet.create({
     maxWidth: layout.contentMaxWidth,
     alignSelf: 'center',
   },
-  item: { alignItems: 'center', gap: spacing.xxs, minWidth: sizes.tabBarCreate },
+  item: { alignItems: 'center', justifyContent: 'center', minWidth: sizes.tabBarCreate, minHeight: layout.touchTarget },
   create: {
     width: sizes.tabBarCreate,
     height: sizes.tabBarCreate,
