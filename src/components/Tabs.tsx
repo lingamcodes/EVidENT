@@ -69,7 +69,9 @@ const styles = StyleSheet.create({
     gap: spacing.xxs,
     padding: spacing.xxs,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
+    borderWidth: borders.hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.group,
   },
   pill: {
     flex: 1,

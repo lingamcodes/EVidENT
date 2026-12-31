@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   bar: {
     paddingTop: spacing.sm + 1,
     paddingHorizontal: spacing.xxl - 2,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.pageBottom,
     borderTopWidth: borders.hairline,
     borderTopColor: colors.border,
   },

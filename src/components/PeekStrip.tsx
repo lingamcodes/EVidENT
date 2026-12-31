@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
-    backgroundColor: colors.background,
+    backgroundColor: colors.group,
   },
   up: { borderBottomWidth: borders.hairline, borderBottomColor: colors.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 1 },

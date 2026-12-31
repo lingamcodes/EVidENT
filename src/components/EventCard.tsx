@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     width: sizes.eventCard.width,
     borderRadius: radii.lg,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.group,
     borderWidth: borders.hairline,
     borderColor: colors.border,
   },

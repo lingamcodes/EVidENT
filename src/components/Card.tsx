@@ -30,7 +30,7 @@ export function Card({ children, onPress, padding = 'md', tone = 'surface', acce
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.group,
     borderWidth: borders.hairline,
     borderColor: colors.border,
     borderRadius: radii.lg,
@@ -40,6 +40,6 @@ const styles = StyleSheet.create({
   sm: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
   md: { paddingVertical: spacing.md, paddingHorizontal: spacing.md + 2 },
   sunken: { backgroundColor: colors.surfaceSunken },
-  dashed: { backgroundColor: colors.background, borderColor: colors.dashedBorder, borderStyle: 'dashed' },
+  dashed: { backgroundColor: colors.group, borderColor: colors.dashedBorder, borderStyle: 'dashed' },
   pressed: { backgroundColor: colors.surfaceSunken },
 });

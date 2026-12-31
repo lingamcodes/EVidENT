@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenGutter,
     paddingTop: spacing.md,
     paddingBottom: spacing.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.group,
     borderTopWidth: borders.hairline,
     borderTopColor: colors.border,
   },

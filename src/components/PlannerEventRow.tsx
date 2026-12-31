@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: borders.hairline,
   },
-  firm: { backgroundColor: colors.background, borderColor: colors.border },
+  firm: { backgroundColor: colors.group, borderColor: colors.border },
   maybe: { borderColor: colors.neutralMuted, opacity: opacity.dimmed },
   tableRow: { borderWidth: 0, borderRadius: 0, paddingVertical: spacing.sm },
   pressed: { backgroundColor: colors.surfaceSunken },

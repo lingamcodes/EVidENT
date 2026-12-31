@@ -159,6 +159,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: borders.hairline,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.group,
   },
 });

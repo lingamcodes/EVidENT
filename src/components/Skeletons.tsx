@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radii.lg,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.group,
     borderWidth: borders.hairline,
     borderColor: colors.border,
   },

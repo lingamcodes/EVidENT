@@ -36,6 +36,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: borders.hairline,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.group,
   },
 });
