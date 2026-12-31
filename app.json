@@ -23,6 +23,7 @@
       "adaptiveIcon": {
         "backgroundColor": "#F5EAD8",
         "foregroundImage": "./assets/images/evlore-android-foreground.png",
+        "backgroundImage": "./assets/images/evlore-android-background.png",
         "monochromeImage": "./assets/images/evlore-android-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
