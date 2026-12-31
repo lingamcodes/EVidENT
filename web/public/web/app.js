@@ -26,6 +26,7 @@
   var EMAIL = /^\S+@\S+\.\S+$/;
   var MIN_PASSWORD = 8;
   var RETURN_KEY = 'evlore.web.return';
+  var REPLY_KEY = 'evlore-invite-reply';
   var session = null;
   var me = null; // own users row (get_my_profile)
   var recovering = false; // opened from a password-reset email
@@ -184,8 +185,7 @@
     if (!me) return render(h('p', { class: 'error', text: "Couldn't load your account. Refresh to try again." }));
     if (!me.onboarded_at) { rememberReturn(); return onboardingPage(); }
     if (page === 'join' && parts[1]) return joinPage(parts[1]);
-    // #/event/<id>/yes|no: sent from an invite's buttons — the event page sends that reply.
-    if (page === 'event' && parts[1]) return eventPage(parts[1], parts[2]);
+    if (page === 'event' && parts[1]) return eventPage(parts[1], takeReply(parts[1]));
     return homePage();
   }
   window.addEventListener('hashchange', route);
@@ -517,7 +517,9 @@
           b.textContent = label;
           return msg(out, errText(j.error));
         }
-        go('#/event/' + j.data + '/' + answer);
+        // Not in the link: a crafted "#/event/<id>/yes" link could RSVP someone who opens it.
+        sessionStorage.setItem(REPLY_KEY, JSON.stringify({ id: j.data, answer: answer, at: Date.now() }));
+        go('#/event/' + j.data);
       });
       buttons.push(b);
       return b;
@@ -535,6 +537,15 @@
 
   // ── Event: details, reply, questionnaire, online link, How to pay ─────
   var COLS = 'id, title, date_time, ends_at, location, location_type, cover_image, host_id, rsvp_by, cost';
+
+  // The invite buttons' reply for this event, if they just set one (used once, within a minute).
+  function takeReply(id) {
+    var p = null;
+    try { p = JSON.parse(sessionStorage.getItem(REPLY_KEY)); } catch (_) {}
+    if (!p || p.id !== id) return null;
+    sessionStorage.removeItem(REPLY_KEY);
+    return Date.now() - p.at < 60000 && (p.answer === 'yes' || p.answer === 'no') ? p.answer : null;
+  }
 
   async function eventPage(id, autoReply) {
     var v = ++view;
@@ -583,7 +594,6 @@
 
     // From an invite's buttons: send that reply once (the host's questions first, if any).
     if (!isHost && (autoReply === 'yes' || autoReply === 'no')) {
-      history.replaceState(null, '', '#/event/' + id); // a reload doesn't send it again
       if (!social.rsvp_open) return;
       if (autoReply === 'yes' && social.my_status !== 'yes' && social.my_status !== 'requested') {
         if (social.has_questions) return showQuestions(replyBox, e, social, social.needs_approval ? 'Ask to join' : 'I’m going');

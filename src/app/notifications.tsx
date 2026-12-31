@@ -12,7 +12,10 @@ import { removedText, requestNotAcceptedText } from '@/lib/rsvp';
 const PREVIEW_CHARS = 120;
 
 /** Read once you've seen them here (photo reviews and requests wait for the host). */
-const SEEN_ON_OPEN = new Set(['announcement', 'request_accepted', 'request_declined', 'removed_from_event', 'reminder', 'invite_accepted']);
+const SEEN_ON_OPEN = new Set([
+  'announcement', 'request_accepted', 'request_declined', 'removed_from_event', 'reminder', 'invite_accepted',
+  'rsvp_closing_day', 'rsvp_closing_soon', 'rsvp_closed',
+]);
 
 const preview = (text: string) => (text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS).trimEnd()}…` : text);
 
@@ -39,6 +42,14 @@ function sentence(n: AppNotification) {
       return <><RowBold>You're in!</RowBold> {n.event?.title}</>;
     case 'reminder':
       return <><RowBold>{n.event?.host?.name ?? 'The host'}</RowBold> is waiting for your reply to {title}</>;
+    case 'rsvp_closing_day':
+      return <><RowBold>RSVPs close in 24 hours</RowBold> for {n.event?.title}. Reply now</>;
+    case 'rsvp_closing_soon':
+      return <><RowBold>RSVPs close in 2 hours</RowBold> for {n.event?.title}. Reply now</>;
+    case 'rsvp_closed':
+      return <><RowBold>RSVPs have closed</RowBold> for {n.event?.title}</>;
+    case 'end_event_prompt':
+      return <>Is {title} over? <RowBold>Tap to end it</RowBold>, so it moves to your archive</>;
     case 'invite_accepted':
       return <><RowBold>{n.actor?.name ?? 'Someone'}</RowBold> accepted your invite to {title}</>;
     case 'request_declined':

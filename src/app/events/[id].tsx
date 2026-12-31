@@ -34,6 +34,7 @@ import {
 } from '@/components';
 import { announceHref, deleteAnnouncement, loadAnnouncements, type Announcement } from '@/lib/announcements';
 import { useAuth } from '@/lib/auth';
+import { takePendingReply } from '@/lib/pendingReply';
 import {
   directionsUrl,
   inviteLink,
@@ -48,10 +49,11 @@ import {
   setGuestPaid,
   type EventPage,
   type Person,
+  endEvent,
 } from '@/lib/events';
 import { addToCalendar, confirmNoClash } from '@/lib/calendar';
 import { categoryLabel, costLabel } from '@/lib/categories';
-import { formatEventWhen, relativeUntil, timeAgo } from '@/lib/format';
+import { formatEventWhen, relativeUntil, timeAgo, shownEnd } from '@/lib/format';
 import {
   addEventPhotos,
   deleteEventPhoto,
@@ -89,8 +91,10 @@ import { sizes, spacing } from '@/theme/tokens';
 export default function EventScreen() {
   // review=1: opened from "Review" on Home — open the first new photo.
   // requests=1: opened from a "people asked to join" notification — open the guest list.
-  // reply=yes|no: opened from an invite's Accept / Join / Ask to join / Decline — send it once.
-  const { id, review, requests, reply } = useLocalSearchParams<{ id: string; review?: string; requests?: string; reply?: string }>();
+  const { id, review, requests } = useLocalSearchParams<{ id: string; review?: string; requests?: string }>();
+  // Opened from an invite's Accept / Join / Ask to join / Decline: send that reply once.
+  // Handed over in memory by the invite screen, never read from the link.
+  const [reply] = useState(() => takePendingReply(id));
   const { session, showNotice } = useAuth();
   const userId = session?.user.id;
 
@@ -200,6 +204,7 @@ export default function EventScreen() {
   };
   // Host: take someone off the guest list (asks first).
   const [removing, setRemoving] = useState<Person | null>(null);
+  const [ending, setEnding] = useState(false);
   const confirmRemove = async () => {
     const person = removing;
     if (!person) return;
@@ -303,7 +308,7 @@ export default function EventScreen() {
       const ok = await confirmNoClash({
         title: page.title,
         start: new Date(page.dateTime),
-        end: page.endsAt ? new Date(page.endsAt) : null,
+        end: shownEnd(page.dateTime, page.endsAt) ? new Date(shownEnd(page.dateTime, page.endsAt)!) : null,
       });
       if (!ok) return;
     }
@@ -331,9 +336,8 @@ export default function EventScreen() {
   // already the answer.
   const replySent = useRef(false);
   useEffect(() => {
-    if (replySent.current || (reply !== 'yes' && reply !== 'no') || !page || !social || page.isHost) return;
+    if (replySent.current || !reply || !page || !social || page.isHost) return;
     replySent.current = true;
-    router.setParams({ reply: undefined });
     if (reply === 'yes' && social.my_status !== 'yes' && social.my_status !== 'requested') respond('yes');
     if (reply === 'no' && social.my_status !== 'no') respond('no');
   }, [reply, page, social]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -488,6 +492,22 @@ export default function EventScreen() {
       accessibilityLabel={`Remove ${p.name} from the event`}
     />
   );
+  // No end time set: it's happening until the host ends it (12 hours at most).
+  const canEnd = page.isHost && published && started && !ended && !shownEnd(page.dateTime, page.endsAt);
+  const endNow = async () => {
+    setEnding(true);
+    try {
+      await endEvent(id);
+      if (userId) setPage(await loadEventPage(id, userId));
+      showNotice(`${page.title} has ended. It's in your archive now.`);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not end the event.');
+    } finally {
+      setEnding(false);
+    }
+  };
+  // Replies stay open after the start now (until RSVP-by, or the end for public events).
+  const repliesOpen = published && !ended && social?.rsvp_open !== false;
   const goingWord = ended ? 'went' : 'going';
   const goingTitle = ended ? 'Went' : 'Going';
   const goingNames = page.going.slice(0, 2).map((p) => p.name.split(' ')[0]);
@@ -547,6 +567,14 @@ export default function EventScreen() {
           <Text variant="body" tone="strong">Draft — only you can see this. Publish it from Edit event.</Text>
         </Card>
       )}
+      {canEnd && (
+        <Card tone="sunken">
+          <View style={{ gap: spacing.sm }}>
+            <Text variant="body" tone="strong">Happening now. When it's over, end it so it moves to your archive.</Text>
+            <Button label="End event" variant="outline" onPress={endNow} loading={ending} />
+          </View>
+        </Card>
+      )}
 
       <View style={{ alignItems: 'center', gap: spacing.sm }}>
         <Text variant="display" align="center">{page.title}</Text>
@@ -591,7 +619,7 @@ export default function EventScreen() {
                 addToCalendar({
                   title: page.title,
                   start: new Date(page.dateTime!),
-                  end: page.endsAt ? new Date(page.endsAt) : null,
+                  end: shownEnd(page.dateTime, page.endsAt) ? new Date(shownEnd(page.dateTime, page.endsAt)!) : null,
                   location: page.location,
                 }).catch(() => showNotice('Could not open your calendar.'))
               }
@@ -868,7 +896,7 @@ export default function EventScreen() {
             people={page.pending}
             // One person at a time, or everyone with "Remind all" below.
             action={
-              published && !started
+              repliesOpen
                 ? (p) => (
                     <Button
                       label={reminded.has(p.id) ? 'Reminded' : 'Remind'}
@@ -882,7 +910,7 @@ export default function EventScreen() {
                 : undefined
             }
           />
-          {published && !started && page.pending.length > 1 && (
+          {repliesOpen && page.pending.length > 1 && (
             <View style={{ alignItems: 'flex-start' }}>
               <Button
                 label={`Remind all ${page.pending.length}`}

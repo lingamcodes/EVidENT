@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import type { Question, QuestionType } from '@/components/questionnaire/types';
 import { sizes } from '@/theme/tokens';
 import { CATEGORIES, effectiveCategories, suggestCategories, type CategoryKey } from './categories';
-import { combineDateAndTime } from './format';
+import { combineDateAndTime, shownEnd } from './format';
 import { pickAndUploadImage, THUMB_WIDTH } from './images';
 import { markDataChanged } from './freshness';
 import { supabase } from './supabase';
@@ -315,7 +315,9 @@ export async function loadEventForm(id: string): Promise<EventForm> {
   if (error) throw error;
 
   const start = event.date_time ? new Date(event.date_time) : null;
-  const end = event.ends_at ? new Date(event.ends_at) : null;
+  // An automatic end (no end time set) loads as none.
+  const realEnd = shownEnd(event.date_time, event.ends_at);
+  const end = realEnd ? new Date(realEnd) : null;
   const rsvp = event.rsvp_by ? new Date(event.rsvp_by) : null;
   const multiDay = !!(start && end && start.toDateString() !== end.toDateString());
   const isPrivate = event.visibility !== 'public';
@@ -700,6 +702,13 @@ export function pickAndUploadCover(userId: string) {
 /* ── Invite links ────────────────────────────────────────────────────── */
 
 /** A new code for your invite link (the host's event link, or a guest's own) — the old link stops working. */
+/** Host: "End event" — it's over now (moves it to the archive). */
+export async function endEvent(eventId: string) {
+  const { error } = await supabase.rpc('end_event', { p_event: eventId });
+  if (error) throw error;
+  markDataChanged();
+}
+
 export async function resetInviteCode(eventId: string): Promise<string> {
   const { data, error } = await supabase.rpc('reset_invite_code', { p_event: eventId });
   if (error) throw error;

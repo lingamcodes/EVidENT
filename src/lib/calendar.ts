@@ -4,7 +4,7 @@ import * as Calendar from 'expo-calendar/legacy';
 import { Alert, Platform } from 'react-native';
 
 import { colors } from '@/theme/tokens';
-import { formatTime } from './format';
+import { formatTime, shownEnd } from './format';
 import { isFirm, type PlannerEvent } from './planner';
 import { supabase } from './supabase';
 
@@ -153,11 +153,11 @@ export async function syncToPhoneCalendar(userId: string): Promise<number | null
   try {
     for (const e of mine) {
       const start = new Date(e.date_time);
-      next.ends![e.id] = e.ends_at ?? e.date_time;
+      next.ends![e.id] = shownEnd(e.date_time, e.ends_at) ?? e.date_time;
       const details = {
         title: e.title,
         startDate: start,
-        endDate: e.ends_at ? new Date(e.ends_at) : new Date(start.getTime() + DEFAULT_LENGTH_MS),
+        endDate: shownEnd(e.date_time, e.ends_at) ? new Date(shownEnd(e.date_time, e.ends_at)!) : new Date(start.getTime() + DEFAULT_LENGTH_MS),
         location: e.location ?? '',
         notes: e.status === 'hosting' ? 'Hosting · from Evlore' : 'Going · from Evlore',
       };

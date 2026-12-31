@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { shownEnd } from './format';
 
 /**
  * The Planner (design 7a): a month calendar of your events. Status says how you're
@@ -44,7 +45,7 @@ const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(
 /** Does the event cover this calendar day (multi-day events cover each day)? */
 export function onDay(e: PlannerEvent, day: Date) {
   const start = dayStart(new Date(e.date_time)).getTime();
-  const end = dayStart(new Date(e.ends_at ?? e.date_time)).getTime();
+  const end = dayStart(new Date(shownEnd(e.date_time, e.ends_at) ?? e.date_time)).getTime();
   const t = dayStart(day).getTime();
   return t >= start && t <= end;
 }

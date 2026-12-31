@@ -239,7 +239,8 @@ event_invites              -- who can see/join a private event
   --   (title, host, when, where, cover, invited_by_name — never guests or media)
   --   get_invite_status(code) (signed in): hosting | going | waitlist | requested | refused |
   --   declined | invited | none, plus action accept | ask | join — the invite screen shows
-  --   Accept / Decline, Ask to join or Join (then the event page sends the reply: reply=yes|no),
+  --   Accept / Decline, Ask to join or Join (then the event page sends the reply, handed over in
+  --   memory by src/lib/pendingReply.ts — never in the link, so a link can't RSVP anyone),
   --   or "View event" once you're further in.
   -- PERSONAL LINKS (WhatsApp invite rules, 2026-12-31, Isaac): the host's link is
   --   events.invite_code; each guest who may invite gets their own in table invite_links

@@ -203,7 +203,7 @@ const JPEG = Buffer.from(
     check('Host sees exactly 2 going (capacity respected)', going === 2, JSON.stringify(hostView));
     // (Mei hosts the past event, so test as Rachel.)
     const { error: past } = await rachel.rpc('set_rsvp', { p_event_id: EV.past, p_status: 'yes' });
-    check("Can't RSVP to an event that already happened", /started/i.test(errMsg(past)), errMsg(past));
+    check("Can't RSVP to an event that already happened", /ended/i.test(errMsg(past)), errMsg(past));
     const { error: own } = await sundown.rpc('set_rsvp', { p_event_id: EV.kallang, p_status: 'yes' });
     check("Host can't RSVP to own event", /hosting/i.test(errMsg(own)), errMsg(own));
     const { error: direct } = await mei.from('rsvps').insert({ event_id: EV.concert, user_id: ID.mei, status: 'no' });

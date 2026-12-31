@@ -345,12 +345,15 @@ export type Database = {
           approve_guests: boolean
           capacity: number | null
           categories: string[]
+          closing_reminders_sent: number
           cost: number | null
           cover_image: string | null
           created_at: string
           date_time: string | null
           description: string | null
+          end_prompts_sent: number
           ends_at: string | null
+          ends_at_auto: boolean
           external_chat_link: string | null
           host_id: string
           id: string
@@ -362,6 +365,7 @@ export type Database = {
           location_updated_at: string | null
           map_link: string | null
           rsvp_by: string | null
+          rsvp_closed_notified: boolean
           status: string
           tags: string[]
           title: string
@@ -374,12 +378,15 @@ export type Database = {
           approve_guests?: boolean
           capacity?: number | null
           categories?: string[]
+          closing_reminders_sent?: number
           cost?: number | null
           cover_image?: string | null
           created_at?: string
           date_time?: string | null
           description?: string | null
+          end_prompts_sent?: number
           ends_at?: string | null
+          ends_at_auto?: boolean
           external_chat_link?: string | null
           host_id: string
           id?: string
@@ -391,6 +398,7 @@ export type Database = {
           location_updated_at?: string | null
           map_link?: string | null
           rsvp_by?: string | null
+          rsvp_closed_notified?: boolean
           status?: string
           tags?: string[]
           title: string
@@ -402,12 +410,15 @@ export type Database = {
           approve_guests?: boolean
           capacity?: number | null
           categories?: string[]
+          closing_reminders_sent?: number
           cost?: number | null
           cover_image?: string | null
           created_at?: string
           date_time?: string | null
           description?: string | null
+          end_prompts_sent?: number
           ends_at?: string | null
+          ends_at_auto?: boolean
           external_chat_link?: string | null
           host_id?: string
           id?: string
@@ -419,6 +430,7 @@ export type Database = {
           location_updated_at?: string | null
           map_link?: string | null
           rsvp_by?: string | null
+          rsvp_closed_notified?: boolean
           status?: string
           tags?: string[]
           title?: string
@@ -1111,6 +1123,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      end_event: { Args: { p_event: string }; Returns: undefined }
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json }
       follow_user: { Args: { p_target: string }; Returns: string }
       generate_invite_code: {

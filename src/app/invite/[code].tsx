@@ -6,6 +6,7 @@ import { Avatar, Button, Card, CoverImage, IconButton, Screen, Text } from '@/co
 import { useAuth } from '@/lib/auth';
 import { getInvitePreview, getInviteStatus, joinByCode, type InvitePreview, type InviteStatus } from '@/lib/events';
 import { formatWhen } from '@/lib/format';
+import { setPendingReply } from '@/lib/pendingReply';
 import { spacing } from '@/theme/tokens';
 
 /** What to say when you're already part of it (beyond being invited). */
@@ -59,7 +60,8 @@ export default function InviteScreen() {
     setError(undefined);
     try {
       const id = await joinByCode(code);
-      router.replace({ pathname: '/events/[id]', params: { id, reply: answer } });
+      setPendingReply(id, answer); // in memory, not in the link (see pendingReply.ts)
+      router.replace({ pathname: '/events/[id]', params: { id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not open this invite.');
       setBusy(null);

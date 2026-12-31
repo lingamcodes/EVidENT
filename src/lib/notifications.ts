@@ -10,6 +10,9 @@ import { supabase } from './supabase';
  *  - 'request_accepted' / 'request_declined': the host answered your request
  *  - 'removed_from_event': the host took you off the guest list
  *  - 'invite_accepted': someone invited to your event accepted (actor = who)
+ *  - 'rsvp_closing_day' / 'rsvp_closing_soon': replies close in 24 / 2 hours (invited, no reply yet)
+ *  - 'rsvp_closed': the host's RSVP-by time has passed
+ *  - 'end_event_prompt': host, an event with no end time is 3 / 6 / 9 hours in — end it?
  * Push notifications come later (Expo Push, with the development build).
  */
 export type AppNotification = {

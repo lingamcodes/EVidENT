@@ -50,7 +50,8 @@ export function formatLongDate(date: Date) {
 export function formatEventWhen(startIso: string | null, endIso: string | null) {
   if (!startIso) return { date: 'Date to be confirmed', time: '' };
   const start = inSg(new Date(startIso));
-  const end = endIso ? inSg(new Date(endIso)) : null;
+  const shown = shownEnd(startIso, endIso);
+  const end = shown ? inSg(new Date(shown)) : null;
   const sgt = sgSuffix();
   if (end && end.toDateString() !== start.toDateString()) {
     const short = (d: Date) => d.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -62,6 +63,17 @@ export function formatEventWhen(startIso: string | null, endIso: string | null) 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+
+/**
+ * Events with no end time get a hidden one 12 hours after the start (database, 2026-12-31),
+ * so they count as happening until the host ends them. That end is never shown: this gives
+ * the end to show, or null. (An end the host set at exactly 12 hours is hidden too.)
+ */
+export const AUTO_END_MS = 12 * HOUR;
+export function shownEnd(startIso: string | null, endIso: string | null) {
+  if (!startIso || !endIso) return endIso;
+  return new Date(endIso).getTime() - new Date(startIso).getTime() === AUTO_END_MS ? null : endIso;
+}
 
 /** Countdown badge on "You're going" cards: "in 40 min", "in 4 hrs", "in 3 days". */
 export function relativeUntil(iso: string | null) {
