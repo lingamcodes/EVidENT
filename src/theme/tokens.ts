@@ -81,11 +81,11 @@ export const palette = {
 export const colors = {
   background: palette.yellow,
   /** Page background fade, top to bottom (Screen). */
-  backgroundGradient: [palette.yellowTop, palette.peach] as const,
+  backgroundGradient: [palette.peach, palette.yellowTop] as const,
   /** Cards, chips, strips and bars on the page: see-through, so the page fade shows (2026-12-31). */
   group: 'transparent',
   /** Bottom colour of the page fade: the tab bar (outside Screen) uses it to match the page. */
-  pageBottom: palette.peach,
+  pageBottom: palette.yellowTop,
   surface: palette.cream,
   surfaceSunken: palette.creamSunken,
   /** Loading placeholders (skeleton shapes). */
