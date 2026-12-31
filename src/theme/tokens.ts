@@ -86,6 +86,8 @@ export const colors = {
   group: 'transparent',
   /** Bottom colour of the page fade: the tab bar (outside Screen) uses it to match the page. */
   pageBottom: palette.yellowTop,
+  /** Panels floating on the Planner map (date bar, date list, events of the day). */
+  mapPanel: palette.white,
   surface: palette.cream,
   surfaceSunken: palette.creamSunken,
   /** Loading placeholders (skeleton shapes). */
