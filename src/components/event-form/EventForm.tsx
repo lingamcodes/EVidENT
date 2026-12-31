@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, Share, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import {
@@ -15,7 +15,6 @@ import {
   onlineLinkProblem,
   googleMapsSearchUrl,
   isPlaceTbc,
-  inviteLink,
   pickAndUploadCover,
   rsvpByConflict,
   saveEvent,
@@ -237,14 +236,6 @@ export function EventForm({ initial }: Props) {
       setError(e instanceof Error ? e.message : 'Could not delete the event.');
     }
   };
-
-  const shareInvite = async () => {
-    if (!form.inviteCode) return;
-    await Share.share({
-      message: `You're invited to ${form.title.trim() || 'my event'} on Evlore: ${inviteLink(form.inviteCode)}`,
-    });
-  };
-  const canShare = !!form.inviteCode && initial.status === 'published';
 
   // Pickers can't go out of order: on the same day, the end time starts after the
   // start time and the RSVP-by time stops at the start time.
@@ -536,10 +527,6 @@ export function EventForm({ initial }: Props) {
         ) : (
           <View style={styles.stack}>
             {inviteFriends}
-            <Button label="Share invite link" variant="outline" onPress={shareInvite} disabled={!canShare} fullWidth />
-            {!canShare && (
-              <Text variant="small" tone="subtle">Publish first — then anyone with the link can see the event and join.</Text>
-            )}
             <View style={styles.spread}>
               <Text variant="label" tone="strong">Allow others to invite</Text>
               <Toggle value={form.allowGuestInvites} onChange={(v) => set('allowGuestInvites', v)} accessibilityLabel="Allow others to invite" />
