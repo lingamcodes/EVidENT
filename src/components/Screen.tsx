@@ -24,7 +24,14 @@ type Props = {
 const PAGE_FADE = `linear-gradient(to bottom, ${colors.backgroundGradient.join(', ')})`;
 
 function Background({ children }: { children: ReactNode }) {
-  return <View style={[styles.fill, styles.page]}>{children}</View>;
+  // The fade is its own layer behind the page: on iOS a backgroundImage on the page itself
+  // was drawn over the content.
+  return (
+    <View style={[styles.fill, styles.plain]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fade]} />
+      {children}
+    </View>
+  );
 }
 
 /** Lets inputs ask the screen to scroll them above the keyboard. */
@@ -169,7 +176,8 @@ const styles = StyleSheet.create({
   /** Keeps header / footer content in line with the page on wide screens. */
   column: { width: '100%', maxWidth: layout.contentMaxWidth - 2 * layout.screenGutter, alignSelf: 'center' },
   fill: { flex: 1 },
-  page: { backgroundColor: colors.background, backgroundImage: PAGE_FADE },
+  plain: { backgroundColor: colors.background },
+  fade: { backgroundImage: PAGE_FADE },
   scrollArea: { flex: 1, overflow: 'hidden' },
   collapsingHeader: {
     position: 'absolute',
