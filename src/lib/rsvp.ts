@@ -80,8 +80,10 @@ export type GoingEvent = {
   ends_at: string | null;
   location: string | null;
   cover_image: string | null;
+  host_id: string;
   host_name: string;
   host_username: string | null;
+  host_avatar_url: string | null;
   waitlisted: boolean;
   going_count: number;
   /** People you follow who are going: the count, and up to 3 of them. */
