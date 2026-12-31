@@ -18,6 +18,16 @@
     return;
   }
 
+  // Back from an email link (confirm sign-up)? Read before supabase-js tidies the address.
+  // The link only signs you in in the browser you signed up in (PKCE); opened elsewhere
+  // (WhatsApp's browser → Mail/Gmail) the email is still confirmed, so we say so.
+  var linkInfo = (function () {
+    var q = new URLSearchParams(location.search);
+    var hq = new URLSearchParams((location.hash || '').replace(/^#\/?/, ''));
+    var code = q.get('error_code') || hq.get('error_code');
+    if (code) return { error: code };
+    return q.has('code') ? { code: true } : null;
+  })();
   var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
@@ -27,6 +37,7 @@
   var MIN_PASSWORD = 8;
   var RETURN_KEY = 'evlore.web.return';
   var REPLY_KEY = 'evlore-invite-reply';
+  var linkNotice = null; // shown once on the log-in page after an email link
   var session = null;
   var me = null; // own users row (get_my_profile)
   var recovering = false; // opened from a password-reset email
@@ -130,11 +141,20 @@
       localStorage.setItem(RETURN_KEY, JSON.stringify({ hash: hash, at: Date.now() }));
     }
   }
+  // Only our own invite / event pages (it can come from the account's metadata).
+  function validReturn(hash) {
+    return typeof hash === 'string' && /^#\/(join|event)\/[A-Za-z0-9-]{6,40}$/.test(hash);
+  }
   function afterSignIn() {
     var back = null;
     try { back = JSON.parse(localStorage.getItem(RETURN_KEY)); } catch (_) {}
     localStorage.removeItem(RETURN_KEY);
-    go(back && typeof back.hash === 'string' && back.hash[0] === '#' && Date.now() - back.at < 864e5 ? back.hash : '#/');
+    if (!(back && typeof back.hash === 'string' && back.hash[0] === '#' && Date.now() - back.at < 864e5)) {
+      // Signed up in another browser: the invite they came from, saved at sign-up (a week).
+      var m = session && session.user && session.user.user_metadata;
+      back = m && validReturn(m.web_return) && Date.now() - Number(m.web_return_at) < 7 * 864e5 ? { hash: m.web_return } : null;
+    }
+    go(back ? back.hash : '#/');
   }
 
   // Opens the right page for whoever is signed in now.
@@ -247,6 +267,7 @@
     render(h('div', { class: 'auth' }, pitch(),
       h('div', { class: 'stack narrow' },
         h('h1', { text: 'Log in' }),
+        linkNotice ? h('p', { class: linkNotice.ok ? 'ok' : 'error', text: linkNotice.text }) : null,
         h('p', { class: 'note', text: 'Use the same account as the Evlore app.' }),
         form,
         h('a', { href: '#/forgot', class: 'small', text: 'Forgot password?' }),
@@ -277,7 +298,12 @@
             ? 'This email already has an account. Log in instead.'
             : 'This email already signs in with Google. Use “Continue with Google”.');
         }
-        var r = await sb.auth.signUp({ email: e, password: pw.value, options: { emailRedirectTo: location.origin + '/web' } });
+        // Where they were headed (an invite), kept with the account too: the confirmation
+        // email may open in another browser, which can't see this one's localStorage.
+        var back = null;
+        try { back = JSON.parse(localStorage.getItem(RETURN_KEY)); } catch (_) {}
+        var meta = back && validReturn(back.hash) ? { web_return: back.hash, web_return_at: Date.now() } : {};
+        var r = await sb.auth.signUp({ email: e, password: pw.value, options: { emailRedirectTo: location.origin + '/web', data: meta } });
         if (r.error && /rate limit/i.test(r.error.message)) {
           throw new Error('Too many sign-ups right now. Try again later, or use “Continue with Google”.');
         }
@@ -750,6 +776,12 @@
   sb.auth.getSession().then(function (r) {
     session = r.data.session;
     started = true;
+    if (linkInfo && !session) {
+      linkNotice = linkInfo.error === 'otp_expired'
+        ? { ok: false, text: 'That link has expired or was already used. If you confirmed your email before, log in. If not, sign up again for a new link.' }
+        : { ok: true, text: 'Your email is confirmed. Log in to carry on.' };
+      history.replaceState(null, '', location.pathname + '#/signin');
+    }
     enter();
   });
 })();
