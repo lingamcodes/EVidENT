@@ -248,6 +248,8 @@ export const sizes = {
   countBadge: 18,
   /** Home slide 1 shrinks carousel cards to fit one screen, but never below this. */
   eventCardMinWidth: 150,
+  /** Home grows its cards up to this to fill the first screen (both rows still fit). */
+  homeEventCardMax: 320,
   /** Pull this far past the top of a list (iOS) to jump back to the previous slide. */
   pullBackDistance: 60,
   /** Always-visible scroll bar beside a ScrollPanel: track width, shortest handle. */

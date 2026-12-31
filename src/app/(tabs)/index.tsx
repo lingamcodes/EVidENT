@@ -105,7 +105,7 @@ export default function HomeScreen() {
     const key = `${slide1BodyH}:${going?.length ?? 0}:${hosting?.length ?? 0}`;
     if (triedWidths.current.key !== key) triedWidths.current = { key, widths: new Set([cardWidth]) };
     const target = cardWidth - (slide1ContentH - slide1BodyH) / carousels;
-    const next = Math.round(Math.min(sizes.eventCard.width, Math.max(sizes.eventCardMinWidth, target)));
+    const next = Math.round(Math.min(sizes.homeEventCardMax, Math.max(sizes.eventCardMinWidth, target)));
     if (Math.abs(next - cardWidth) <= 1 || triedWidths.current.widths.has(next)) return;
     triedWidths.current.widths.add(next);
     setCardWidth(next);
