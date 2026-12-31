@@ -232,13 +232,23 @@ events
 
 event_invites              -- who can see/join a private event
   id, event_id (→events), invitee_id (→users), invited_by (→users), created_at,
-  via_link (joined with the invite link; those people still need the host's approval)
+  via_link (joined with an invite link; invited_by = whoever's link it was)
   -- who may insert (can_invite_to_event): host; guests CONFIRMED going (not just invited
   --   or waitlisted) of PUBLIC events, and of PRIVATE events with allow_guest_invites
   -- invite links: join_event_by_code(code); public preview: get_invite_preview(code)
-  --   (title, host, when, where, cover — never guests or media)
+  --   (title, host, when, where, cover, invited_by_name — never guests or media)
   --   get_invite_status(code) (signed in): hosting | going | waitlist | requested | refused |
-  --   declined | invited | none — the invite screen shows "View event" instead of Join
+  --   declined | invited | none, plus action accept | ask | join — the invite screen shows
+  --   Accept / Decline, Ask to join or Join (then the event page sends the reply: reply=yes|no),
+  --   or "View event" once you're further in.
+  -- PERSONAL LINKS (WhatsApp invite rules, 2026-12-31, Isaac): the host's link is
+  --   events.invite_code; each guest who may invite gets their own in table invite_links
+  --   (code, event_id, owner_id; RPCs only, no API access) via get_invite_code, so we know who
+  --   shared it (private.resolve_invite). A guest's link only works while they may invite.
+  --   reset_invite_code: host = the event's link, guest = their own.
+  --   Straight in (Accept / Decline): the host's link, or picked by the host by name.
+  --   A guest's link / invite: private events ALWAYS ask to join ("Approve each guest" is hidden
+  --   for private events and saved as on); public events ask when approve_guests, else Join.
 
 app_config                 -- one row: min_version ("Please update" screen, src/lib/appVersion.ts)
   -- readable by everyone, writable by nobody through the API; raise it in the SQL editor
@@ -261,8 +271,8 @@ rsvps
   2026-12-14), waitlist_position, created_at, updated_at
   -- host approval (events.approve_guests, on by default; "Approve each guest" in the form):
   --   "Ask to join" / the questionnaire makes a 'requested' row (no spot, answers kept).
-  --   People the host picked by name skip it; invite links don't (event_invites.via_link,
-  --   2026-12-20; private.needs_approval). The host answers
+  --   People the host picked by name, or who came with the host's link, skip it; guests'
+  --   invites follow the personal-link rules above (private.needs_approval). The host answers
   --   with respond_to_join_request: accept → going (waitlist if full), decline → 'refused'
   --   (can't ask again). Requests close at RSVP-by / start; unanswered ones read like a
   --   decline ("Your request for X wasn't accepted this time"). Turning approval off lets

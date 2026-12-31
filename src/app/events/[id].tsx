@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { FlatList, Linking, Pressable, ScrollView, Share, View } from 'react-native';
 
@@ -89,7 +89,8 @@ import { sizes, spacing } from '@/theme/tokens';
 export default function EventScreen() {
   // review=1: opened from "Review" on Home — open the first new photo.
   // requests=1: opened from a "people asked to join" notification — open the guest list.
-  const { id, review, requests } = useLocalSearchParams<{ id: string; review?: string; requests?: string }>();
+  // reply=yes|no: opened from an invite's Accept / Join / Ask to join / Decline — send it once.
+  const { id, review, requests, reply } = useLocalSearchParams<{ id: string; review?: string; requests?: string; reply?: string }>();
   const { session, showNotice } = useAuth();
   const userId = session?.user.id;
 
@@ -324,6 +325,18 @@ export default function EventScreen() {
       setReplying(false);
     }
   };
+
+  // From an invite: the reply goes through the same steps as the buttons here (calendar
+  // clash, the host's questions, approval, the waitlist). Only once, and not if it's
+  // already the answer.
+  const replySent = useRef(false);
+  useEffect(() => {
+    if (replySent.current || (reply !== 'yes' && reply !== 'no') || !page || !social || page.isHost) return;
+    replySent.current = true;
+    router.setParams({ reply: undefined });
+    if (reply === 'yes' && social.my_status !== 'yes' && social.my_status !== 'requested') respond('yes');
+    if (reply === 'no' && social.my_status !== 'no') respond('no');
+  }, [reply, page, social]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const backButton = (
     <IconButton

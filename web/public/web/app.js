@@ -184,7 +184,8 @@
     if (!me) return render(h('p', { class: 'error', text: "Couldn't load your account. Refresh to try again." }));
     if (!me.onboarded_at) { rememberReturn(); return onboardingPage(); }
     if (page === 'join' && parts[1]) return joinPage(parts[1]);
-    if (page === 'event' && parts[1]) return eventPage(parts[1]);
+    // #/event/<id>/yes|no: sent from an invite's buttons — the event page sends that reply.
+    if (page === 'event' && parts[1]) return eventPage(parts[1], parts[2]);
     return homePage();
   }
   window.addEventListener('hashchange', route);
@@ -476,7 +477,7 @@
     render(h('div', { class: 'split' },
       h('div', { class: 'aside' }, previewBlock(p)),
       h('div', { class: 'stack' },
-        h('div', { class: 'eyebrow', text: 'You’re invited' }),
+        h('div', { class: 'eyebrow', text: p.invited_by_name ? p.invited_by_name + ' invited you' : 'You’re invited' }),
         h('h2', { text: 'Log in to reply' }),
         h('p', { class: 'note', text: 'Use your Evlore account, or make one — it takes a minute.' }),
         h('a', { class: 'btn', href: '#/signin', text: 'Log in' }),
@@ -497,28 +498,45 @@
     if (v !== view) return;
     var p = res[0].data, st = res[1].data || { status: 'none' };
     if (!p || !p.title) return render(invalidInvite());
-    if (st.status !== 'none' && st.event_id) return go('#/event/' + st.event_id);
+    // Already further in than invited: straight to the event.
+    if (st.status !== 'none' && st.status !== 'invited' && st.event_id) return go('#/event/' + st.event_id);
+    // WhatsApp invite rules (2026-12-31): the host's link (or the host picked you) = Accept /
+    // Decline; a friend's link = Ask to join (private events, or the host approves) or Join.
+    var action = st.action || 'ask';
     var out = h('p', { class: 'error', hidden: true });
-    var btn = h('button', { class: 'btn', type: 'button', text: 'See event and reply' });
-    btn.addEventListener('click', async function () {
-      busy(btn, true, 'Opening…');
-      var j = await sb.rpc('join_event_by_code', { code: code });
-      if (v !== view) return;
-      if (j.error) { busy(btn, false, 'See event and reply'); return msg(out, errText(j.error)); }
-      go('#/event/' + j.data);
-    });
+    var buttons = [];
+    function replyButton(label, answer, cls) {
+      var b = h('button', { class: cls, type: 'button', text: label });
+      b.addEventListener('click', async function () {
+        buttons.forEach(function (x) { x.disabled = true; });
+        b.textContent = 'Opening…';
+        var j = await sb.rpc('join_event_by_code', { code: code });
+        if (v !== view) return;
+        if (j.error) {
+          buttons.forEach(function (x) { x.disabled = false; });
+          b.textContent = label;
+          return msg(out, errText(j.error));
+        }
+        go('#/event/' + j.data + '/' + answer);
+      });
+      buttons.push(b);
+      return b;
+    }
+    var actions = action === 'accept'
+      ? [replyButton('Accept', 'yes', 'btn'), replyButton('Decline', 'no', 'btn secondary')]
+      : [replyButton(action === 'join' ? 'Join' : 'Ask to join', 'yes', 'btn'),
+         action === 'ask' ? h('p', { class: 'note', text: 'The host accepts each guest. We’ll let you know.' }) : null];
     render(h('div', { class: 'split' },
       h('div', { class: 'aside' }, previewBlock(p)),
       h('div', { class: 'stack' },
-        h('div', { class: 'eyebrow', text: 'You’re invited' }),
-        h('p', { class: 'note', text: 'See the details, then reply on the event page.' }),
-        btn, out, appCta())));
+        h('div', { class: 'eyebrow', text: p.invited_by_name ? p.invited_by_name + ' invited you' : 'You’re invited' }),
+        h('div', { class: 'stack' }, actions), out, appCta())));
   }
 
   // ── Event: details, reply, questionnaire, online link, How to pay ─────
   var COLS = 'id, title, date_time, ends_at, location, location_type, cover_image, host_id, rsvp_by, cost';
 
-  async function eventPage(id) {
+  async function eventPage(id, autoReply) {
     var v = ++view;
     loading();
     var res = await Promise.all([
@@ -562,6 +580,24 @@
       showReply(replyBox, e, social);
     }
     if (going || isHost) showExtras(extras, e);
+
+    // From an invite's buttons: send that reply once (the host's questions first, if any).
+    if (!isHost && (autoReply === 'yes' || autoReply === 'no')) {
+      history.replaceState(null, '', '#/event/' + id); // a reload doesn't send it again
+      if (!social.rsvp_open) return;
+      if (autoReply === 'yes' && social.my_status !== 'yes' && social.my_status !== 'requested') {
+        if (social.has_questions) return showQuestions(replyBox, e, social, social.needs_approval ? 'Ask to join' : 'I’m going');
+        return sendReply('yes');
+      }
+      if (autoReply === 'no' && social.my_status !== 'no') return sendReply('no');
+    }
+
+    async function sendReply(status) {
+      var r = await sb.rpc('set_rsvp', { p_event_id: id, p_status: status });
+      if (v !== view) return;
+      if (r.error) return replyBox.appendChild(h('p', { class: 'error', text: errText(r.error) }));
+      eventPage(id);
+    }
   }
 
   function statusLine(social) {

@@ -235,7 +235,8 @@ function toPayload(form: EventForm, status: 'draft' | 'published') {
     visibility: form.visibility,
     status,
     allow_guest_invites: form.visibility === 'private' && form.allowGuestInvites,
-    approve_guests: form.approveGuests,
+    // Private events always approve guests' invites (the switch is hidden there).
+    approve_guests: form.visibility === 'private' ? true : form.approveGuests,
     // Private events never show in Explore: no categories or tags for them.
     categories: formCategories(form),
     tags: form.visibility === 'public' ? form.tags : [],
@@ -698,8 +699,7 @@ export function pickAndUploadCover(userId: string) {
 
 /* ── Invite links ────────────────────────────────────────────────────── */
 
-/** https://<vercel site>/invite/CODE once the web page is set up; an app link until then. */
-/** Host: a new invite code — the old link stops working. Returns the new code. */
+/** A new code for your invite link (the host's event link, or a guest's own) — the old link stops working. */
 export async function resetInviteCode(eventId: string): Promise<string> {
   const { data, error } = await supabase.rpc('reset_invite_code', { p_event: eventId });
   if (error) throw error;
@@ -739,6 +739,8 @@ export type InvitePreview = {
   location: string | null;
   cover_image: string | null;
   visibility: string;
+  /** Who shared the link, when it wasn't the host. */
+  invited_by_name: string | null;
 };
 
 export async function getInvitePreview(code: string): Promise<InvitePreview | null> {
@@ -747,16 +749,22 @@ export async function getInvitePreview(code: string): Promise<InvitePreview | nu
   return (data as InvitePreview | null) ?? null;
 }
 
-/** Where you stand with an invite's event; event_id only when you're already involved. */
+/**
+ * Where you stand with an invite's event; event_id only when you're already involved.
+ * action: what the invite screen offers before you reply. accept = the host's link or the
+ * host picked you (Accept / Decline, straight in); ask = a guest's link and the host approves
+ * (always for private events); join = a guest's link to a public event without approval.
+ */
 export type InviteStatus = {
   status: 'hosting' | 'going' | 'waitlist' | 'requested' | 'refused' | 'removed' | 'declined' | 'invited' | 'none';
   event_id: string | null;
+  action: 'accept' | 'ask' | 'join' | null;
 };
 
 export async function getInviteStatus(code: string): Promise<InviteStatus> {
   const { data, error } = await supabase.rpc('get_invite_status', { p_code: code });
   if (error) throw error;
-  return (data as InviteStatus | null) ?? { status: 'none', event_id: null };
+  return (data as InviteStatus | null) ?? { status: 'none', event_id: null, action: null };
 }
 
 export async function joinByCode(code: string): Promise<string> {

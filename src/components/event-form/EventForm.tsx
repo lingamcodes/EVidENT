@@ -492,15 +492,24 @@ export function EventForm({ initial }: Props) {
           />
         </View>
 
-        <View style={styles.spread}>
-          <Text variant="label" tone="strong">Approve each guest</Text>
-          <Toggle value={form.approveGuests} onChange={(v) => set('approveGuests', v)} accessibilityLabel="Approve each guest" />
-        </View>
-        <Text variant="small" tone="subtle">
-          {form.approveGuests
-            ? 'People ask to join and you accept each one, even with the invite link. People you pick yourself are already in.'
-            : 'Anyone who can see the event can join straight away.'}
-        </Text>
+        {/* Private events always approve guests' invites, so there's nothing to switch. */}
+        {form.visibility === 'public' ? (
+          <>
+            <View style={styles.spread}>
+              <Text variant="label" tone="strong">Approve each guest</Text>
+              <Toggle value={form.approveGuests} onChange={(v) => set('approveGuests', v)} accessibilityLabel="Approve each guest" />
+            </View>
+            <Text variant="small" tone="subtle">
+              {form.approveGuests
+                ? 'People ask to join and you accept each one. Your own invite link and people you pick get straight in.'
+                : 'Anyone who can see the event can join straight away.'}
+            </Text>
+          </>
+        ) : (
+          <Text variant="small" tone="subtle">
+            Your own invite link and people you pick get straight in. Anyone a guest invites asks to join, and you accept each one.
+          </Text>
+        )}
 
         {form.visibility === 'public' ? (
           <View style={styles.stack}>
