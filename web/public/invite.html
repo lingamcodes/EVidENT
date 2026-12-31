@@ -47,8 +47,9 @@
     .btn-primary { background: var(--accent-button); color: #fff; }
     .btn-primary:active { background: var(--accent-pressed); }
     .btn-secondary { background: transparent; color: var(--text); border-color: var(--border); }
+    .btn-disabled { opacity: .55; cursor: default; }
+    .link { display: block; text-align: center; font-size: 14px; font-weight: 700; color: var(--accent-button); text-decoration: underline; }
     .note { font-size: 13px; line-height: 1.5; color: var(--muted); text-align: center; margin: 0; }
-    .code { font: 700 18px ui-monospace, monospace; letter-spacing: .12em; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -73,16 +74,12 @@
         <div id="where-wrap"><div class="eyebrow">Where</div><div class="value" id="where"></div></div>
       </div>
 
-      <a id="open" class="btn btn-primary" href="#">Open in Evlore</a>
-      <a id="web" class="btn btn-secondary" href="#">No app? Reply on the web</a>
-      <span class="btn btn-secondary" id="soon" style="cursor:default">Get the app — coming soon</span>
-      <a class="btn btn-secondary" id="get" hidden>Get the app</a>
-      <div class="card" style="align-items:center;text-align:center">
-        <div class="eyebrow">Already have the app?</div>
-        <div class="code" id="code"></div>
-        <p class="note">In Explore, paste this code into the search bar.</p>
-        <button class="btn btn-secondary" id="copy" type="button">Copy code</button>
-      </div>
+      <!-- The app first (2026-12-31): download is the main button, the web is the way out at the bottom. -->
+      <a class="btn btn-primary" id="get" hidden>Download Evlore</a>
+      <span class="btn btn-primary btn-disabled" id="soon">Download Evlore — coming soon</span>
+      <p class="note">Reply, see who's going and keep the photos, all in the app.</p>
+      <a id="open" class="link" href="#">Already have Evlore? Open the app</a>
+      <a id="web" class="btn btn-secondary" href="#">Continue using on web</a>
     </section>
   </main>
 
@@ -132,15 +129,11 @@
           }
           var by = document.createElement('span'); by.textContent = 'Hosted by ' + e.host_name; host.appendChild(by);
 
-          $('code').textContent = code;
           $('open').href = 'evlore://invite/' + encodeURIComponent(code);
           $('web').href = '/web#/join/' + encodeURIComponent(code);
           // Once the app is in the stores (Vercel env vars), link this device's store.
           var store = /android/i.test(navigator.userAgent) ? cfg.androidStoreUrl : cfg.iosStoreUrl;
           if (store) { $('get').href = store; $('get').hidden = false; $('soon').hidden = true; }
-          $('copy').addEventListener('click', function () {
-            navigator.clipboard && navigator.clipboard.writeText(code).then(function () { $('copy').textContent = 'Copied'; });
-          });
           show('invite');
         })
         .catch(function () { show('invalid'); });
