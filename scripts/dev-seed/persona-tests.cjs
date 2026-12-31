@@ -997,14 +997,61 @@ const JPEG = Buffer.from(
     await hall.from('event_invites').insert({ event_id: evId, invitee_id: ID.mei, invited_by: ID.hall });
     const { data: meiSoc } = await mei.rpc('get_event_social', { p_event_id: evId });
     check('People the host invited skip approval', meiSoc?.needs_approval === false, JSON.stringify(meiSoc));
-    // Invite links don't (2026-12-20): they get forwarded, so the host still approves.
+    // WhatsApp invite rules (2026-12-31): the host's link lets people straight in (Accept /
+    // Decline); a guest's own link asks to join when the host approves guests.
     const { data: linkCode } = await hall.rpc('get_invite_code', { p_event: evId });
+    const { data: hostLinkStatus } = await sundown.rpc('get_invite_status', { p_code: linkCode });
     const { error: linkErr } = await sundown.rpc('join_event_by_code', { code: linkCode });
     const { data: linkSoc } = await sundown.rpc('get_event_social', { p_event_id: evId });
     const { data: linkAsk } = await sundown.rpc('set_rsvp', { p_event_id: evId, p_status: 'yes' });
-    check('Joining by invite link still needs approval', !linkErr && linkSoc?.needs_approval === true && linkAsk?.status === 'requested',
-      errMsg(linkErr) || JSON.stringify({ linkSoc, linkAsk }));
+    check("The host's invite link lets people straight in (Accept / Decline)", !linkErr && hostLinkStatus?.action === 'accept'
+      && linkSoc?.needs_approval === false && linkAsk?.status === 'yes',
+      errMsg(linkErr) || JSON.stringify({ hostLinkStatus, linkSoc, linkAsk }));
     await sundown.rpc('set_rsvp', { p_event_id: evId, p_status: null });
+
+    // A guest's own link (Dev is going): a different code, and the host still approves.
+    const { data: devLink } = await dev.rpc('get_invite_code', { p_event: evId });
+    const { data: devLinkAgain } = await dev.rpc('get_invite_code', { p_event: evId });
+    check('Guests get their own invite link (the same one each time)', !!devLink && devLink !== linkCode && devLink === devLinkAgain,
+      JSON.stringify({ devLink, devLinkAgain }));
+    const { data: guestPreview } = await anon.rpc('get_invite_preview', { code: devLink });
+    const { data: hostPreview } = await anon.rpc('get_invite_preview', { code: linkCode });
+    check("A guest's link says who shared it; the host's doesn't", guestPreview?.invited_by_name === 'Dev Kumar'
+      && hostPreview?.title && hostPreview.invited_by_name === null, JSON.stringify({ guestPreview, hostPreview }));
+    const { data: guestLinkStatus } = await kopi.rpc('get_invite_status', { p_code: devLink });
+    await kopi.rpc('join_event_by_code', { code: devLink });
+    const { data: kopiLinkSoc } = await kopi.rpc('get_event_social', { p_event_id: evId });
+    const { data: kopiInvite } = await kopi.from('event_invites').select('invited_by').eq('event_id', evId).eq('invitee_id', ID.kopi);
+    check("A guest's link to a public event that approves: Ask to join", guestLinkStatus?.action === 'ask'
+      && kopiLinkSoc?.needs_approval === true && kopiInvite?.[0]?.invited_by === ID.dev,
+      JSON.stringify({ guestLinkStatus, kopiLinkSoc, kopiInvite }));
+    // The host's link afterwards upgrades it: straight in.
+    await kopi.rpc('join_event_by_code', { code: linkCode });
+    const { data: kopiUpgraded } = await kopi.rpc('get_event_social', { p_event_id: evId });
+    check("Opening the host's link after a guest's lets you straight in", kopiUpgraded?.needs_approval === false, JSON.stringify(kopiUpgraded));
+
+    // Private event (guests may invite, approval switched off): a guest's link still asks.
+    const { data: privEv } = await hall.rpc('save_event', {
+      p_event: { title: 'Private link test', status: 'published', visibility: 'private', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), allow_guest_invites: true, approve_guests: false },
+      p_questions: [],
+    });
+    await hall.from('event_invites').insert({ event_id: privEv, invitee_id: ID.mei, invited_by: ID.hall });
+    await mei.rpc('set_rsvp', { p_event_id: privEv, p_status: 'yes' });
+    const { data: meiLink } = await mei.rpc('get_invite_code', { p_event: privEv });
+    const { data: privStatus } = await arjun.rpc('get_invite_status', { p_code: meiLink });
+    await arjun.rpc('join_event_by_code', { code: meiLink });
+    const { data: arjunPriv } = await arjun.rpc('get_event_social', { p_event_id: privEv });
+    const { data: arjunPrivAsk } = await arjun.rpc('set_rsvp', { p_event_id: privEv, p_status: 'yes' });
+    check("Private event: a guest's link always asks to join (even with approval off)", !!meiLink && privStatus?.action === 'ask'
+      && arjunPriv?.needs_approval === true && arjunPrivAsk?.status === 'requested',
+      JSON.stringify({ meiLink: !!meiLink, privStatus, arjunPriv, arjunPrivAsk }));
+    // A guest who leaves: their link stops working.
+    await mei.rpc('set_rsvp', { p_event_id: privEv, p_status: 'no' });
+    const { error: deadLink } = await dev.rpc('join_event_by_code', { code: meiLink });
+    const { data: deadPreview } = await anon.rpc('get_invite_preview', { code: meiLink });
+    check("A guest's link stops working once they can't invite", !!deadLink && !deadPreview, errMsg(deadLink) || JSON.stringify(deadPreview));
+    await hall.from('events').delete().eq('id', privEv);
     await mei.rpc('join_event_by_code', { code: linkCode });
     const { data: meiSoc2 } = await mei.rpc('get_event_social', { p_event_id: evId });
     check('…but someone the host picked can open the link and still skip it', meiSoc2?.needs_approval === false, JSON.stringify(meiSoc2));
@@ -1042,20 +1089,27 @@ const JPEG = Buffer.from(
     const { data: meiUp } = await mei.rpc('get_event_social', { p_event_id: ev3 });
     check('Approval off: raising capacity moves the waitlist up', meiUp?.my_status === 'yes' && meiUp?.my_waitlist_rank === 0, JSON.stringify(meiUp));
 
-    // Reset invite link: a new code, the old link stops working; only the host can.
+    // Reset invite link: a new code, the old link stops working. The host resets the event's
+    // link; a guest resets only their own.
     const { data: beforeCode } = await hall.rpc('get_invite_code', { p_event: ev3 });
     const before = { invite_code: beforeCode };
     const { data: kopiCode } = await kopi.rpc('get_invite_code', { p_event: ev3 });
     const { data: arjunCode } = await arjun.rpc('get_invite_code', { p_event: ev3 });
     check('Going guests of a public event get the invite code; others don\'t', !!kopiCode && !arjunCode,
       JSON.stringify({ kopiCode: !!kopiCode, arjunCode }));
-    const { error: notHostReset } = await kopi.rpc('reset_invite_code', { p_event: ev3 });
+    const { data: kopiNew, error: kopiResetErr } = await kopi.rpc('reset_invite_code', { p_event: ev3 });
+    const { error: kopiOld } = await dev.rpc('join_event_by_code', { code: kopiCode });
+    const { error: arjunReset } = await arjun.rpc('reset_invite_code', { p_event: ev3 });
+    const { data: hostStill } = await hall.rpc('get_invite_code', { p_event: ev3 });
+    check("A guest resets only their own link", !kopiResetErr && !!kopiNew && kopiNew !== kopiCode && !!kopiOld
+      && !!arjunReset && hostStill === beforeCode,
+      [errMsg(kopiResetErr), errMsg(kopiOld), errMsg(arjunReset)].join(' | '));
     const { data: newCode, error: resetErr } = await hall.rpc('reset_invite_code', { p_event: ev3 });
     const { error: oldJoin } = await rachel.rpc('join_event_by_code', { code: before?.invite_code });
     const { error: newJoin } = await rachel.rpc('join_event_by_code', { code: newCode });
-    check('Reset invite link: new code works, old one doesn\'t, host only', !!notHostReset && !resetErr && !!newCode
+    check('Reset invite link: new code works, old one doesn\'t', !resetErr && !!newCode
       && newCode !== before?.invite_code && !!oldJoin && !newJoin,
-      [errMsg(notHostReset), errMsg(resetErr), errMsg(oldJoin), errMsg(newJoin)].join(' | '));
+      [errMsg(resetErr), errMsg(oldJoin), errMsg(newJoin)].join(' | '));
 
     // Remind: everyone invited who hasn't replied (Dev, and Rachel who joined by link);
     // repeat reminders replace the old one.

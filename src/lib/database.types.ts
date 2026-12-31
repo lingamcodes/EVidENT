@@ -478,6 +478,43 @@ export type Database = {
           },
         ]
       }
+      invite_links: {
+        Row: {
+          code: string
+          created_at: string
+          event_id: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          event_id: string
+          owner_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          event_id?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invite_links_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invite_links_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       login_attempts: {
         Row: {
           created_at: string

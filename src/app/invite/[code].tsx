@@ -8,8 +8,8 @@ import { getInvitePreview, getInviteStatus, joinByCode, type InvitePreview, type
 import { formatWhen } from '@/lib/format';
 import { spacing } from '@/theme/tokens';
 
-/** What to say instead of "Join event" when you're already part of it. */
-const ALREADY: Record<Exclude<InviteStatus['status'], 'none'>, { eyebrow: string; line: string }> = {
+/** What to say when you're already part of it (beyond being invited). */
+const ALREADY: Record<Exclude<InviteStatus['status'], 'none' | 'invited'>, { eyebrow: string; line: string }> = {
   hosting: { eyebrow: 'Your event', line: "You're hosting this event." },
   going: { eyebrow: "You're going", line: "You're already going to this event." },
   waitlist: { eyebrow: "You're on the waitlist", line: "You're on the waitlist. You'll get a spot if one opens up." },
@@ -17,23 +17,23 @@ const ALREADY: Record<Exclude<InviteStatus['status'], 'none'>, { eyebrow: string
   refused: { eyebrow: "You're invited", line: "The host didn't accept your request this time." },
   removed: { eyebrow: 'Not on the guest list', line: 'The host took you off the guest list for this event.' },
   declined: { eyebrow: "You're invited", line: "You said you can't go. You can change that on the event page." },
-  invited: { eyebrow: "You're invited", line: "You're already invited. Reply on the event page." },
 };
 
 /**
- * Opened from an invite link or a pasted code: preview the event. The button adds you to the
- * invite list and opens the event page, where you actually reply (I'm going / Ask to join /
- * the questions), like the website. It used to stop here with "You're in", which read as if
- * you had joined. The host and anyone already in (going, waitlisted, asked, invited) get
- * "View event" instead.
+ * Opened from an invite link or a pasted code (WhatsApp invite rules, 2026-12-31):
+ *  - the host's link (or the host picked you): Accept / Decline
+ *  - a friend's link: Ask to join (private events, or the host approves guests) or Join.
+ * The button adds you to the invite list and opens the event page, which sends the reply
+ * itself (the host's questions first, if any; the calendar clash check; the waitlist).
+ * Anyone already further in (going, waitlisted, asked, declined, hosting) gets "View event".
  */
 export default function InviteScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const { clearPendingInvite } = useAuth();
   const [preview, setPreview] = useState<InvitePreview | null | undefined>(undefined);
-  // null until loaded; if it fails, "Join event" still works (joining twice is harmless).
+  // null until loaded; if it fails, the screen offers Ask to join (the server decides anyway).
   const [status, setStatus] = useState<InviteStatus | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'yes' | 'no' | null>(null);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -43,20 +43,26 @@ export default function InviteScreen() {
       .catch(() => setPreview(null));
     getInviteStatus(code)
       .then(setStatus)
-      .catch(() => setStatus({ status: 'none', event_id: null }));
+      .catch(() => setStatus({ status: 'none', event_id: null, action: 'ask' }));
   }, [code, clearPendingInvite]);
 
-  const already = status && status.status !== 'none' && status.event_id ? { ...ALREADY[status.status], id: status.event_id } : null;
+  const already =
+    status && status.status !== 'none' && status.status !== 'invited' && status.event_id
+      ? { ...ALREADY[status.status], id: status.event_id }
+      : null;
+  const action = status?.action ?? 'ask';
   const viewEvent = (id: string) => router.replace({ pathname: '/events/[id]', params: { id } });
 
-  const join = async () => {
-    setBusy(true);
+  /** Onto the invite list, then the event page sends the reply. */
+  const reply = async (answer: 'yes' | 'no') => {
+    setBusy(answer);
     setError(undefined);
     try {
-      viewEvent(await joinByCode(code));
+      const id = await joinByCode(code);
+      router.replace({ pathname: '/events/[id]', params: { id, reply: answer } });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not open this invite.');
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -74,14 +80,16 @@ export default function InviteScreen() {
         <Card>
           <View style={{ gap: spacing.xs }}>
             <Text variant="heading">This invite isn't valid</Text>
-            <Text variant="body" tone="muted">The event may have been deleted, or the link was copied wrong.</Text>
+            <Text variant="body" tone="muted">The event may have been deleted, the link was reset, or the person who shared it can't invite any more.</Text>
           </View>
         </Card>
       )}
 
       {preview && status !== null && (
         <>
-          <Text variant="eyebrow">{already ? already.eyebrow : "You're invited"}</Text>
+          <Text variant="eyebrow">
+            {already ? already.eyebrow : preview.invited_by_name ? `${preview.invited_by_name} invited you` : "You're invited"}
+          </Text>
           {preview.cover_image && <CoverImage uri={preview.cover_image} accessibilityLabel="Event cover" />}
           <View style={{ gap: spacing.xs }}>
             <Text variant="display">{preview.title}</Text>
@@ -110,9 +118,18 @@ export default function InviteScreen() {
               <Text variant="body" tone="strong">{already.line}</Text>
               <Button label="View event" onPress={() => viewEvent(already.id)} fullWidth />
             </View>
+          ) : action === 'accept' ? (
+            <View style={{ gap: spacing.sm }}>
+              <Button label="Accept" onPress={() => reply('yes')} loading={busy === 'yes'} disabled={!!busy} fullWidth />
+              <Button label="Decline" variant="outline" onPress={() => reply('no')} loading={busy === 'no'} disabled={!!busy} fullWidth />
+              {error && <Text variant="small" tone="danger">{error}</Text>}
+            </View>
           ) : (
             <View style={{ gap: spacing.sm }}>
-              <Button label="See event and reply" onPress={join} loading={busy} fullWidth />
+              <Button label={action === 'join' ? 'Join' : 'Ask to join'} onPress={() => reply('yes')} loading={busy === 'yes'} fullWidth />
+              {action === 'ask' && (
+                <Text variant="small" tone="subtle" align="center">The host accepts each guest. We'll let you know.</Text>
+              )}
               {error && <Text variant="small" tone="danger">{error}</Text>}
             </View>
           )}
