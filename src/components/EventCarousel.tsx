@@ -9,8 +9,8 @@ type Props = {
   /** Width the cards were given (defaults to the standard card width). */
   cardWidth?: number;
   /**
-   * Fanned deck (Home): the card in front is full size, the next ones tuck behind it,
-   * smaller, peeking out to the right. Tapping a card at the back brings it to the front.
+   * Fanned deck (Home): the card in front is full size in the middle, the others tuck behind
+   * it, smaller, peeking out on both sides. Tapping a card at the back brings it to the front.
    */
   overlap?: boolean;
 };
@@ -41,8 +41,9 @@ function DeckCarousel({ children, cardWidth }: { children: ReactNode; cardWidth:
   const x = useRef(new Animated.Value(0)).current;
   const [active, setActive] = useState(0);
   const [viewW, setViewW] = useState(0);
-  // Room after the last card so it can come to the front too.
-  const tail = Math.max(layout.screenGutter, viewW - layout.screenGutter - cardWidth);
+  // The front card sits in the middle of the screen; the same room at both ends lets the
+  // first and last cards come to the middle too.
+  const side = Math.max(layout.screenGutter, Math.round((viewW - cardWidth) / 2));
 
   return (
     <Animated.ScrollView
@@ -61,7 +62,7 @@ function DeckCarousel({ children, cardWidth }: { children: ReactNode; cardWidth:
         },
       })}
       style={styles.bleed}
-      contentContainerStyle={[styles.deckRow, { paddingRight: tail }]}
+      contentContainerStyle={{ paddingHorizontal: side }}
     >
       {items.map((child, i) => {
         const at = i * step;
@@ -100,5 +101,4 @@ function DeckCarousel({ children, cardWidth }: { children: ReactNode; cardWidth:
 const styles = StyleSheet.create({
   bleed: { marginHorizontal: -layout.screenGutter },
   row: { gap: spacing.md, paddingHorizontal: layout.screenGutter },
-  deckRow: { paddingLeft: layout.screenGutter },
 });
