@@ -42,7 +42,7 @@ import {
   type SeenKind,
 } from '@/lib/feed';
 import { confirmNoClash } from '@/lib/calendar';
-import { formatLongDate, formatWhen, relativeUntil, timeAgo } from '@/lib/format';
+import { formatLongDate, formatWhen, timeAgo } from '@/lib/format';
 import { loadMyGoing, loadMyInvites, rsvpHref, setRsvp, type FriendGoing, type GoingEvent, type MyInvite, type RsvpStatus } from '@/lib/rsvp';
 import { sizes, spacing } from '@/theme/tokens';
 
@@ -320,14 +320,15 @@ export default function HomeScreen() {
                         width={cardWidth}
                         size="compact"
                         title={e.title}
-                        when={formatWhen(e.date_time)}
+                        banner={formatWhen(e.date_time)}
                         where={e.location}
-                        host={{ name: e.host_name }}
+                        organiser={{ id: e.host_id, name: e.host_name, avatarUrl: e.host_avatar_url }}
                         note={`${e.going_count} going`}
                         imageUrl={e.cover_image}
-                        badge={e.waitlisted ? 'Waitlist' : relativeUntil(e.date_time) ?? undefined}
+                        badge={e.waitlisted ? 'Waitlist' : undefined}
                         friends={e.friends_going_people.map(toFace)}
-                        friendsCount={e.friends_going}
+                        // Everyone else going (you aren't counted): faces for friends, "+N" for the rest.
+                        friendsCount={Math.max(e.friends_going_people.length, e.going_count - (e.waitlisted ? 0 : 1))}
                         onPress={() => openEvent(e.event_id)}
                       />
                     ))}

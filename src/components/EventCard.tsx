@@ -11,7 +11,12 @@ type Face = { id: string; name: string; avatarUrl?: string | null };
 
 type Props = {
   title: string;
-  when: string;
+  /** The date under the photo (leave out when it's in the banner). */
+  when?: string;
+  /** A strip across the top of the card, above the photo (You're going: the date). */
+  banner?: string;
+  /** Organiser's face first on the photo, then a line, then friends going. Replaces the "By" line. */
+  organiser?: Face;
   /** Shown on large cards only (compact ones have no room). */
   where?: string | null;
   /** "By <name>" with their face, on the photo. Leave out on your own events. */
@@ -43,6 +48,8 @@ type Props = {
 export function EventCard({
   title,
   when,
+  banner,
+  organiser,
   where,
   host,
   note,
@@ -64,9 +71,14 @@ export function EventCard({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[title, host && `By ${host.name}`, when, where, note, reason].filter(Boolean).join('. ')}
+      accessibilityLabel={[banner, title, (host ?? organiser) && `By ${(host ?? organiser)!.name}`, when, where, note, reason].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.card, width !== undefined && { width }, pressed && styles.pressed]}
     >
+      {!!banner && (
+        <View style={styles.banner}>
+          <Text variant="label" tone="onAccent" numberOfLines={1}>{banner}</Text>
+        </View>
+      )}
       {/* Standard square cover so carousels line up. With no photo the cover already is the title. */}
       <CoverImage uri={imageUrl ?? null} rounded={false} title={title} titleSize="sm">
         {dimmed && <View style={styles.dimPhoto} />}
@@ -82,8 +94,18 @@ export function EventCard({
           {!!imageUrl && (
             <Text variant={compact ? 'cardTitle' : 'heading'} tone="onOverlay" numberOfLines={2}>{title}</Text>
           )}
-          {friends.length > 0 && (
-            <AvatarStack people={friends} size="xs" label={more > 0 ? `+${more}` : undefined} tone="onPhoto" />
+          {organiser ? (
+            <View style={styles.faces}>
+              <Avatar name={organiser.name} uri={organiser.avatarUrl} size="xs" ringed />
+              {(friends.length > 0 || more > 0) && (
+                <>
+                  <View style={styles.facesLine} />
+                  <AvatarStack people={friends} size="xs" label={more > 0 ? `+${more}` : undefined} tone="onPhoto" />
+                </>
+              )}
+            </View>
+          ) : (
+            friends.length > 0 && <AvatarStack people={friends} size="xs" label={more > 0 ? `+${more}` : undefined} tone="onPhoto" />
           )}
         </View>
         {badge && (
@@ -98,7 +120,7 @@ export function EventCard({
         )}
       </CoverImage>
       <View style={[styles.body, compact && styles.bodyCompact, dimmed && styles.dimText]}>
-        <Text variant="label" numberOfLines={1}>{when}</Text>
+        {!!when && <Text variant="label" numberOfLines={1}>{when}</Text>}
         {!compact && !!where && <Text variant="meta" numberOfLines={1}>{where}</Text>}
         {!!note && <Text variant="meta" numberOfLines={1}>{note}</Text>}
         {!!reason && <Text variant="small" tone="accent" numberOfLines={1}>{reason}</Text>}
@@ -132,6 +154,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   overlayCompact: { paddingTop: spacing.lg, paddingBottom: spacing.sm, paddingHorizontal: spacing.sm + 1 },
+  banner: { paddingVertical: spacing.xs + 1, paddingHorizontal: spacing.sm + 1, backgroundColor: colors.accent },
+  faces: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  facesLine: { width: borders.thick, alignSelf: 'stretch', borderRadius: radii.pill, backgroundColor: colors.textOnOverlay },
   hostRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   shrink: { flexShrink: 1 },
   badge: { position: 'absolute', top: spacing.sm + 1, left: spacing.sm + 1 },
