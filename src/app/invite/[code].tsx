@@ -21,14 +21,16 @@ const ALREADY: Record<Exclude<InviteStatus['status'], 'none'>, { eyebrow: string
 };
 
 /**
- * Opened from an invite link or a pasted code: preview the event, then join it.
- * The host and anyone already in (going, waitlisted, asked, invited) get "View event" instead.
+ * Opened from an invite link or a pasted code: preview the event. The button adds you to the
+ * invite list and opens the event page, where you actually reply (I'm going / Ask to join /
+ * the questions), like the website. It used to stop here with "You're in", which read as if
+ * you had joined. The host and anyone already in (going, waitlisted, asked, invited) get
+ * "View event" instead.
  */
 export default function InviteScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const { clearPendingInvite } = useAuth();
   const [preview, setPreview] = useState<InvitePreview | null | undefined>(undefined);
-  const [joinedId, setJoinedId] = useState<string | null>(null);
   // null until loaded; if it fails, "Join event" still works (joining twice is harmless).
   const [status, setStatus] = useState<InviteStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,10 +53,9 @@ export default function InviteScreen() {
     setBusy(true);
     setError(undefined);
     try {
-      setJoinedId(await joinByCode(code));
+      viewEvent(await joinByCode(code));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not join this event.');
-    } finally {
+      setError(e instanceof Error ? e.message : 'Could not open this invite.');
       setBusy(false);
     }
   };
@@ -80,7 +81,7 @@ export default function InviteScreen() {
 
       {preview && status !== null && (
         <>
-          <Text variant="eyebrow">{already && !joinedId ? already.eyebrow : "You're invited"}</Text>
+          <Text variant="eyebrow">{already ? already.eyebrow : "You're invited"}</Text>
           {preview.cover_image && <CoverImage uri={preview.cover_image} accessibilityLabel="Event cover" />}
           <View style={{ gap: spacing.xs }}>
             <Text variant="display">{preview.title}</Text>
@@ -104,24 +105,14 @@ export default function InviteScreen() {
             </View>
           </Card>
 
-          {joinedId ? (
-            <View style={{ gap: spacing.sm }}>
-              <Text variant="body" tone="success">You're in. RSVP is coming next.</Text>
-              <Button
-                label="View event"
-                onPress={() => viewEvent(joinedId)}
-                fullWidth
-              />
-              <Button label="Go home" variant="ghost" onPress={goHome} />
-            </View>
-          ) : already ? (
+          {already ? (
             <View style={{ gap: spacing.sm }}>
               <Text variant="body" tone="strong">{already.line}</Text>
               <Button label="View event" onPress={() => viewEvent(already.id)} fullWidth />
             </View>
           ) : (
             <View style={{ gap: spacing.sm }}>
-              <Button label="Join event" onPress={join} loading={busy} fullWidth />
+              <Button label="See event and reply" onPress={join} loading={busy} fullWidth />
               {error && <Text variant="small" tone="danger">{error}</Text>}
             </View>
           )}

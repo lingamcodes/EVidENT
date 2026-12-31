@@ -499,19 +499,19 @@
     if (!p || !p.title) return render(invalidInvite());
     if (st.status !== 'none' && st.event_id) return go('#/event/' + st.event_id);
     var out = h('p', { class: 'error', hidden: true });
-    var btn = h('button', { class: 'btn', type: 'button', text: 'Join event' });
+    var btn = h('button', { class: 'btn', type: 'button', text: 'See event and reply' });
     btn.addEventListener('click', async function () {
-      busy(btn, true, 'Joining…');
+      busy(btn, true, 'Opening…');
       var j = await sb.rpc('join_event_by_code', { code: code });
       if (v !== view) return;
-      if (j.error) { busy(btn, false, 'Join event'); return msg(out, errText(j.error)); }
+      if (j.error) { busy(btn, false, 'See event and reply'); return msg(out, errText(j.error)); }
       go('#/event/' + j.data);
     });
     render(h('div', { class: 'split' },
       h('div', { class: 'aside' }, previewBlock(p)),
       h('div', { class: 'stack' },
         h('div', { class: 'eyebrow', text: 'You’re invited' }),
-        h('p', { class: 'note', text: 'Join to see the event and reply.' }),
+        h('p', { class: 'note', text: 'See the details, then reply on the event page.' }),
         btn, out, appCta())));
   }
 
