@@ -13,7 +13,7 @@ type Props = {
   title: string;
   /** The date under the photo (leave out when it's in the banner). */
   when?: string;
-  /** A strip across the top of the card, above the photo (You're going: the date). */
+  /** A darkened strip across the top of the photo, centred (You're going: the date). */
   banner?: string;
   /** Organiser's face first on the photo, then a line, then friends going. Replaces the "By" line. */
   organiser?: Face;
@@ -39,6 +39,8 @@ type Props = {
   reason?: string | null;
   /** large: When and Where under the photo. compact (narrow carousels): When only. */
   size?: 'large' | 'compact';
+  /** The whole card is the photo: nothing under it (You're going). */
+  photoOnly?: boolean;
 };
 
 /**
@@ -64,6 +66,7 @@ export function EventCard({
   friendsCount = friends.length,
   reason,
   size = 'large',
+  photoOnly = false,
 }: Props) {
   const compact = size === 'compact';
   const more = friendsCount - friends.length;
@@ -74,11 +77,6 @@ export function EventCard({
       accessibilityLabel={[banner, title, (host ?? organiser) && `By ${(host ?? organiser)!.name}`, when, where, note, reason].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.card, width !== undefined && { width }, pressed && styles.pressed]}
     >
-      {!!banner && (
-        <View style={styles.banner}>
-          <Text variant="label" tone="onAccent" numberOfLines={1}>{banner}</Text>
-        </View>
-      )}
       {/* Standard square cover so carousels line up. With no photo the cover already is the title. */}
       <CoverImage uri={imageUrl ?? null} rounded={false} title={title} titleSize="sm">
         {dimmed && <View style={styles.dimPhoto} />}
@@ -108,6 +106,11 @@ export function EventCard({
             friends.length > 0 && <AvatarStack people={friends} size="xs" label={more > 0 ? `+${more}` : undefined} tone="onPhoto" />
           )}
         </View>
+        {!!banner && (
+          <View style={styles.banner} pointerEvents="none">
+            <Text variant="label" tone="onOverlay" align="center" numberOfLines={1}>{banner}</Text>
+          </View>
+        )}
         {badge && (
           <View style={styles.badge}>
             <Tag label={badge} variant="overlay" />
@@ -119,12 +122,14 @@ export function EventCard({
           </Pressable>
         )}
       </CoverImage>
-      <View style={[styles.body, compact && styles.bodyCompact, dimmed && styles.dimText]}>
-        {!!when && <Text variant="label" numberOfLines={1}>{when}</Text>}
-        {!compact && !!where && <Text variant="meta" numberOfLines={1}>{where}</Text>}
-        {!!note && <Text variant="meta" numberOfLines={1}>{note}</Text>}
-        {!!reason && <Text variant="small" tone="accent" numberOfLines={1}>{reason}</Text>}
-      </View>
+      {!photoOnly && (
+        <View style={[styles.body, compact && styles.bodyCompact, dimmed && styles.dimText]}>
+          {!!when && <Text variant="label" numberOfLines={1}>{when}</Text>}
+          {!compact && !!where && <Text variant="meta" numberOfLines={1}>{where}</Text>}
+          {!!note && <Text variant="meta" numberOfLines={1}>{note}</Text>}
+          {!!reason && <Text variant="small" tone="accent" numberOfLines={1}>{reason}</Text>}
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -154,7 +159,16 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   overlayCompact: { paddingTop: spacing.lg, paddingBottom: spacing.sm, paddingHorizontal: spacing.sm + 1 },
-  banner: { paddingVertical: spacing.xs + 1, paddingHorizontal: spacing.sm + 1, backgroundColor: colors.accent },
+  banner: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm + 1,
+    backgroundColor: colors.overlay,
+  },
   faces: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   facesLine: { width: borders.thick, alignSelf: 'stretch', borderRadius: radii.pill, backgroundColor: colors.textOnOverlay },
   hostRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

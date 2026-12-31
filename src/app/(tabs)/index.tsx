@@ -320,12 +320,13 @@ export default function HomeScreen() {
                         width={cardWidth}
                         size="compact"
                         title={e.title}
-                        banner={formatWhen(e.date_time)}
+                        photoOnly
+                        // On the photo there's no room for a corner tag as well, so Waitlist joins the date.
+                        banner={[e.waitlisted ? 'Waitlist' : null, formatWhen(e.date_time)].filter(Boolean).join(' · ')}
                         where={e.location}
                         organiser={{ id: e.host_id, name: e.host_name, avatarUrl: e.host_avatar_url }}
                         note={`${e.going_count} going`}
                         imageUrl={e.cover_image}
-                        badge={e.waitlisted ? 'Waitlist' : undefined}
                         friends={e.friends_going_people.map(toFace)}
                         // Everyone else going (you aren't counted): faces for friends, "+N" for the rest.
                         friendsCount={Math.max(e.friends_going_people.length, e.going_count - (e.waitlisted ? 0 : 1))}
