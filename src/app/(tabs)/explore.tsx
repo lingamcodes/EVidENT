@@ -252,7 +252,9 @@ export default function ExploreScreen() {
     <EventCard
       key={e.id}
       title={e.title}
-      meta={[formatWhen(e.date_time), e.location, e.host && `By ${e.host.name}`].filter(Boolean).join(' · ')}
+      when={formatWhen(e.date_time)}
+      where={e.location}
+      host={e.host ? { name: e.host.name, avatarUrl: e.host.avatar_url } : undefined}
       imageUrl={e.cover_image}
       badge={e.invited ? 'Invited' : undefined}
       onPress={() => openEvent(e.id)}
@@ -264,7 +266,9 @@ export default function ExploreScreen() {
     <EventCard
       key={e.id}
       title={e.title}
-      meta={[formatWhen(e.date_time), placeLabel(e.location_type, e.location)].join(' · ')}
+      when={formatWhen(e.date_time)}
+      where={placeLabel(e.location_type, e.location)}
+      host={e.host ? { name: e.host.name, avatarUrl: e.host.avatar_url } : undefined}
       imageUrl={e.cover_image}
       friends={toFaces(e.friends)}
       friendsCount={e.friends_count}
@@ -279,8 +283,11 @@ export default function ExploreScreen() {
     <EventCard
       key={e.id}
       width={sizes.eventCardMinWidth}
+      size="compact"
       title={e.title}
-      meta={[formatTime(new Date(e.date_time)), e.going_count ? `${e.going_count} going` : e.host?.name].filter(Boolean).join(' · ')}
+      when={formatTime(new Date(e.date_time))}
+      host={e.host ? { name: e.host.name, avatarUrl: e.host.avatar_url } : undefined}
+      note={e.going_count ? `${e.going_count} going` : null}
       imageUrl={e.cover_image}
       friends={toFaces(e.friends)}
       friendsCount={e.friends_count}

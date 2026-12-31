@@ -318,8 +318,12 @@ export default function HomeScreen() {
                       <EventCard
                         key={e.event_id}
                         width={cardWidth}
+                        size="compact"
                         title={e.title}
-                        meta={[formatWhen(e.date_time), e.location, `${e.going_count} going`].filter(Boolean).join(' · ')}
+                        when={formatWhen(e.date_time)}
+                        where={e.location}
+                        host={{ name: e.host_name }}
+                        note={`${e.going_count} going`}
                         imageUrl={e.cover_image}
                         badge={e.waitlisted ? 'Waitlist' : relativeUntil(e.date_time) ?? undefined}
                         friends={e.friends_going_people.map(toFace)}
@@ -344,12 +348,13 @@ export default function HomeScreen() {
                       <EventCard
                         key={e.id}
                         width={cardWidth}
+                        size="compact"
                         title={e.title}
-                        meta={
+                        when={formatWhen(e.date_time)}
+                        note={
                           e.status === 'draft'
-                            ? [formatWhen(e.date_time), 'Draft'].join(' · ')
+                            ? 'Draft'
                             : [
-                                formatWhen(e.date_time),
                                 `${e.goingCount} going`,
                                 e.pendingCount ? `${e.pendingCount} pending` : null,
                                 // Reminder: the place still needs adding.
