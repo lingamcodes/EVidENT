@@ -500,15 +500,15 @@
     var p = r.data;
     if (!p || !p.title) return render(invalidInvite());
     rememberReturn();
-    render(h('div', { class: 'split' },
+    // "You're invited" first, above the event (on a phone the event pushed it to the middle).
+    render(h('div', { class: 'stack' }, invitedLine(p), h('div', { class: 'split' },
       h('div', { class: 'aside' }, previewBlock(p)),
       h('div', { class: 'stack' },
-        h('div', { class: 'eyebrow', text: p.invited_by_name ? p.invited_by_name + ' invited you' : 'You’re invited' }),
         h('h2', { text: 'Log in to reply' }),
         h('p', { class: 'note', text: 'Use your Evlore account, or make one — it takes a minute.' }),
         h('a', { class: 'btn', href: '#/signin', text: 'Log in' }),
         h('a', { class: 'btn secondary', href: '#/signup', text: 'Create an account' }),
-        appCta())));
+        appCta()))));
   }
 
   function invalidInvite() {
@@ -554,11 +554,15 @@
       ? [replyButton('Accept', 'yes', 'btn'), replyButton('Decline', 'no', 'btn secondary')]
       : [replyButton(action === 'join' ? 'Join' : 'Ask to join', 'yes', 'btn'),
          action === 'ask' ? h('p', { class: 'note', text: 'The host accepts each guest. We’ll let you know.' }) : null];
-    render(h('div', { class: 'split' },
+    // "You're invited" first, above the event (on a phone the event pushed it to the middle).
+    render(h('div', { class: 'stack' }, invitedLine(p), h('div', { class: 'split' },
       h('div', { class: 'aside' }, previewBlock(p)),
       h('div', { class: 'stack' },
-        h('div', { class: 'eyebrow', text: p.invited_by_name ? p.invited_by_name + ' invited you' : 'You’re invited' }),
-        h('div', { class: 'stack' }, actions), out, appCta())));
+        h('div', { class: 'stack' }, actions), out, appCta()))));
+  }
+
+  function invitedLine(p) {
+    return h('div', { class: 'eyebrow', text: p.invited_by_name ? p.invited_by_name + ' invited you' : 'You’re invited' });
   }
 
   // ── Event: details, reply, questionnaire, online link, How to pay ─────
