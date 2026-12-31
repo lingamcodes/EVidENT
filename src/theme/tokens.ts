@@ -257,6 +257,14 @@ export const sizes = {
   scrollThumbMin: 24,
 } as const;
 
+/** Home's fanned card deck (EventCarousel overlap). */
+export const carousel = {
+  /** How far each card sits from the one before, as a share of the card width. */
+  deckStep: 0.34,
+  /** Size of the cards behind the front one. */
+  deckBackScale: 0.88,
+} as const;
+
 export const borders = {
   hairline: 1,
   marker: 1.5,
