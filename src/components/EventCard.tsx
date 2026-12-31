@@ -38,7 +38,7 @@ type Props = {
 
 /**
  * Event card in the carousels (Home, Explore), styled like the profile's Upcoming tiles:
- * square cover with "By <host>", the title and friends going on it, then When / Where.
+ * square cover with "By <host>", the title and friends going on it, then the date and place.
  */
 export function EventCard({
   title,
@@ -98,24 +98,8 @@ export function EventCard({
         )}
       </CoverImage>
       <View style={[styles.body, compact && styles.bodyCompact, dimmed && styles.dimText]}>
-        <View style={styles.fact}>
-          <View style={styles.factLabel}>
-            <Text variant="eyebrow">When</Text>
-          </View>
-          <View style={styles.shrink}>
-            <Text variant="label" numberOfLines={1}>{when}</Text>
-          </View>
-        </View>
-        {!compact && !!where && (
-          <View style={styles.fact}>
-            <View style={styles.factLabel}>
-              <Text variant="eyebrow">Where</Text>
-            </View>
-            <View style={styles.shrink}>
-              <Text variant="label" numberOfLines={1}>{where}</Text>
-            </View>
-          </View>
-        )}
+        <Text variant="label" numberOfLines={1}>{when}</Text>
+        {!compact && !!where && <Text variant="meta" numberOfLines={1}>{where}</Text>}
         {!!note && <Text variant="meta" numberOfLines={1}>{note}</Text>}
         {!!reason && <Text variant="small" tone="accent" numberOfLines={1}>{reason}</Text>}
       </View>
@@ -154,6 +138,4 @@ const styles = StyleSheet.create({
   action: { position: 'absolute', top: spacing.sm + 1, right: spacing.sm + 1 },
   body: { gap: spacing.xxs, paddingTop: spacing.sm + 1, paddingBottom: spacing.md, paddingHorizontal: spacing.md },
   bodyCompact: { paddingTop: spacing.sm, paddingBottom: spacing.sm + 1, paddingHorizontal: spacing.sm + 1 },
-  fact: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-  factLabel: { minWidth: sizes.eventFactLabel },
 });

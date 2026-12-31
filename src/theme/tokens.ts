@@ -248,8 +248,6 @@ export const sizes = {
   countBadge: 18,
   /** Home slide 1 shrinks carousel cards to fit one screen, but never below this. */
   eventCardMinWidth: 150,
-  /** Width of the When / Where labels on event cards, so the values line up. */
-  eventFactLabel: 44,
   /** Pull this far past the top of a list (iOS) to jump back to the previous slide. */
   pullBackDistance: 60,
   /** Always-visible scroll bar beside a ScrollPanel: track width, shortest handle. */
