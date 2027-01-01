@@ -9,6 +9,7 @@ import {
   CoverGrid,
   CoverImage,
   IconButton,
+  InviteFriendsDialog,
   PhotoViewer,
   ProfileSkeleton,
   Screen,
@@ -20,6 +21,7 @@ import { placeLabel } from '@/lib/events';
 import { formatEventWhen } from '@/lib/format';
 import { addEventPhotos, deleteMyAlbumPhoto, loadMyPhotoCount, MAX_EVENT_PHOTOS } from '@/lib/media';
 import { deleteMemoryPhoto, loadMemoryPage, type MemoryPage, type MemoryPagePhoto } from '@/lib/memories';
+import { addToPastEvent } from '@/lib/rsvp';
 import { spacing } from '@/theme/tokens';
 
 type Filter = 'all' | 'yours';
@@ -37,6 +39,7 @@ export default function MemoryScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [adding, setAdding] = useState<{ done: number; total: number } | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
 
   const reload = useCallback(
     () =>
@@ -79,6 +82,9 @@ export default function MemoryScreen() {
   const when = formatEventWhen(page.dateTime, page.endsAt);
   const others = page.went.filter((p) => p.id !== userId).length;
   const wentLabel = others ? `You and ${others} ${others === 1 ? 'other' : 'others'} went` : 'You went';
+  // Add someone who came (e.g. a friend who only got Evlore later): once it's over.
+  const over = !!page.endsAt && new Date(page.endsAt).getTime() <= Date.now();
+  const wentIds = Object.fromEntries(page.went.map((p) => [p.id, 'Went']));
 
   const addPhotos = async () => {
     if (!userId) return;
@@ -126,10 +132,35 @@ export default function MemoryScreen() {
         <Text variant="body" tone="muted">{placeLabel(page.locationType, page.location)}</Text>
       </View>
 
-      <AvatarStack
-        people={page.went.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url }))}
-        max={4}
-        label={wentLabel}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+        <View style={{ flexShrink: 1 }}>
+          <AvatarStack
+            people={page.went.map((p) => ({ id: p.id, name: p.name, avatarUrl: p.avatar_url }))}
+            max={4}
+            label={wentLabel}
+          />
+        </View>
+        {over && <Button label="Add others" variant="secondary" size="sm" onPress={() => setAddOpen(true)} />}
+      </View>
+      <InviteFriendsDialog
+        visible={addOpen}
+        userId={userId}
+        selected={[]}
+        title="Add someone who came"
+        intro="They'll be asked if they went. Once they say yes, it's in their archive and they can add photos."
+        locked={wentIds}
+        onClose={() => setAddOpen(false)}
+        onDone={async (people) => {
+          setAddOpen(false);
+          const ids = people.map((p) => p.id).filter((pid) => !wentIds[pid]);
+          if (!ids.length) return;
+          try {
+            const n = await addToPastEvent(id, ids);
+            showNotice(n ? `Asked ${n} ${n === 1 ? 'person' : 'people'} if they came.` : 'Nobody new to ask.');
+          } catch (e) {
+            showNotice(e instanceof Error ? e.message : 'Could not add them.');
+          }
+        }}
       />
 
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
