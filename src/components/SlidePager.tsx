@@ -59,7 +59,8 @@ export function SlidePager({ children, height = 'fill', onPullBack, onIndexChang
         {slides.map((slide, i) => (
           <View
             key={i}
-            style={[styles.slide, (height === 'content' || height === 'remaining') && styles.slideTop, { height: pageHeight }]}
+            // 'remaining' (Home's invites): each card centred in the space left.
+            style={[styles.slide, height === 'content' && styles.slideTop, { height: pageHeight }]}
             accessibilityLabel={`${i + 1} of ${slides.length}`}
           >
             <View
