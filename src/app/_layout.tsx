@@ -15,7 +15,7 @@ SplashScreen.preventAutoHideAsync();
 
 function RootLayout() {
   const [fontsLoaded] = useFonts({
-    'Butler-Bold': require('@/assets/fonts/Butler-Free-Bd.ttf'),
+    'Butler-ExtraBold': require('@/assets/fonts/Butler-Free-XBd.ttf'),
     Figtree_400Regular,
     Figtree_600SemiBold,
     Figtree_700Bold,

@@ -265,10 +265,10 @@ export const shadows = {
 
 /* ── Typography ── */
 export const fonts = {
-  /** Butler Bold (Fabian De Smet, free licence: assets/fonts/Butler-EULA.pdf; credited in
+  /** Butler Extra Bold (Fabian De Smet, free licence: assets/fonts/Butler-EULA.pdf; credited in
    *  Settings → About). Every heading style uses it. */
-  heading: 'Butler-Bold',
-  title: 'Butler-Bold',
+  heading: 'Butler-ExtraBold',
+  title: 'Butler-ExtraBold',
   body: 'Figtree_400Regular',
   bodySemiBold: 'Figtree_600SemiBold',
   bodyBold: 'Figtree_700Bold',
