@@ -50,6 +50,8 @@ function sentence(n: AppNotification) {
       return <><RowBold>RSVPs have closed</RowBold> for {n.event?.title}</>;
     case 'end_event_prompt':
       return <>Is {title} over? <RowBold>Tap to end it</RowBold>, so it moves to your archive</>;
+    case 'added_to_past_event':
+      return <><RowBold>{n.actor?.name ?? 'Someone'}</RowBold> added you to {title}. Did you go?</>;
     case 'invite_accepted':
       return <><RowBold>{n.actor?.name ?? 'Someone'}</RowBold> accepted your invite to {title}</>;
     case 'request_declined':

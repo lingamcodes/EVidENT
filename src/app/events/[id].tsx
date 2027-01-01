@@ -74,7 +74,10 @@ import {
   removedText,
   removeGuest,
   requestNotAcceptedText,
+  addToPastEvent,
+  answerPastEvent,
   letBackIn,
+  loadPastInvite,
   letInFromWaitlist,
   remindGuest,
   remindPending,
@@ -132,6 +135,9 @@ export default function EventScreen() {
   const [announcements, setAnnouncements] = useState<Announcement[] | null>(null);
   const [deletingAnnouncement, setDeletingAnnouncement] = useState<Announcement | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  // Someone added you after the event: "Did you go?" (null = not asked).
+  const [pastInvite, setPastInvite] = useState<{ added_by: string } | null>(null);
+  const [answeringPast, setAnsweringPast] = useState(false);
 
   // Reload on focus so edits made in the editor show up when coming back.
   useFocusEffect(
@@ -153,6 +159,7 @@ export default function EventScreen() {
       loadMyPhotoCount(id).then(setMyPhotoTotal).catch(() => {});
       loadParticipants(id).then(setParticipants).catch(() => setParticipants([]));
       loadMySentInvites(id, userId).then(setSentInvites).catch(() => setSentInvites([]));
+      loadPastInvite(id).then(setPastInvite).catch(() => setPastInvite(null));
       loadFriends(userId)
         .then((list) => setFriendIds(new Set(list.map((p) => p.id))))
         .catch(() => {});
@@ -462,6 +469,22 @@ export default function EventScreen() {
   const confirmedGoing = social?.my_status === 'yes' && !social?.my_waitlist_rank;
   const canInvite = published && (page.isHost || (confirmedGoing && (page.visibility === 'public' || page.allowGuestInvites)));
   const openInvites = () => setInviteOpen(true);
+
+  const answerPast = async (went: boolean) => {
+    if (!userId) return;
+    setAnsweringPast(true);
+    try {
+      await answerPastEvent(id, went);
+      setPastInvite(null);
+      setPage(await loadEventPage(id, userId));
+      setSocial(await loadEventSocial(id));
+      showNotice(went ? `${page?.title ?? 'It'} is in your archive now.` : 'Got it. It won\'t show for you.');
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not save that.');
+    } finally {
+      setAnsweringPast(false);
+    }
+  };
   const spotsLeft = page.capacity === null ? null : Math.max(0, page.capacity - (social?.going_count ?? 0));
   const capacityLine =
     spotsLeft === null
@@ -522,6 +545,8 @@ export default function EventScreen() {
   };
   // Replies stay open after the start now (until RSVP-by, or the end for public events).
   const repliesOpen = published && !ended && social?.rsvp_open !== false;
+  // After it's over, the host and people who went can add someone who came.
+  const canAddPast = published && ended && (page.isHost || confirmedGoing);
   const goingWord = ended ? 'went' : 'going';
   const goingTitle = ended ? 'Went' : 'Going';
   const goingNames = page.going.slice(0, 2).map((p) => p.name.split(' ')[0]);
@@ -580,6 +605,21 @@ export default function EventScreen() {
       {!published && (
         <Card tone="sunken">
           <Text variant="body" tone="strong">Draft — only you can see this. Publish it from Edit event.</Text>
+        </Card>
+      )}
+      {!!pastInvite && (
+        <Card tone="sunken">
+          <View style={{ gap: spacing.sm }}>
+            <Text variant="body" tone="strong">{`${pastInvite.added_by} added you to this event. Did you go?`}</Text>
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Button label="Yes, I went" onPress={() => answerPast(true)} loading={answeringPast} fullWidth />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label="No" variant="secondary" onPress={() => answerPast(false)} disabled={answeringPast} fullWidth />
+              </View>
+            </View>
+          </View>
         </Card>
       )}
       {canEnd && (
@@ -976,7 +1016,7 @@ export default function EventScreen() {
       {/* Hosts invite friends straight from the event page, like guests can. */}
       {page.isHost && published && (
         <Button
-          label="Invite friends"
+          label={ended ? 'Add someone who came' : 'Invite friends'}
           icon={<Icon name={{ ios: 'person.badge.plus', android: 'person_add' }} size="sm" tone="accent" />}
           variant="secondary"
           onPress={openInvites}
@@ -1020,14 +1060,14 @@ export default function EventScreen() {
                       dimmed: !goingIds.has(p.id),
                     }))}
                     inviteButton={
-                      canInvite && (
+                      (ended ? canAddPast : canInvite) && (
                         <ActionTile
-                          label="Invite"
+                          label={ended ? 'Add' : 'Invite'}
                           button={
                             <IconButton
                               icon={<Icon name={{ ios: 'person.badge.plus', android: 'person_add' }} tone="accent" />}
                               onPress={openInvites}
-                              accessibilityLabel="Invite friends"
+                              accessibilityLabel={ended ? 'Add someone who came' : 'Invite friends'}
                               variant="outline"
                             />
                           }
@@ -1128,13 +1168,24 @@ export default function EventScreen() {
         visible={inviteOpen}
         userId={userId}
         selected={[]}
-        intro={capacityLine}
+        title={ended ? 'Add someone who came' : 'Invite friends'}
+        intro={ended ? "They'll be asked if they went. Once they say yes, it's in their archive and they can add photos." : capacityLine}
         locked={locked}
         onClose={() => setInviteOpen(false)}
         onDone={async (people) => {
           setInviteOpen(false);
           const ids = people.map((p) => p.id).filter((pid) => !locked[pid]);
           if (!ids.length || !userId) return;
+          if (ended) {
+            try {
+              const n = await addToPastEvent(id, ids);
+              loadMySentInvites(id, userId).then(setSentInvites).catch(() => {});
+              showNotice(n ? `Asked ${n} ${n === 1 ? 'person' : 'people'} if they came.` : 'Nobody new to ask.');
+            } catch (e) {
+              showNotice(e instanceof Error ? e.message : 'Could not add them.');
+            }
+            return;
+          }
           try {
             await inviteToEvent(id, userId, ids);
             loadMySentInvites(id, userId).then(setSentInvites).catch(() => {});

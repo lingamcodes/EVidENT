@@ -248,6 +248,10 @@ event_invites              -- who can see/join a private event
   --   shared it (private.resolve_invite). A guest's link only works while they may invite.
   --   reset_invite_code: host = the event's link, guest = their own.
   --   Straight in (Accept / Decline): the host's link, or picked by the host by name.
+  -- ADD TO A PAST EVENT (2027-01-01): once it has ended, the host or anyone who went adds people
+  --   (add_to_past_event → 'added_to_past_event' notification); they answer "Did you go?" on the
+  --   event page (get_past_invite, answer_past_event): yes = going (went), no = invite removed.
+  --   People the host declined/removed: only the host can add them.
   --   A guest's link / invite: private events ALWAYS ask to join ("Approve each guest" is hidden
   --   for private events and saved as on); public events ask when approve_guests, else Join.
 
@@ -265,6 +269,10 @@ rsvps
   id, event_id (→events), user_id (→users),
   paid_at ("I've paid": mark_paid(event, paid) by a guest going; set_guest_paid(event,
   user, paid) by the host),
+  -- Host changes their mind (2027-01-01): let_back_in(event, user) for a declined / removed person,
+  --   or inviting them by name clears it (never a link). Going is final once an event has ended.
+  --   Nobody moves up the waitlist while it's at/over the limit or ended (trigger guard_promotion);
+  --   moving up always sends "You're in!" (after_off_waitlist).
   removed_at (host's "Remove" on a going/waitlisted guest until the event ends: remove_guest(event,
   user) → 'refused' + removed_at, invite deleted, album photos go, waitlist moves up,
   'removed_from_event' notification; they see my_status / invite status 'removed', can't rejoin),

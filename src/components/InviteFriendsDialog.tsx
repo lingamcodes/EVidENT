@@ -22,10 +22,12 @@ type Props = {
   intro?: string;
   /** People who can't be changed here, with why (e.g. "Going", "Invited"): shown ticked and greyed. */
   locked?: Record<string, string>;
+  /** Defaults to "Invite friends" (e.g. "Add someone who came" after an event). */
+  title?: string;
 };
 
 /** "Invite friends": search the people you follow and tick who to invite. */
-export function InviteFriendsDialog({ visible, userId, selected, onDone, onClose, intro, locked = {} }: Props) {
+export function InviteFriendsDialog({ visible, userId, selected, onDone, onClose, intro, locked = {}, title = 'Invite friends' }: Props) {
   const [following, setFollowing] = useState<Person[] | null>(null);
   // People who follow you (an org's followers) and aren't already friends: "Suggested".
   const [followers, setFollowers] = useState<Person[]>([]);
@@ -54,7 +56,7 @@ export function InviteFriendsDialog({ visible, userId, selected, onDone, onClose
     <Dialog
       visible={visible}
       onClose={onClose}
-      title="Invite friends"
+      title={title}
       message={intro}
       actions={<Button label={picked.length ? `Done · ${picked.length}` : 'Done'} onPress={() => onDone(picked)} fullWidth />}
     >

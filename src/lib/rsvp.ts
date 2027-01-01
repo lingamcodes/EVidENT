@@ -242,6 +242,31 @@ export async function letInFromWaitlist(eventId: string, userId: string): Promis
 }
 
 /**
+ * After an event: the host, or someone who went, adds people who came (e.g. a friend who only got
+ * Evlore later). They're asked "Did you go?". Returns how many were asked.
+ */
+export async function addToPastEvent(eventId: string, userIds: string[]): Promise<number> {
+  const { data, error } = await supabase.rpc('add_to_past_event', { p_event: eventId, p_people: userIds });
+  if (error) throw error;
+  markDataChanged();
+  return (data as number | null) ?? 0;
+}
+
+/** Someone added you to this (ended) event and you haven't said if you went: who. Else null. */
+export async function loadPastInvite(eventId: string): Promise<{ added_by: string } | null> {
+  const { data, error } = await supabase.rpc('get_past_invite', { p_event: eventId });
+  if (error) throw error;
+  return (data as { added_by: string } | null) ?? null;
+}
+
+/** Your answer: went (it's an event you went to) or not (the invite goes). */
+export async function answerPastEvent(eventId: string, went: boolean): Promise<void> {
+  const { error } = await supabase.rpc('answer_past_event', { p_event: eventId, p_went: went });
+  if (error) throw error;
+  markDataChanged();
+}
+
+/**
  * Host changed their mind about someone they declined or removed: they're going (or on the
  * waitlist if it's full) and get "You're in!".
  */

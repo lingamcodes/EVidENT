@@ -1107,6 +1107,14 @@ export type Database = {
         Args: { p_event: string; p_url: string }
         Returns: undefined
       }
+      add_to_past_event: {
+        Args: { p_event: string; p_people: string[] }
+        Returns: number
+      }
+      answer_past_event: {
+        Args: { p_event: string; p_went: boolean }
+        Returns: undefined
+      }
       can_invite_to_event: {
         Args: { target_event_id: string }
         Returns: boolean
@@ -1189,6 +1197,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_past_invite: { Args: { p_event: string }; Returns: Json }
       get_planner: { Args: { p_from: string; p_to: string }; Returns: Json }
       get_popular_tags: {
         Args: { p_limit?: number; p_prefix: string }
