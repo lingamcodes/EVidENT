@@ -315,7 +315,7 @@ export default function HomeScreen() {
                   </Card>
                 )}
                 {!!going?.length && (
-                  <EventCarousel cardWidth={goingWidth} overlap>
+                  <EventCarousel cardWidth={goingWidth}>
                     {going.map((e) => (
                       <EventCard
                         key={e.event_id}
@@ -347,7 +347,7 @@ export default function HomeScreen() {
                   </Card>
                 )}
                 {!!hosting?.length && (
-                  <EventCarousel cardWidth={cardWidth} overlap>
+                  <EventCarousel cardWidth={cardWidth}>
                     {hosting.map((e) => (
                       <EventCard
                         key={e.id}
