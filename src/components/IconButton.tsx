@@ -48,7 +48,7 @@ export function IconButton({
       ]}
     >
       {icon}
-      {showBadge && <View style={styles.badge} />}
+      {showBadge && <View style={[styles.badge, variant === 'ghost' && styles.badgeOnPage]} />}
     </Pressable>
   );
 }
@@ -70,6 +70,7 @@ const styles = StyleSheet.create({
   selected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   pressed: { backgroundColor: colors.pressedTint },
   disabled: { opacity: opacity.disabled },
+  // Same red as the unseen-count badges (CountBadge).
   badge: {
     position: 'absolute',
     top: spacing.xs + 1,
@@ -77,8 +78,10 @@ const styles = StyleSheet.create({
     width: sizes.badgeDot + borders.thick * 2,
     height: sizes.badgeDot + borders.thick * 2,
     borderRadius: radii.pill,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.alertBadge,
     borderWidth: borders.thick,
     borderColor: colors.surface,
   },
+  // On a see-through button the ring matches the page, not a white circle.
+  badgeOnPage: { borderColor: colors.background },
 });

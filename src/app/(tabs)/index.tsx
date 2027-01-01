@@ -300,6 +300,7 @@ export default function HomeScreen() {
                 <IconButton
                   icon={<Icon name={{ ios: 'bell', android: 'notifications' }} />}
                   onPress={() => router.push('/notifications')}
+                  variant="ghost"
                   showBadge={unread > 0}
                   accessibilityLabel={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'}
                 />
