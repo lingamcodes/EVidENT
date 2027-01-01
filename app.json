@@ -109,7 +109,8 @@
       [
         "expo-notifications",
         {
-          "color": "#C67139"
+          "icon": "./assets/images/evlore-notification.png",
+          "color": "#CA3537"
         }
       ]
     ],
