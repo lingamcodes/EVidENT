@@ -73,6 +73,8 @@ export const palette = {
   cream: '#f7feee',
   creamRaised: '#fbfff6',
   creamSunken: '#efedd6',
+  /** A warm cream, without `cream`'s hint of green. */
+  creamWarm: '#fff7e6',
   yellow: '#fcde96',
   yellowTop: '#fddf99',
   /** A lighter yellow than the page: event cards' fill. */
@@ -95,6 +97,8 @@ export const colors = {
   /** Panels floating on the Planner map (date bar, date list, events of the day). */
   mapPanel: palette.yellowSoft, // same yellow as the event cards
   surface: palette.cream,
+  /** Text boxes on the event form (InputToneContext). */
+  fieldWarm: palette.creamWarm,
   /** Event cards and tiles: solid, close to the page yellow (their shadow marks the edge). */
   cardFill: palette.yellowSoft,
   surfaceSunken: palette.creamSunken,

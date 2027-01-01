@@ -38,7 +38,7 @@ import { Dialog } from '../Dialog';
 import { Divider } from '../Divider';
 import { Icon } from '../Icon';
 import { IconButton } from '../IconButton';
-import { Input } from '../Input';
+import { Input, InputToneContext } from '../Input';
 import { InviteFriendsDialog } from '../InviteFriendsDialog';
 import { OptionCard } from '../OptionCard';
 import { PaymentQr } from '../PaymentQr';
@@ -271,6 +271,7 @@ export function EventForm({ initial }: Props) {
   );
 
   return (
+    <InputToneContext.Provider value="warm">
     <Screen
       footer={
         <>
@@ -713,6 +714,7 @@ export function EventForm({ initial }: Props) {
         }
       />
     </Screen>
+    </InputToneContext.Provider>
   );
 }
 

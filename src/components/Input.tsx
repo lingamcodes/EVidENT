@@ -1,9 +1,12 @@
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { createContext, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { borders, colors, radii, sizes, spacing, typography } from '@/theme/tokens';
 import { useRevealAboveKeyboard } from './Screen';
 import { Text } from './Text';
+
+/** Box colour for every Input inside: 'warm' = warm cream (the event form, date fields included). */
+export const InputToneContext = createContext<'default' | 'warm'>('default');
 
 type Props = Omit<TextInputProps, 'style' | 'placeholderTextColor'> & {
   label?: string;
@@ -32,6 +35,7 @@ export function Input({
   onBlur,
   ...rest
 }: Props) {
+  const tone = useContext(InputToneContext);
   const [focused, setFocused] = useState(false);
   const fieldRef = useRef<ComponentRef<typeof View>>(null);
   const revealAboveKeyboard = useRevealAboveKeyboard();
@@ -45,6 +49,7 @@ export function Input({
       <View
         style={[
           styles.box,
+          tone === 'warm' && styles.warm,
           size === 'sm' && styles.boxSmall,
           size === 'title' && styles.boxTitle,
           multiline && styles.multiline,
@@ -98,6 +103,7 @@ const styles = StyleSheet.create({
     borderWidth: borders.hairline,
     borderColor: colors.border,
   },
+  warm: { backgroundColor: colors.fieldWarm },
   boxSmall: { paddingHorizontal: spacing.md + 1, paddingVertical: spacing.sm },
   boxTitle: { paddingHorizontal: spacing.xxl, paddingVertical: spacing.md + 1 },
   multiline: { borderRadius: radii.md, alignItems: 'flex-start' },
