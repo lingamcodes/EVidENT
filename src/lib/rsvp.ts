@@ -241,7 +241,17 @@ export async function letInFromWaitlist(eventId: string, userId: string): Promis
   markDataChanged();
 }
 
-/** Host: take someone off the guest list (going or waitlisted). They can't join again. */
+/**
+ * Host changed their mind about someone they declined or removed: they're going (or on the
+ * waitlist if it's full) and get "You're in!".
+ */
+export async function letBackIn(eventId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc('let_back_in', { p_event: eventId, p_user: userId });
+  if (error) throw error;
+  markDataChanged();
+}
+
+/** Host: take someone off the guest list (going or waitlisted). They can't join again unless the host lets them back in. */
 export async function removeGuest(eventId: string, userId: string): Promise<void> {
   const { error } = await supabase.rpc('remove_guest', { p_event: eventId, p_user: userId });
   if (error) throw error;

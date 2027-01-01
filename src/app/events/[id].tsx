@@ -74,6 +74,7 @@ import {
   removedText,
   removeGuest,
   requestNotAcceptedText,
+  letBackIn,
   letInFromWaitlist,
   remindGuest,
   remindPending,
@@ -198,6 +199,19 @@ export default function EventScreen() {
       showNotice(`${person.name.split(' ')[0]} is in.`);
     } catch (e) {
       showNotice(e instanceof Error ? e.message : 'Could not let them in.');
+    } finally {
+      setAnswering(null);
+    }
+  };
+  const letBack = async (person: Person) => {
+    setAnswering(person.id);
+    try {
+      await letBackIn(id, person.id);
+      if (userId) setPage(await loadEventPage(id, userId));
+      setSocial(await loadEventSocial(id));
+      showNotice(`${person.name.split(' ')[0]} is back in.`);
+    } catch (e) {
+      showNotice(e instanceof Error ? e.message : 'Could not let them back in.');
     } finally {
       setAnswering(null);
     }
@@ -558,6 +572,7 @@ export default function EventScreen() {
             onRespond={respond}
             onOpenAnswers={openAnswers}
             onLeave={() => setConfirmLeave(true)}
+            ended={ended}
           />
         ) : undefined
       }
@@ -833,6 +848,16 @@ export default function EventScreen() {
               )}
             </View>
           )}
+          {/* The host lowered the limit below how many are going: ask them to remove some. */}
+          {page.isHost && published && !ended && page.capacity !== null && page.going.length > page.capacity && (
+            <Card tone="sunken">
+              <Text variant="body" tone="strong">
+                {`${page.going.length} people are going, but the limit is ${page.capacity}. Remove ${page.going.length - page.capacity} ${
+                  page.going.length - page.capacity === 1 ? 'guest' : 'guests'
+                } below, or raise the limit in Edit event. Nobody moves up from the waitlist until there's room.`}
+              </Text>
+            </Card>
+          )}
           {asksPayment && page.going.length > 0 && (
             <Text variant="small" tone="muted">
               {`${page.going.filter((p) => page.paidIds.includes(p.id)).length} of ${page.going.length} paid`}
@@ -923,6 +948,26 @@ export default function EventScreen() {
             </View>
           )}
           <GuestGroup onOpen={openProfile} title="Can't go" people={page.notGoing} />
+          {/* Declined or removed: the host can change their mind until the event ends. */}
+          <GuestGroup
+            onOpen={openProfile}
+            title="Declined or removed"
+            people={page.declined}
+            action={
+              published && !ended
+                ? (p) => (
+                    <Button
+                      label="Let in"
+                      variant="secondary"
+                      size="xs"
+                      onPress={() => letBack(p)}
+                      disabled={answering === p.id}
+                      accessibilityLabel={`Let ${p.name} back in`}
+                    />
+                  )
+                : undefined
+            }
+          />
           {!page.going.length && !page.waitlist.length && !page.pending.length && !page.notGoing.length && !page.requests.length && (
             <Text variant="body" tone="muted">{guestDetail}</Text>
           )}
@@ -1248,7 +1293,15 @@ type GuestProps = {
  * Pinned button for guests (design 4c): I'm going (or Ask to join, when the host approves
  * each guest), then You're going / Requested (menu).
  */
-function GuestFooter({ title, social, busy, onRespond, onOpenAnswers, onLeave }: GuestProps & { title: string; onLeave: () => void }) {
+function GuestFooter({
+  title,
+  social,
+  busy,
+  onRespond,
+  onOpenAnswers,
+  onLeave,
+  ended,
+}: GuestProps & { title: string; onLeave: () => void; ended: boolean }) {
   const status = social.my_status;
   const waitlisted = status === 'yes' && social.my_waitlist_rank > 0;
 
@@ -1282,11 +1335,12 @@ function GuestFooter({ title, social, busy, onRespond, onOpenAnswers, onLeave }:
       <View style={{ flex: 1 }}>
         {status === 'yes' ? (
           <GoingButton
-            label={waitlisted ? `Waitlisted · #${social.my_waitlist_rank}` : "You're going"}
+            label={waitlisted ? `Waitlisted · #${social.my_waitlist_rank}` : ended ? 'You went' : "You're going"}
             hasQuestions={social.has_questions}
             busy={busy}
             onOpenAnswers={onOpenAnswers}
-            onLeave={onLeave}
+            // Once it has ended, going is final (leaving would delete your photos and archive post).
+            onLeave={ended && !waitlisted ? undefined : onLeave}
           />
         ) : status === 'requested' ? (
           <GoingButton
@@ -1319,7 +1373,8 @@ function GoingButton({
   hasQuestions: boolean;
   busy: boolean;
   onOpenAnswers: () => void;
-  onLeave: () => void;
+  /** Leave out to hide "Leave event" (after the event has ended). */
+  onLeave?: () => void;
 }) {
   const anchorRef = useRef<ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
@@ -1340,7 +1395,7 @@ function GoingButton({
         anchor={anchor}
         direction="up"
         items={[
-          { label: leaveLabel, onPress: onLeave, tone: 'danger' },
+          ...(onLeave ? [{ label: leaveLabel, onPress: onLeave, tone: 'danger' as const }] : []),
           // Greyed out when the event has no questionnaire (nothing to edit).
           { label: 'Edit response', onPress: onOpenAnswers, disabled: !hasQuestions },
           { label: 'Cancel', onPress: () => {} },

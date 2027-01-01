@@ -1066,16 +1066,15 @@ const JPEG = Buffer.from(
     const { data: kopiSoc } = await kopi.rpc('get_event_social', { p_event_id: ev2 });
     check('Turning approval off lets everyone waiting in', !!full2 && kopiSoc?.my_status === 'yes', JSON.stringify(kopiSoc));
 
-    // Raising capacity: approving each guest keeps the waitlist; the host lets people in.
+    // Raising capacity moves the waitlist up even when the host approves each guest (they were
+    // already let in), and whoever moves up is told "You're in!".
     await hall.from('events').update({ capacity: 2 }).eq('id', evId);
-    const { data: rachelStill } = await rachel.rpc('get_event_social', { p_event_id: evId });
-    check('Approval on: raising capacity keeps people on the waitlist', rachelStill?.my_waitlist_rank === 1, JSON.stringify(rachelStill));
+    const { data: rachelUp } = await rachel.rpc('get_event_social', { p_event_id: evId });
+    check('Approval on: raising capacity moves the waitlist up too', rachelUp?.my_status === 'yes' && rachelUp?.my_waitlist_rank === 0, JSON.stringify(rachelUp));
+    const { data: rachelTold } = await rachel.from('notifications').select('id').eq('type', 'request_accepted').eq('related_event_id', evId);
+    check('…and whoever moves up is told "You\'re in!"', (rachelTold ?? []).length >= 1, JSON.stringify(rachelTold));
     const { error: notHostLetIn } = await dev.rpc('let_in_from_waitlist', { p_event: evId, p_user: ID.rachel });
     check('Only the host can let someone in from the waitlist', !!notHostLetIn, errMsg(notHostLetIn));
-    const { error: letErr } = await hall.rpc('let_in_from_waitlist', { p_event: evId, p_user: ID.rachel });
-    const { data: rachelIn } = await rachel.rpc('get_event_social', { p_event_id: evId });
-    check('The host lets them in from the waitlist', !letErr && rachelIn?.my_status === 'yes' && rachelIn?.my_waitlist_rank === 0,
-      errMsg(letErr) || JSON.stringify(rachelIn));
 
     // Approval off: raising capacity moves the waitlist up by itself.
     const { data: ev3 } = await hall.rpc('save_event', {
@@ -1088,6 +1087,7 @@ const JPEG = Buffer.from(
     await hall.from('events').update({ capacity: 2 }).eq('id', ev3);
     const { data: meiUp } = await mei.rpc('get_event_social', { p_event_id: ev3 });
     check('Approval off: raising capacity moves the waitlist up', meiUp?.my_status === 'yes' && meiUp?.my_waitlist_rank === 0, JSON.stringify(meiUp));
+
 
     // Reset invite link: a new code, the old link stops working. The host resets the event's
     // link; a guest resets only their own.
@@ -1139,7 +1139,57 @@ const JPEG = Buffer.from(
       .select('users!follows_follower_id_fkey!inner(id)').eq('target_id', ID.hall).eq('status', 'accepted');
     check('An org can list its followers (Suggested in Invite friends)', !fErr && hallFollowers?.some((r) => r.users.id === ID.rachel),
       errMsg(fErr) || JSON.stringify(hallFollowers));
-    await hall.from('events').delete().in('id', [evId, ev2, ev3]);
+    // RSVP logic fixes (2027-01-01): a public event, approval off, limit 2, Kopi + Mei going.
+    const { data: ev4 } = await hall.rpc('save_event', {
+      p_event: { approve_guests: false, title: 'Limit test', status: 'published', visibility: 'public', location: 'Somewhere',
+        date_time: new Date(Date.now() + 5 * day).toISOString(), capacity: '2' },
+      p_questions: [],
+    });
+    await kopi.rpc('set_rsvp', { p_event_id: ev4, p_status: 'yes' });
+    await mei.rpc('set_rsvp', { p_event_id: ev4, p_status: 'yes' });
+    // Lowered limit: nobody moves up while it's at or over the limit.
+    await hall.from('events').update({ capacity: 1 }).eq('id', ev4);
+    await arjun.rpc('set_rsvp', { p_event_id: ev4, p_status: 'yes' });
+    await kopi.rpc('set_rsvp', { p_event_id: ev4, p_status: 'no' });
+    const { data: arjunWait } = await arjun.rpc('get_event_social', { p_event_id: ev4 });
+    check('Lowered limit: someone leaving doesn\'t move the waitlist up while it\'s still full', arjunWait?.my_waitlist_rank === 1, JSON.stringify(arjunWait));
+    // Removed, then let back in by the host (the waitlist if it's full).
+    await hall.rpc('remove_guest', { p_event: ev4, p_user: ID.mei });
+    const { error: meiBack } = await mei.rpc('set_rsvp', { p_event_id: ev4, p_status: 'yes' });
+    const { error: notHostBack } = await dev.rpc('let_back_in', { p_event: ev4, p_user: ID.mei });
+    const { error: backErr } = await hall.rpc('let_back_in', { p_event: ev4, p_user: ID.mei });
+    const { data: meiAgain } = await mei.rpc('get_event_social', { p_event_id: ev4 });
+    check('A removed guest can\'t rejoin by themselves; only the host can let them back in', !!meiBack && !!notHostBack && !backErr
+      && meiAgain?.my_status === 'yes', errMsg(backErr) || JSON.stringify(meiAgain));
+    // The host inviting by name clears a removal; a second removal + the host's own link doesn't.
+    await hall.rpc('remove_guest', { p_event: ev4, p_user: ID.arjun });
+    await hall.from('event_invites').insert({ event_id: ev4, invitee_id: ID.arjun, invited_by: ID.hall });
+    const { data: arjunCleared } = await arjun.rpc('get_event_social', { p_event_id: ev4 });
+    check('The host inviting someone by name clears their decline', arjunCleared?.my_status === null, JSON.stringify(arjunCleared));
+
+    // Private event, started, no RSVP-by: the invite stays on Home until it ends; once it has
+    // ended, someone who went can't leave.
+    const { data: evLive } = await hall.rpc('save_event', {
+      p_event: { title: 'Live private test', status: 'published', visibility: 'private', location: 'Somewhere',
+        date_time: new Date(Date.now() + 2 * day).toISOString() },
+      p_questions: [],
+    });
+    await hall.from('event_invites').insert([{ event_id: evLive, invitee_id: ID.dev, invited_by: ID.hall },
+      { event_id: evLive, invitee_id: ID.kopi, invited_by: ID.hall }]);
+    await kopi.rpc('set_rsvp', { p_event_id: evLive, p_status: 'yes' });
+    await hall.from('events').update({ date_time: new Date(Date.now() - 3600e3).toISOString(),
+      ends_at: new Date(Date.now() + 3 * 3600e3).toISOString() }).eq('id', evLive);
+    const { data: devInvites } = await dev.rpc('get_my_invites');
+    check('A started private event\'s invite stays on Home while replies are open', (devInvites ?? []).some((i) => i.event_id === evLive),
+      JSON.stringify((devInvites ?? []).map((i) => i.title)));
+    await hall.from('events').update({ ends_at: new Date(Date.now() - 60e3).toISOString() }).eq('id', evLive);
+    const { error: leaveEnded } = await kopi.rpc('set_rsvp', { p_event_id: evLive, p_status: 'no' });
+    const { data: kopiWent } = await kopi.rpc('get_event_social', { p_event_id: evLive });
+    const { data: devInvites2 } = await dev.rpc('get_my_invites');
+    check('Once it has ended, someone who went can\'t leave (and the invite leaves Home)', !!leaveEnded && kopiWent?.my_status === 'yes'
+      && !(devInvites2 ?? []).some((i) => i.event_id === evLive), errMsg(leaveEnded) || JSON.stringify(kopiWent));
+    await hall.from('events').delete().eq('id', evLive);
+    await hall.from('events').delete().in('id', [evId, ev2, ev3, ev4]);
   }
 
   // ── Explore: categories, own tags, cost, For you (2026-12-15) ─────────

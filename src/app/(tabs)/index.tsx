@@ -45,7 +45,7 @@ import {
 import { confirmNoClash } from '@/lib/calendar';
 import { formatWhen, timeAgo } from '@/lib/format';
 import { loadMyGoing, loadMyInvites, rsvpHref, setRsvp, type FriendGoing, type GoingEvent, type MyInvite, type RsvpStatus } from '@/lib/rsvp';
-import { sizes, spacing } from '@/theme/tokens';
+import { carousel, sizes, spacing } from '@/theme/tokens';
 
 type FeedTab = 'friends' | 'invites';
 
@@ -100,7 +100,8 @@ export default function HomeScreen() {
   const triedWidths = useRef<{ key: string; widths: Set<number> }>({ key: '', widths: new Set() });
   useEffect(() => {
     if (!slide1BodyH || !slide1ContentH) return;
-    const carousels = (going?.length ? 1 : 0) + (hosting?.length ? 1 : 0);
+    // You're going cards are goingScale wider, so they change the height that much more.
+    const carousels = (going?.length ? carousel.goingScale : 0) + (hosting?.length ? 1 : 0);
     if (!carousels) return;
     const key = `${slide1BodyH}:${going?.length ?? 0}:${hosting?.length ?? 0}`;
     if (triedWidths.current.key !== key) triedWidths.current = { key, widths: new Set([cardWidth]) };
@@ -110,6 +111,9 @@ export default function HomeScreen() {
     triedWidths.current.widths.add(next);
     setCardWidth(next);
   }, [slide1ContentH, slide1BodyH, going?.length, hosting?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // You're going: bigger cards than Your events (never wider than the largest card).
+  const goingWidth = Math.round(Math.min(sizes.homeEventCardMax, cardWidth * carousel.goingScale));
 
   const goToEvents = () => pagerRef.current?.scrollTo({ y: 0, animated: true });
   const goToFeed = () => pagerRef.current?.scrollTo({ y: slide2Top, animated: true });
@@ -311,11 +315,11 @@ export default function HomeScreen() {
                   </Card>
                 )}
                 {!!going?.length && (
-                  <EventCarousel cardWidth={cardWidth} overlap>
+                  <EventCarousel cardWidth={goingWidth} overlap>
                     {going.map((e) => (
                       <EventCard
                         key={e.event_id}
-                        width={cardWidth}
+                        width={goingWidth}
                         size="compact"
                         title={e.title}
                         photoOnly

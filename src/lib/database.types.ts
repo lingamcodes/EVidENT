@@ -1228,6 +1228,10 @@ export type Database = {
         Args: { p_event: string; p_ids?: string[] }
         Returns: undefined
       }
+      let_back_in: {
+        Args: { p_event: string; p_user: string }
+        Returns: undefined
+      }
       let_in_from_waitlist: {
         Args: { p_event: string; p_user: string }
         Returns: undefined

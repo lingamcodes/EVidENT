@@ -235,7 +235,7 @@ export const sizes = {
   /** Home wordmark: the icon's E, as tall as the Bebas capitals after it (0.7 × font size). */
   wordmarkMarkHeight: 28,
   wordmarkMarkWidth: 21,
-  avatar: { inline: 16, xs: 30, sm: 32, smd: 40, md: 48, lg: 60, xl: 96, xxl: 132 },
+  avatar: { inline: 16, xxs: 22, xs: 30, sm: 32, smd: 40, md: 48, lg: 60, xl: 96, xxl: 132 },
   eventCard: { width: 220, imageHeight: 172 },
   /** ScrollPanel 'half' height: this share of the screen height. */
   scrollPanelScreenShare: 0.5,
@@ -275,6 +275,8 @@ export const carousel = {
   deckStep: 0.34,
   /** Size of the cards behind the front one. */
   deckBackScale: 0.88,
+  /** You're going cards are this much wider than Your events' (both rows still fit one screen). */
+  goingScale: 1.15,
 } as const;
 
 export const borders = {

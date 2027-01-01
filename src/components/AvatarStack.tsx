@@ -10,7 +10,7 @@ type Props = {
   people: Person[];
   max?: number;
   label?: string;
-  size?: 'xs' | 'sm';
+  size?: 'xxs' | 'xs' | 'sm';
   /** 'onPhoto' = light label for use over a cover photo. */
   tone?: 'default' | 'onPhoto';
 };

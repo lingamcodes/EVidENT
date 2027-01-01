@@ -72,6 +72,8 @@ export function EventCard({
   infoBelow = false,
 }: Props) {
   const compact = size === 'compact';
+  // Photo-only cards (You're going): small faces and a one-line title, so most of the photo shows.
+  const faceSize = photoOnly ? 'xxs' : 'xs';
   const more = friendsCount - friends.length;
   return (
     <Pressable
@@ -94,20 +96,20 @@ export function EventCard({
               </View>
             )}
             {!!imageUrl && !infoBelow && (
-              <Text variant={compact ? 'cardTitle' : 'heading'} tone="onOverlay" numberOfLines={2}>{title}</Text>
+              <Text variant={compact ? 'cardTitle' : 'heading'} tone="onOverlay" numberOfLines={photoOnly ? 1 : 2}>{title}</Text>
             )}
             {organiser ? (
               <View style={styles.faces}>
-                <Avatar name={organiser.name} uri={organiser.avatarUrl} size="xs" ringed />
+                <Avatar name={organiser.name} uri={organiser.avatarUrl} size={faceSize} ringed />
                 {(friends.length > 0 || more > 0) && (
                   <>
                     <View style={styles.facesLine} />
-                    <AvatarStack people={friends} size="xs" label={more > 0 ? `+${more}` : undefined} tone="onPhoto" />
+                    <AvatarStack people={friends} size={faceSize} label={more > 0 ? `+${more}` : undefined} tone="onPhoto" />
                   </>
                 )}
               </View>
             ) : (
-              friends.length > 0 && <AvatarStack people={friends} size="xs" label={more > 0 ? `+${more}` : undefined} tone="onPhoto" />
+              friends.length > 0 && <AvatarStack people={friends} size={faceSize} label={more > 0 ? `+${more}` : undefined} tone="onPhoto" />
             )}
           </View>
         )}

@@ -518,6 +518,8 @@ export type EventPage = {
   pending: Person[];
   /** Asked to join (host approval), oldest first. Only the host sees these. */
   requests: Person[];
+  /** Declined requests and removed guests. Only the host sees these (they can let them back in). */
+  declined: Person[];
 };
 
 /**
@@ -589,6 +591,7 @@ export async function loadEventPage(id: string, viewerId: string): Promise<Event
     notGoing: byStatus('no'),
     pending,
     requests: byStatus('requested'),
+    declined: byStatus('refused'),
   };
 }
 
