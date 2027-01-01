@@ -50,5 +50,5 @@ web/public/sitemap.xml
 # Firebase (Android push): kept on Expo as the EAS file variable GOOGLE_SERVICES_JSON
 google-services.json
 
-# animation originals: too big for GitHub (the app uses assets/animations/intro.webp)
+# animation originals: too big for GitHub (the app uses assets/animations/intro-*.webp)
 assets/animations/*.mov

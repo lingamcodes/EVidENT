@@ -2,7 +2,7 @@ import { Figtree_400Regular, Figtree_600SemiBold, Figtree_700Bold } from '@expo-
 import { InterTight_700Bold, InterTight_800ExtraBold } from '@expo-google-fonts/inter-tight';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { Toast, UpdateRequired } from '@/components';
@@ -46,6 +46,7 @@ export default observeRoot(RootLayout);
 function RootNavigator() {
   const { session, profile, loading, passwordRecovery, notice, dismissNotice } = useAuth();
   const updateRequired = useUpdateRequired();
+  const pathname = usePathname();
 
   // Which part of the app is reachable. Decided only once the session AND that
   // account's profile are loaded; while a new profile loads (e.g. right after
@@ -122,7 +123,7 @@ function RootNavigator() {
         </Stack.Protected>
       </Stack>
       <Toast message={notice} onDismiss={dismissNotice} />
-      <AnimatedSplashOverlay />
+      <AnimatedSplashOverlay waitForHome={signedIn && onboarded && pathname === '/'} />
     </>
   );
 }

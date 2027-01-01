@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 
+import { useHomeReady } from '@/lib/homeReady';
 import { colors } from '@/theme/tokens';
 
 import { IntroAnimation } from './IntroAnimation';
@@ -11,7 +12,9 @@ import { IntroAnimation } from './IntroAnimation';
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
 
-export function AnimatedSplashOverlay() {
+/** `waitForHome`: the page underneath is Home, so the animation opens once its lists are in. */
+export function AnimatedSplashOverlay({ waitForHome = false }: { waitForHome?: boolean }) {
+  const homeReady = useHomeReady();
   const [animate, setAnimate] = useState(false);
   const [visible, setVisible] = useState(true);
 
@@ -21,7 +24,7 @@ export function AnimatedSplashOverlay() {
 
   if (animate) {
     return (
-      <IntroAnimation onDone={() => setVisible(false)}>
+      <IntroAnimation ready={!waitForHome || homeReady} onDone={() => setVisible(false)}>
         <View style={styles.splashOverlay}>{image}</View>
       </IntroAnimation>
     );

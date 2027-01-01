@@ -26,6 +26,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { isPlaceTbc, loadMyEvents, type MyEvent } from '@/lib/events';
 import { needsReload } from '@/lib/freshness';
+import { markHomeReady } from '@/lib/homeReady';
 import { loadHomeCache, saveHomePart, type HomePart } from '@/lib/homeCache';
 import { loadUnreadCount } from '@/lib/notifications';
 import { profileHref, respondToRequest } from '@/lib/profiles';
@@ -214,6 +215,12 @@ export default function HomeScreen() {
       if (c.invites) setInvites((cur) => cur ?? (c.invites as MyInvite[]));
     });
   }, [userId]);
+
+  // The opening animation uncovers Home once these are in.
+  const listsIn = !!going && !!hosting && !!invites;
+  useEffect(() => {
+    if (listsIn) markHomeReady();
+  }, [listsIn]);
 
   // An invite link opened before signing in: continue to it now.
   useEffect(() => {
