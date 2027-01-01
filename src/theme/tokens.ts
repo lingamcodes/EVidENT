@@ -358,6 +358,8 @@ export const typography = {
   calendarChip: { fontFamily: fonts.bodyBold, fontSize: 8.5 },
   statusTag: { fontFamily: fonts.bodyBold, fontSize: 8.5, letterSpacing: 0.7, textTransform: 'uppercase' },
   small: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
+  /** Small, bold: e.g. the RSVP-by strip on invite cards. */
+  smallBold: { fontFamily: fonts.bodyBold, fontSize: 11.5, lineHeight: 16 },
   caption: { fontFamily: fonts.body, fontSize: 11, lineHeight: 15 },
   meta: { fontFamily: fonts.body, fontSize: 10.5, lineHeight: 14 },
   badge: { fontFamily: fonts.bodyBold, fontSize: 10 },

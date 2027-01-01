@@ -91,7 +91,7 @@ export function InviteCard({
     <View style={styles.card}>
       {deadline && (
         <View style={[styles.deadline, deadline.closed && styles.deadlineClosed]}>
-          <Text variant="small" tone={deadline.closed ? 'muted' : 'onAccent'} numberOfLines={1}>
+          <Text variant="smallBold" tone={deadline.closed ? 'muted' : 'onAccent'} numberOfLines={1}>
             {deadline.label}
           </Text>
         </View>
