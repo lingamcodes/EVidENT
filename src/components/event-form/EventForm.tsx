@@ -18,8 +18,11 @@ import {
   pickAndUploadCover,
   rsvpByConflict,
   saveEvent,
+  usesAdvancedSettings,
   validateForPublish,
+  withoutAdvancedSettings,
   type EventForm as Form,
+  type FormMode,
   type FormErrors,
 } from '@/lib/events';
 import { deleteFromArchive, RESTORE_HINT } from '@/lib/memories';
@@ -35,6 +38,7 @@ import { ChoiceRow } from '../ChoiceRow';
 import { CoverImage } from '../CoverImage';
 import { DateTimeField } from '../DateTimeField';
 import { Dialog } from '../Dialog';
+import { FadeSwap } from '../FadeSwap';
 import { Divider } from '../Divider';
 import { Icon } from '../Icon';
 import { IconButton } from '../IconButton';
@@ -67,6 +71,12 @@ export function EventForm({ initial }: Props) {
 
 
   const [form, setForm] = useState<Form>(initial);
+  // Basic / Advanced tabs. An event that already uses advanced settings opens on Advanced.
+  const [mode, setMode] = useState<FormMode>(editing && usesAdvancedSettings(initial) ? 'advanced' : 'basic');
+  const advanced = mode === 'advanced';
+  // What gets checked and saved: on Basic, the advanced settings are left out (the form
+  // keeps them, so switching back to Advanced brings them back).
+  const effective = useMemo(() => (advanced ? form : withoutAdvancedSettings(form)), [advanced, form]);
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState<'draft' | 'published' | null>(null);
   const [error, setError] = useState<string>();
@@ -104,14 +114,28 @@ export function EventForm({ initial }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startKey, endKey, started]);
   const errors: FormErrors = useMemo(() => {
-    const found = attempted ? validateForPublish(form) : {};
+    const found = attempted ? validateForPublish(effective) : {};
     // RSVP-by after the start is flagged as soon as it happens, not only on Publish.
-    const rsvpConflict = rsvpByConflict(form);
+    const rsvpConflict = rsvpByConflict(effective);
     return rsvpConflict ? { ...found, rsvpBy: rsvpConflict } : found;
-  }, [attempted, form]);
+  }, [attempted, effective]);
+
+  // Advanced → Basic: fine before the event is live (the advanced settings are kept but not
+  // used). Once it's live, not if any are filled in, so a save can't strip them from it.
+  const switchMode = (next: FormMode) => {
+    if (next === mode) return;
+    if (next === 'basic' && usesAdvancedSettings(form)) {
+      if (editingLive) {
+        showNotice("Your event is live, so it can't go back to Basic. Your advanced settings stay as they are.");
+        return;
+      }
+      showNotice("Advanced settings won't be used on Basic. They're kept if you switch back.");
+    }
+    setMode(next);
+  };
 
   // Categories: suggested from the title / notes / place; the host's ticks win.
-  const categories = formCategories(form);
+  const categories = formCategories(effective);
   const toggleCategory = (key: CategoryKey) => {
     setCategoryHint(null);
     if (categories.includes(key)) {
@@ -154,7 +178,7 @@ export function EventForm({ initial }: Props) {
   };
   // No payment asked = shows under Free in Explore.
   // Asking for payment, even without an amount, isn't Free.
-  const facts = eventFacts(startsAt(form), form.payOn ? (parseCost(form.payAmount) ?? -1) : 0);
+  const facts = eventFacts(startsAt(effective), effective.payOn ? (parseCost(effective.payAmount) ?? -1) : 0);
 
   const [qrUploading, setQrUploading] = useState(false);
   const addQr = async () => {
@@ -189,13 +213,13 @@ export function EventForm({ initial }: Props) {
   const save = async (status: 'draft' | 'published') => {
     if (!userId) return;
     setError(undefined);
-    if (rsvpByConflict(form)) {
+    if (rsvpByConflict(effective)) {
       setError('Fix the RSVP-by date first — it has to be before the event starts.');
       return;
     }
     if (status === 'published') {
       setAttempted(true);
-      if (Object.keys(validateForPublish(form)).length) {
+      if (Object.keys(validateForPublish(effective)).length) {
         setError('Fix the highlighted fields to publish.');
         return;
       }
@@ -203,14 +227,14 @@ export function EventForm({ initial }: Props) {
       setAttempted(true);
       setError('A draft needs at least a title.');
       return;
-    } else if (onlineLinkProblem(form)) {
+    } else if (onlineLinkProblem(effective)) {
       setAttempted(true);
-      setError(onlineLinkProblem(form));
+      setError(onlineLinkProblem(effective));
       return;
     }
     setSaving(status);
     try {
-      await saveEvent(form, status, userId);
+      await saveEvent(effective, status, userId);
       showNotice(editingLive ? 'Changes saved.' : status === 'published' ? `"${form.title.trim()}" is live.` : 'Draft saved.');
       close();
     } catch (e) {
@@ -317,371 +341,394 @@ export function EventForm({ initial }: Props) {
         />
       )}
 
-      <Divider />
+      {/* Basic / Advanced: Advanced adds payment, questionnaire, notes and own tags. */}
+      <SegmentedControl
+        options={[
+          { key: 'basic', label: 'Basic settings' },
+          { key: 'advanced', label: 'Advanced settings' },
+        ]}
+        value={mode}
+        onChange={switchMode}
+        fullWidth
+      />
 
-      {/* When */}
-      <View style={styles.stack}>
-        <View style={styles.spread}>
-          <Text variant="eyebrow">When</Text>
-          <Toggle label="Multiple days" value={form.multiDay} onChange={(v) => set('multiDay', v)} />
-        </View>
-        {started && <Text variant="small" tone="muted">It has started, so the start can't change. You can still change when it ends.</Text>}
-        {form.multiDay ? (
+      {/* Fades in on each switch, so it's visible even when the change is further down. */}
+      <FadeSwap trigger={mode}>
+        <Divider />
+
+        {/* When */}
+        <View style={styles.stack}>
+          <View style={styles.spread}>
+            <Text variant="eyebrow">When</Text>
+            <Toggle label="Multiple days" value={form.multiDay} onChange={(v) => set('multiDay', v)} />
+          </View>
+          {started && <Text variant="small" tone="muted">It has started, so the start can't change. You can still change when it ends.</Text>}
+          {form.multiDay ? (
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Start date" size="sm" disabled={started} />
+              </View>
+              <Text variant="label" tone="subtle">—</Text>
+              <View style={styles.flex}>
+                <DateTimeField mode="date" value={form.endDate} onChange={(d) => set('endDate', d)} placeholder="End date" size="sm" minimumDate={form.startDate ?? undefined} />
+              </View>
+            </View>
+          ) : (
+            <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Date" disabled={started} />
+          )}
           <View style={styles.row}>
             <View style={styles.flex}>
-              <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Start date" size="sm" disabled={started} />
+              <DateTimeField mode="time" value={form.startTime} onChange={(d) => set('startTime', d)} placeholder="Starts" disabled={started} />
             </View>
             <Text variant="label" tone="subtle">—</Text>
             <View style={styles.flex}>
-              <DateTimeField mode="date" value={form.endDate} onChange={(d) => set('endDate', d)} placeholder="End date" size="sm" minimumDate={form.startDate ?? undefined} />
-            </View>
-          </View>
-        ) : (
-          <DateTimeField mode="date" value={form.startDate} onChange={(d) => set('startDate', d)} placeholder="Date" disabled={started} />
-        )}
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <DateTimeField mode="time" value={form.startTime} onChange={(d) => set('startTime', d)} placeholder="Starts" disabled={started} />
-          </View>
-          <Text variant="label" tone="subtle">—</Text>
-          <View style={styles.flex}>
-            <DateTimeField
-              mode="time"
-              value={form.endTime}
-              onChange={(d) => set('endTime', d)}
-              placeholder="Ends"
-              minimumDate={endTimeMin}
-            />
-          </View>
-        </View>
-        {(errors.start || errors.end) && <Text variant="small" tone="danger">{errors.start ?? errors.end}</Text>}
-        {clash && <Text variant="small" tone="accent">{`Heads up: you have ${clash} in your calendar then.`}</Text>}
-      </View>
-
-      <Divider />
-
-      {/* RSVP by */}
-      <View style={styles.stack}>
-        <View style={styles.spread}>
-          <Text variant="eyebrow">RSVP by (optional)</Text>
-          <Toggle value={form.rsvpByOn} onChange={(v) => set('rsvpByOn', v)} accessibilityLabel="RSVP deadline" />
-        </View>
-        {form.rsvpByOn ? (
-          <>
-            <View style={styles.row}>
-              <View style={styles.flex}>
-                <DateTimeField
-                  mode="date"
-                  value={form.rsvpByDate}
-                  onChange={(d) => set('rsvpByDate', d)}
-                  placeholder="Date"
-                  size="sm"
-                  maximumDate={form.startDate ?? undefined}
-                />
-              </View>
-              <View style={styles.flex}>
-                <DateTimeField
-                  mode="time"
-                  value={form.rsvpByTime}
-                  onChange={(d) => set('rsvpByTime', d)}
-                  placeholder="Time"
-                  size="sm"
-                  maximumDate={rsvpTimeMax}
-                />
-              </View>
-            </View>
-            <Text variant="small" tone={errors.rsvpBy ? 'danger' : 'subtle'}>
-              {errors.rsvpBy ?? `Must fall before the start date${form.startDate ? ` — ${formatDate(form.startDate)}` : ''}.`}
-            </Text>
-          </>
-        ) : (
-          <Text variant="small" tone="subtle">RSVPs stay open until the event starts.</Text>
-        )}
-      </View>
-
-      <Divider />
-
-      {/* Where */}
-      <View style={styles.stack}>
-        <Text variant="eyebrow">Where</Text>
-        <SegmentedControl
-          options={[
-            { key: 'place', label: 'Place' },
-            { key: 'online', label: 'Online' },
-          ]}
-          value={form.locationType}
-          onChange={(v) => set('locationType', v)}
-        />
-        {form.locationType === 'place' && (
-          <>
-            <Input
-              value={form.location}
-              onChangeText={(v) =>
-                // "TBC" (or nothing) hides the map, so drop the pin now: it belongs to
-                // the old place and mustn't come back when a new place is typed.
-                setForm((f) => ({ ...f, location: v, coords: isPlaceTbc(v) || !v.trim() ? null : f.coords }))
-              }
-              placeholder="Address or place (or TBC)"
-              error={errors.location}
-            />
-            {/* "TBC": nothing to find on the map yet. */}
-            {!isPlaceTbc(form.location) && (
-              <LocationPicker place={form.location} coords={form.coords} onChange={(c) => set('coords', c)} />
-            )}
-            <View style={styles.row}>
-              <View style={styles.flex}>
-                <Input
-                  size="sm"
-                  value={form.mapLink}
-                  onChangeText={(v) => set('mapLink', v)}
-                  placeholder="Map or venue link (opens from Directions)"
-                  autoCapitalize="none"
-                  keyboardType="url"
-                />
-              </View>
-              {/* Find the place in Google Maps, then Share → Copy link and paste it here. */}
-              <IconButton
-                icon={<Icon name={{ ios: 'map', android: 'map' }} tone="accent" />}
-                onPress={() => Linking.openURL(googleMapsSearchUrl(form.location))}
-                accessibilityLabel="Find it in Google Maps"
-                variant="outline"
+              <DateTimeField
+                mode="time"
+                value={form.endTime}
+                onChange={(d) => set('endTime', d)}
+                placeholder="Ends"
+                minimumDate={endTimeMin}
               />
             </View>
-          </>
-        )}
-        {form.locationType === 'online' && (
-          <Input
-            value={form.onlineLink}
-            onChangeText={(v) => set('onlineLink', v)}
-            placeholder="Meeting link (Zoom, Meet, Teams…) — optional"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            error={errors.location}
-            hint="Only you and guests who are going can see the link."
-          />
-        )}
-      </View>
-
-      <Divider />
-
-      {/* Who can see this */}
-      <View style={styles.stack}>
-        <Text variant="eyebrow">Who can see this</Text>
-        <View style={styles.row}>
-          <OptionCard
-            title="Public"
-            subtitle="Anyone can find it in Explore and on your profile"
-            selected={form.visibility === 'public'}
-            onPress={() => set('visibility', 'public')}
-          />
-          <OptionCard
-            title="Private"
-            subtitle="Invite only, hidden from profile"
-            selected={form.visibility === 'private'}
-            onPress={() => set('visibility', 'private')}
-          />
+          </View>
+          {(errors.start || errors.end) && <Text variant="small" tone="danger">{errors.start ?? errors.end}</Text>}
+          {clash && <Text variant="small" tone="accent">{`Heads up: you have ${clash} in your calendar then.`}</Text>}
         </View>
 
-        {/* Private events always approve guests' invites, so there's nothing to switch. */}
-        {form.visibility === 'public' ? (
-          <>
-            <View style={styles.spread}>
-              <Text variant="label" tone="strong">Approve each guest</Text>
-              <Toggle value={form.approveGuests} onChange={(v) => set('approveGuests', v)} accessibilityLabel="Approve each guest" />
-            </View>
-            <Text variant="small" tone="subtle">
-              {form.approveGuests
-                ? 'People ask to join and you accept each one. Your own invite link and people you pick get straight in.'
-                : 'Anyone who can see the event can join straight away.'}
-            </Text>
-          </>
-        ) : (
-          <Text variant="small" tone="subtle">
-            Your own invite link and people you pick get straight in. Anyone a guest invites asks to join, and you accept each one.
-          </Text>
-        )}
+        <Divider />
 
-        {form.visibility === 'public' ? (
-          <View style={styles.stack}>
-            <Text variant="eyebrow">No. of pax</Text>
-            <ChoiceRow selected={form.capacityMode === 'limit'} onPress={() => set('capacityMode', 'limit')} accessibilityLabel="Set a limit">
-              <View style={styles.flex}>
-                <Input
-                  size="sm"
-                  value={form.capacity}
-                  onChangeText={(v) => setForm((f) => ({ ...f, capacity: v.replace(/\D/g, ''), capacityMode: 'limit' }))}
-                  onFocus={() => set('capacityMode', 'limit')}
-                  placeholder="Set a limit"
-                  keyboardType="number-pad"
-                />
-              </View>
-              <Text variant="label" tone="muted">max</Text>
-            </ChoiceRow>
-            <ChoiceRow selected={form.capacityMode === 'unlimited'} onPress={() => set('capacityMode', 'unlimited')}>
-              <Text variant="bodyStrong">Unlimited</Text>
-            </ChoiceRow>
-            {errors.capacity && <Text variant="small" tone="danger">{errors.capacity}</Text>}
-            {inviteFriends}
+        {/* RSVP by */}
+        <View style={styles.stack}>
+          <View style={styles.spread}>
+            <Text variant="eyebrow">RSVP by (optional)</Text>
+            <Toggle value={form.rsvpByOn} onChange={(v) => set('rsvpByOn', v)} accessibilityLabel="RSVP deadline" />
           </View>
-        ) : (
-          <View style={styles.stack}>
-            {inviteFriends}
-            <View style={styles.spread}>
-              <Text variant="label" tone="strong">Allow others to invite</Text>
-              <Toggle value={form.allowGuestInvites} onChange={(v) => set('allowGuestInvites', v)} accessibilityLabel="Allow others to invite" />
-            </View>
-            {form.allowGuestInvites && (
-              <View style={styles.spread}>
-                <Text variant="label" tone="strong">Maximum no. of pax</Text>
-                <View style={styles.paxInput}>
+          {form.rsvpByOn ? (
+            <>
+              <View style={styles.row}>
+                <View style={styles.flex}>
+                  <DateTimeField
+                    mode="date"
+                    value={form.rsvpByDate}
+                    onChange={(d) => set('rsvpByDate', d)}
+                    placeholder="Date"
+                    size="sm"
+                    maximumDate={form.startDate ?? undefined}
+                  />
+                </View>
+                <View style={styles.flex}>
+                  <DateTimeField
+                    mode="time"
+                    value={form.rsvpByTime}
+                    onChange={(d) => set('rsvpByTime', d)}
+                    placeholder="Time"
+                    size="sm"
+                    maximumDate={rsvpTimeMax}
+                  />
+                </View>
+              </View>
+              <Text variant="small" tone={errors.rsvpBy ? 'danger' : 'subtle'}>
+                {errors.rsvpBy ?? `Must fall before the start date${form.startDate ? ` — ${formatDate(form.startDate)}` : ''}.`}
+              </Text>
+            </>
+          ) : (
+            <Text variant="small" tone="subtle">RSVPs stay open until the event starts.</Text>
+          )}
+        </View>
+
+        <Divider />
+
+        {/* Where */}
+        <View style={styles.stack}>
+          <Text variant="eyebrow">Where</Text>
+          <SegmentedControl
+            options={[
+              { key: 'place', label: 'Place' },
+              { key: 'online', label: 'Online' },
+            ]}
+            value={form.locationType}
+            onChange={(v) => set('locationType', v)}
+          />
+          {form.locationType === 'place' && (
+            <>
+              <Input
+                value={form.location}
+                onChangeText={(v) =>
+                  // "TBC" (or nothing) hides the map, so drop the pin now: it belongs to
+                  // the old place and mustn't come back when a new place is typed.
+                  setForm((f) => ({ ...f, location: v, coords: isPlaceTbc(v) || !v.trim() ? null : f.coords }))
+                }
+                placeholder="Address or place (or TBC)"
+                error={errors.location}
+              />
+              {/* "TBC": nothing to find on the map yet. */}
+              {!isPlaceTbc(form.location) && (
+                <LocationPicker place={form.location} coords={form.coords} onChange={(c) => set('coords', c)} />
+              )}
+              <View style={styles.row}>
+                <View style={styles.flex}>
                   <Input
                     size="sm"
-                    value={form.maxPax}
-                    onChangeText={(v) => set('maxPax', v.replace(/\D/g, ''))}
-                    keyboardType="number-pad"
-                    placeholder="30"
-                    accessibilityLabel="Maximum number of guests"
+                    value={form.mapLink}
+                    onChangeText={(v) => set('mapLink', v)}
+                    placeholder="Map or venue link (opens from Directions)"
+                    autoCapitalize="none"
+                    keyboardType="url"
                   />
                 </View>
+                {/* Find the place in Google Maps, then Share → Copy link and paste it here. */}
+                <IconButton
+                  icon={<Icon name={{ ios: 'map', android: 'map' }} tone="accent" />}
+                  onPress={() => Linking.openURL(googleMapsSearchUrl(form.location))}
+                  accessibilityLabel="Find it in Google Maps"
+                  variant="outline"
+                />
               </View>
-            )}
-            {errors.capacity && <Text variant="small" tone="danger">{errors.capacity}</Text>}
-            {inviteFriends}
-          </View>
-        )}
-      </View>
-
-      <Divider />
-
-      {/* How to pay: details only reach guests once they're confirmed going. */}
-      <View style={styles.stack}>
-        <View style={styles.spread}>
-          <Text variant="eyebrow">Guests pay to join</Text>
-          <Toggle value={form.payOn} onChange={(v) => set('payOn', v)} accessibilityLabel="Guests pay to join" />
+            </>
+          )}
+          {form.locationType === 'online' && (
+            <Input
+              value={form.onlineLink}
+              onChangeText={(v) => set('onlineLink', v)}
+              placeholder="Meeting link (Zoom, Meet, Teams…) — optional"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              error={errors.location}
+              hint="Only you and guests who are going can see the link."
+            />
+          )}
         </View>
-        {form.payOn ? (
-          <>
-            <Input
-              size="sm"
-              value={form.payAmount}
-              onChangeText={(v) => set('payAmount', v.replace(/[^\d.]/g, ''))}
-              placeholder="Amount in $, e.g. 5 (optional)"
-              keyboardType="decimal-pad"
-              accessibilityLabel="Amount in dollars"
+
+        <Divider />
+
+        {/* Who can see this */}
+        <View style={styles.stack}>
+          <Text variant="eyebrow">Who can see this</Text>
+          <View style={styles.row}>
+            <OptionCard
+              title="Public"
+              subtitle="Anyone can find it in Explore and on your profile"
+              selected={form.visibility === 'public'}
+              onPress={() => set('visibility', 'public')}
             />
-            <Input
-              value={form.payDetails}
-              onChangeText={(v) => set('payDetails', v)}
-              placeholder="How to pay, e.g. PayNow 9123 4567, your name as the reference"
-              multiline
-              maxLength={300}
-              accessibilityLabel="How to pay"
+            <OptionCard
+              title="Private"
+              subtitle="Invite only, hidden from profile"
+              selected={form.visibility === 'private'}
+              onPress={() => set('visibility', 'private')}
             />
-            {form.payQrPath ? (
-              <View style={styles.row}>
-                <PaymentQr uri={form.payQrPreview} />
-                <View style={styles.stack}>
-                  <Button label="Change" variant="secondary" size="sm" onPress={addQr} loading={qrUploading} />
-                  <Button
-                    label="Remove"
-                    variant="ghost"
+          </View>
+
+          {/* Private events always approve guests' invites, so there's nothing to switch. */}
+          {form.visibility === 'public' ? (
+            <>
+              <View style={styles.spread}>
+                <Text variant="label" tone="strong">Approve each guest</Text>
+                <Toggle value={form.approveGuests} onChange={(v) => set('approveGuests', v)} accessibilityLabel="Approve each guest" />
+              </View>
+              <Text variant="small" tone="subtle">
+                {form.approveGuests
+                  ? 'People ask to join and you accept each one. Your own invite link and people you pick get straight in.'
+                  : 'Anyone who can see the event can join straight away.'}
+              </Text>
+            </>
+          ) : (
+            <Text variant="small" tone="subtle">
+              Your own invite link and people you pick get straight in. Anyone a guest invites asks to join, and you accept each one.
+            </Text>
+          )}
+
+          {form.visibility === 'public' ? (
+            <View style={styles.stack}>
+              <Text variant="eyebrow">No. of pax</Text>
+              <ChoiceRow selected={form.capacityMode === 'limit'} onPress={() => set('capacityMode', 'limit')} accessibilityLabel="Set a limit">
+                <View style={styles.flex}>
+                  <Input
                     size="sm"
-                    onPress={() => setForm((f) => ({ ...f, payQrPath: null, payQrPreview: null }))}
+                    value={form.capacity}
+                    onChangeText={(v) => setForm((f) => ({ ...f, capacity: v.replace(/\D/g, ''), capacityMode: 'limit' }))}
+                    onFocus={() => set('capacityMode', 'limit')}
+                    placeholder="Set a limit"
+                    keyboardType="number-pad"
                   />
                 </View>
-              </View>
-            ) : (
-              <AddTile
-                title={qrUploading ? 'Uploading…' : '+ Add PayNow QR (optional)'}
-                subtitle="a screenshot from your banking app"
-                onPress={addQr}
-              />
-            )}
-            {errors.cost && <Text variant="small" tone="danger">{errors.cost}</Text>}
-            <Text variant="small" tone="subtle">
-              Everyone sees the amount. Only you and guests who are confirmed going see how to pay, and they can tick “I've paid”.
-            </Text>
-          </>
-        ) : (
-          <Text variant="small" tone="subtle">No payment: it shows under Free in Explore.</Text>
-        )}
-      </View>
-
-      <Divider />
-
-      <View style={styles.stack}>
-        <QuestionnaireSection questions={form.questions} onChange={(q) => set('questions', q)} />
-        {errors.questions && <Text variant="small" tone="danger">{errors.questions}</Text>}
-      </View>
-
-      <Input
-        value={form.notes}
-        onChangeText={(v) => set('notes', v)}
-        placeholder="Additional notes…"
-        multiline
-        accessibilityLabel="Additional notes"
-        hint="Links (a WhatsApp group, a Google Form…) can be tapped on the event page. Everyone who can see the event sees the notes."
-      />
-
-      {/* What's it about: only public events show in Explore. */}
-      {form.visibility === 'public' && (
-        <>
-          <Divider />
-          <View style={styles.stack}>
-            <Text variant="eyebrow">What's it about?</Text>
-            <Text variant="small" tone="subtle">
-              {`Highlighted ones are suggested from your title and notes. Tap to change (up to ${MAX_CATEGORIES}).`}
-            </Text>
-            <View style={styles.wrap}>
-              {CATEGORIES.map((c) => (
-                <Chip key={c.key} label={c.label} selected={categories.includes(c.key)} onPress={() => toggleCategory(c.key)} />
-              ))}
+                <Text variant="label" tone="muted">max</Text>
+              </ChoiceRow>
+              <ChoiceRow selected={form.capacityMode === 'unlimited'} onPress={() => set('capacityMode', 'unlimited')}>
+                <Text variant="bodyStrong">Unlimited</Text>
+              </ChoiceRow>
+              {errors.capacity && <Text variant="small" tone="danger">{errors.capacity}</Text>}
+              {inviteFriends}
             </View>
-            {categoryHint && <Text variant="small" tone="accent">{categoryHint}</Text>}
+          ) : (
+            <View style={styles.stack}>
+              {inviteFriends}
+              <View style={styles.spread}>
+                <Text variant="label" tone="strong">Allow others to invite</Text>
+                <Toggle value={form.allowGuestInvites} onChange={(v) => set('allowGuestInvites', v)} accessibilityLabel="Allow others to invite" />
+              </View>
+              {form.allowGuestInvites && (
+                <View style={styles.spread}>
+                  <Text variant="label" tone="strong">Maximum no. of pax</Text>
+                  <View style={styles.paxInput}>
+                    <Input
+                      size="sm"
+                      value={form.maxPax}
+                      onChangeText={(v) => set('maxPax', v.replace(/\D/g, ''))}
+                      keyboardType="number-pad"
+                      placeholder="30"
+                      accessibilityLabel="Maximum number of guests"
+                    />
+                  </View>
+                </View>
+              )}
+              {errors.capacity && <Text variant="small" tone="danger">{errors.capacity}</Text>}
+              {inviteFriends}
+            </View>
+          )}
+        </View>
 
-            <Text variant="eyebrow">Your own tags (optional)</Text>
-            {form.tags.length > 0 && (
+        {advanced && (
+          <>
+            <Divider />
+
+            {/* How to pay: details only reach guests once they're confirmed going. */}
+            <View style={styles.stack}>
+              <View style={styles.spread}>
+                <Text variant="eyebrow">Guests pay to join</Text>
+                <Toggle value={form.payOn} onChange={(v) => set('payOn', v)} accessibilityLabel="Guests pay to join" />
+              </View>
+              {form.payOn ? (
+                <>
+                  <Input
+                    size="sm"
+                    value={form.payAmount}
+                    onChangeText={(v) => set('payAmount', v.replace(/[^\d.]/g, ''))}
+                    placeholder="Amount in $, e.g. 5 (optional)"
+                    keyboardType="decimal-pad"
+                    accessibilityLabel="Amount in dollars"
+                  />
+                  <Input
+                    value={form.payDetails}
+                    onChangeText={(v) => set('payDetails', v)}
+                    placeholder="How to pay, e.g. PayNow 9123 4567, your name as the reference"
+                    multiline
+                    maxLength={300}
+                    accessibilityLabel="How to pay"
+                  />
+                  {form.payQrPath ? (
+                    <View style={styles.row}>
+                      <PaymentQr uri={form.payQrPreview} />
+                      <View style={styles.stack}>
+                        <Button label="Change" variant="secondary" size="sm" onPress={addQr} loading={qrUploading} />
+                        <Button
+                          label="Remove"
+                          variant="ghost"
+                          size="sm"
+                          onPress={() => setForm((f) => ({ ...f, payQrPath: null, payQrPreview: null }))}
+                        />
+                      </View>
+                    </View>
+                  ) : (
+                    <AddTile
+                      title={qrUploading ? 'Uploading…' : '+ Add PayNow QR (optional)'}
+                      subtitle="a screenshot from your banking app"
+                      onPress={addQr}
+                    />
+                  )}
+                  {errors.cost && <Text variant="small" tone="danger">{errors.cost}</Text>}
+                  <Text variant="small" tone="subtle">
+                    Everyone sees the amount. Only you and guests who are confirmed going see how to pay, and they can tick “I've paid”.
+                  </Text>
+                </>
+              ) : (
+                <Text variant="small" tone="subtle">No payment: it shows under Free in Explore.</Text>
+              )}
+            </View>
+
+            <Divider />
+
+            <View style={styles.stack}>
+              <QuestionnaireSection questions={form.questions} onChange={(q) => set('questions', q)} />
+              {errors.questions && <Text variant="small" tone="danger">{errors.questions}</Text>}
+            </View>
+
+            <Input
+              value={form.notes}
+              onChangeText={(v) => set('notes', v)}
+              placeholder="Additional notes…"
+              multiline
+              accessibilityLabel="Additional notes"
+              hint="Links (a WhatsApp group, a Google Form…) can be tapped on the event page. Everyone who can see the event sees the notes."
+            />
+          </>
+        )}
+
+        {/* What's it about: only public events show in Explore. */}
+        {form.visibility === 'public' && (
+          <>
+            <Divider />
+            <View style={styles.stack}>
+              <Text variant="eyebrow">What's it about?</Text>
+              <Text variant="small" tone="subtle">
+                {`Highlighted ones are suggested from your title${advanced ? ' and notes' : ''}. Tap to change (up to ${MAX_CATEGORIES}).`}
+              </Text>
               <View style={styles.wrap}>
-                {form.tags.map((t) => (
-                  <Chip key={t} label={`${t}  ✕`} selected onPress={() => set('tags', form.tags.filter((x) => x !== t))} />
+                {CATEGORIES.map((c) => (
+                  <Chip key={c.key} label={c.label} selected={categories.includes(c.key)} onPress={() => toggleCategory(c.key)} />
                 ))}
               </View>
-            )}
-            {form.tags.length < MAX_TAGS && (
-              <Input
-                size="sm"
-                value={tagDraft}
-                onChangeText={(v) => {
-                  setTagDraft(v);
-                  setTagError(null);
-                }}
-                onSubmitEditing={() => addTag(tagDraft)}
-                placeholder="Add a tag, e.g. sunrise run"
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="done"
-                maxLength={40}
-                accessibilityLabel="Add your own tag"
-                error={tagError ?? undefined}
-              />
-            )}
-            {!!typedTag && (
-              <View style={styles.wrap}>
-                {tagSuggestions.map((t) => (
-                  <Chip key={t.tag} label={`${t.tag} · ${t.uses}`} onPress={() => addTag(t.tag)} />
-                ))}
-                {!tagSuggestions.some((t) => t.tag === typedTag) && (
-                  <Chip label={`+ Add “${typedTag}”`} onPress={() => addTag(typedTag)} />
-                )}
-              </View>
-            )}
-            {facts.length > 0 && (
-              <Text variant="small" tone="subtle">{`Added automatically: ${facts.join(' · ')}`}</Text>
-            )}
-          </View>
-        </>
-      )}
+              {categoryHint && <Text variant="small" tone="accent">{categoryHint}</Text>}
+
+              {/* Own tags: an advanced setting. */}
+              {advanced && (
+                <>
+                  <Text variant="eyebrow">Your own tags (optional)</Text>
+                  {form.tags.length > 0 && (
+                    <View style={styles.wrap}>
+                      {form.tags.map((t) => (
+                        <Chip key={t} label={`${t}  ✕`} selected onPress={() => set('tags', form.tags.filter((x) => x !== t))} />
+                      ))}
+                    </View>
+                  )}
+                  {form.tags.length < MAX_TAGS && (
+                    <Input
+                      size="sm"
+                      value={tagDraft}
+                      onChangeText={(v) => {
+                        setTagDraft(v);
+                        setTagError(null);
+                      }}
+                      onSubmitEditing={() => addTag(tagDraft)}
+                      placeholder="Add a tag, e.g. sunrise run"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      returnKeyType="done"
+                      maxLength={40}
+                      accessibilityLabel="Add your own tag"
+                      error={tagError ?? undefined}
+                    />
+                  )}
+                  {!!typedTag && (
+                    <View style={styles.wrap}>
+                      {tagSuggestions.map((t) => (
+                        <Chip key={t.tag} label={`${t.tag} · ${t.uses}`} onPress={() => addTag(t.tag)} />
+                      ))}
+                      {!tagSuggestions.some((t) => t.tag === typedTag) && (
+                        <Chip label={`+ Add “${typedTag}”`} onPress={() => addTag(typedTag)} />
+                      )}
+                    </View>
+                  )}
+                </>
+              )}
+              {facts.length > 0 && (
+                <Text variant="small" tone="subtle">{`Added automatically: ${facts.join(' · ')}`}</Text>
+              )}
+            </View>
+          </>
+        )}
+      </FadeSwap>
 
       {error && <Text variant="small" tone="danger">{error}</Text>}
 

@@ -254,6 +254,8 @@ export const motion = {
   skeletonFadeIn: 150,
   /** One half of the skeleton pulse (fade out, then back in). */
   skeletonPulse: 800,
+  /** Content fading in after switching tabs (e.g. Basic / Advanced settings). */
+  tabSwitchFade: 220,
 } as const;
 
 /* ── Shadows (RN boxShadow strings) ── */

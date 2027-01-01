@@ -37,6 +37,7 @@ export { Screen, useOnScrollEnd } from './Screen';
 export { ScrollPanel, usePanelHeight } from './ScrollPanel';
 export { SectionHeader } from './SectionHeader';
 export { SegmentedControl } from './SegmentedControl';
+export { FadeSwap } from './FadeSwap';
 export { SlidePager } from './SlidePager';
 export { StepProgress } from './StepProgress';
 export { Tabs } from './Tabs';

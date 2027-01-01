@@ -13,10 +13,12 @@ type Props<K extends string> = {
    * 'track' = full-width sunken track, the chosen option filled in the accent colour (Planner "Calendar / Map").
    */
   variant?: 'joined' | 'track';
+  /** 'joined' only: stretch to the full width, options sharing it equally (the track always does). */
+  fullWidth?: boolean;
 };
 
 /** A choice of options in a pill — "Public / Private", "Calendar / Map". */
-export function SegmentedControl<K extends string>({ options, value, onChange, variant = 'joined' }: Props<K>) {
+export function SegmentedControl<K extends string>({ options, value, onChange, variant = 'joined', fullWidth = false }: Props<K>) {
   if (variant === 'track') {
     return (
       <View style={styles.track} accessibilityRole="radiogroup">
@@ -38,7 +40,7 @@ export function SegmentedControl<K extends string>({ options, value, onChange, v
     );
   }
   return (
-    <View style={styles.row} accessibilityRole="radiogroup">
+    <View style={[styles.row, fullWidth && styles.rowFull]} accessibilityRole="radiogroup">
       {options.map((opt, i) => {
         const active = opt.key === value;
         return (
@@ -49,6 +51,7 @@ export function SegmentedControl<K extends string>({ options, value, onChange, v
             accessibilityState={{ checked: active }}
             style={({ pressed }) => [
               styles.option,
+              fullWidth && styles.optionFull,
               i > 0 && styles.divider,
               active && styles.active,
               pressed && !active && styles.pressed,
@@ -71,7 +74,9 @@ const styles = StyleSheet.create({
     borderWidth: borders.hairline,
     borderColor: colors.border,
   },
+  rowFull: { alignSelf: 'stretch' },
   option: { paddingVertical: spacing.sm - 2, paddingHorizontal: spacing.md },
+  optionFull: { flex: 1, alignItems: 'center' },
   divider: { borderLeftWidth: borders.hairline, borderLeftColor: colors.border },
   active: { backgroundColor: colors.accent },
   pressed: { backgroundColor: colors.pressedTint },

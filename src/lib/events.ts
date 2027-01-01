@@ -77,6 +77,29 @@ export type EventForm = {
   payQrPreview: string | null;
 };
 
+/**
+ * Event form tabs: Basic leaves out the advanced settings (payment, questionnaire, notes,
+ * own tags). Categories are in both, so Basic events still show in Explore's categories.
+ */
+export type FormMode = 'basic' | 'advanced';
+
+/** Any advanced setting filled in (the form then opens on Advanced). */
+export const usesAdvancedSettings = (f: EventForm) =>
+  f.payOn || !!f.questions?.length || !!f.notes.trim() || f.tags.length > 0;
+
+/** What a Basic save sends: the form with every advanced setting cleared. */
+export const withoutAdvancedSettings = (f: EventForm): EventForm => ({
+  ...f,
+  payOn: false,
+  payAmount: '',
+  payDetails: '',
+  payQrPath: null,
+  payQrPreview: null,
+  questions: null,
+  notes: '',
+  tags: [],
+});
+
 export const emptyEventForm = (): EventForm => ({
   status: 'draft',
   title: '',
