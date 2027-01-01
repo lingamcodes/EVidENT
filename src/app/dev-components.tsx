@@ -252,8 +252,8 @@ function ComponentGallery() {
       <Section title="Cards">
         <SectionHeader title="You're going" actionLabel="See all" onAction={noop} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
-          <EventCard title="Golden hour 5k + laksa" meta="Today · 6.45pm · East Coast Park · 43 going" badge="in 4 hrs" onPress={noop} />
-          <EventCard title="Kopi + cards night" meta="Sun 24 Aug · 9 going · 4 pending" actionLabel="Manage" onAction={noop} onPress={noop} />
+          <EventCard title="Golden hour 5k + laksa" when="Today, 6.45pm" where="East Coast Park" host={{ name: "Sundown Runners" }} note="43 going" badge="in 4 hrs" onPress={noop} />
+          <EventCard title="Kopi + cards night" when="Sun 24 Aug" note="9 going · 4 pending" actionLabel="Manage" onAction={noop} onPress={noop} />
         </ScrollView>
         <ActivityRow time="12 min ago" onPress={noop}>
           <Bold>Rachel Tan</Bold> is going to <Bold>Golden hour 5k + laksa</Bold>

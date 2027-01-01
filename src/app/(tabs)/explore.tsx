@@ -35,6 +35,8 @@ import {
   loadForYou,
   loadSuggestedOrgs,
   loadThisWeek,
+  loadUpcoming,
+  CATEGORY_ROW_MAX,
   searchEvents,
   searchPeople,
   type ExploreEvent,
@@ -42,7 +44,7 @@ import {
   type ExplorePerson,
   type SearchEvent,
 } from '@/lib/explore';
-import { formatTime, formatWhen } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import { markDataChanged, needsReload } from '@/lib/freshness';
 import { follow, profileHref, relationButton, respondToRequest } from '@/lib/profiles';
 import { sizes, spacing } from '@/theme/tokens';
@@ -97,6 +99,8 @@ export default function ExploreScreen() {
   const [filters, setFilters] = useState<ExploreFilters>(NO_FILTERS);
   const [forYou, setForYou] = useState<ExploreEvent[] | null>(null);
   const [thisWeek, setThisWeek] = useState<ExploreEvent[] | null>(null);
+  // Upcoming public events, sorted into one row per category on the All page.
+  const [upcoming, setUpcoming] = useState<ExploreEvent[] | null>(null);
   const [orgs, setOrgs] = useState<ExplorePerson[] | null>(null);
   // Category chips in your own order (friends going, then your recent events); [] = usual order.
   const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
@@ -107,7 +111,7 @@ export default function ExploreScreen() {
   const [invite, setInvite] = useState<{ code: string; preview: InvitePreview | null | 'error' } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // Sections that failed to load (offline, etc.): say so instead of "nothing here".
-  const [failed, setFailed] = useState<Partial<Record<'forYou' | 'week' | 'orgs' | 'results' | 'people' | 'events', boolean>>>({});
+  const [failed, setFailed] = useState<Partial<Record<'forYou' | 'week' | 'upcoming' | 'orgs' | 'results' | 'people' | 'events', boolean>>>({});
   const fail = (key: keyof typeof failed) => setFailed((f) => ({ ...f, [key]: true }));
   const loadedAt = useRef(0);
 
@@ -121,14 +125,15 @@ export default function ExploreScreen() {
     if (!myId) return;
     if (loadedAt.current && !needsReload(loadedAt.current)) return;
     loadedAt.current = Date.now();
-    setFailed((f) => ({ ...f, forYou: false, week: false, orgs: false }));
+    setFailed((f) => ({ ...f, forYou: false, week: false, upcoming: false, orgs: false }));
     // On failure, try again next time the tab is opened.
-    const retry = (key: 'forYou' | 'week' | 'orgs') => {
+    const retry = (key: 'forYou' | 'week' | 'upcoming' | 'orgs') => {
       loadedAt.current = 0;
       fail(key);
     };
     loadForYou().then(setForYou).catch(() => (retry('forYou'), setForYou([])));
     loadThisWeek().then(setThisWeek).catch(() => (retry('week'), setThisWeek([])));
+    loadUpcoming().then(setUpcoming).catch(() => (retry('upcoming'), setUpcoming([])));
     loadSuggestedOrgs(myId).then(setOrgs).catch(() => (retry('orgs'), setOrgs([])));
     loadCategoryOrder().then(setCategoryOrder).catch(() => {});
   }, [myId]);
@@ -203,6 +208,17 @@ export default function ExploreScreen() {
     return [...CATEGORIES].sort((a, b) => rank(a.key) - rank(b.key));
   }, [categoryOrder]);
 
+  // All page: one row per category that has upcoming events, in your chip order.
+  const categoryRows = useMemo(
+    () =>
+      upcoming
+        ? categories
+            .map((c) => ({ ...c, events: upcoming.filter((e) => e.categories.includes(c.key)) }))
+            .filter((c) => c.events.length > 0)
+        : [],
+    [categories, upcoming],
+  );
+
   const toggleCategory = (key: string) =>
     setFilters((f) => ({
       ...f,
@@ -251,8 +267,11 @@ export default function ExploreScreen() {
   const searchCard = (e: SearchEvent) => (
     <EventCard
       key={e.id}
+      infoBelow
       title={e.title}
-      meta={[formatWhen(e.date_time), e.location, e.host && `By ${e.host.name}`].filter(Boolean).join(' · ')}
+      banner={formatWhen(e.date_time)}
+      where={e.location}
+      host={e.host ? { name: e.host.name, avatarUrl: e.host.avatar_url } : undefined}
       imageUrl={e.cover_image}
       badge={e.invited ? 'Invited' : undefined}
       onPress={() => openEvent(e.id)}
@@ -263,8 +282,11 @@ export default function ExploreScreen() {
   const forYouCard = (e: ExploreEvent) => (
     <EventCard
       key={e.id}
+      infoBelow
       title={e.title}
-      meta={[formatWhen(e.date_time), placeLabel(e.location_type, e.location)].join(' · ')}
+      banner={formatWhen(e.date_time)}
+      where={placeLabel(e.location_type, e.location)}
+      host={e.host ? { name: e.host.name, avatarUrl: e.host.avatar_url } : undefined}
       imageUrl={e.cover_image}
       friends={toFaces(e.friends)}
       friendsCount={e.friends_count}
@@ -274,13 +296,34 @@ export default function ExploreScreen() {
     />
   );
 
-  // On this week: smaller cards under their day's label (the day is already said).
+  // This week: cards under their day's label, with the day and date on the card too.
   const dayCard = (e: ExploreEvent) => (
     <EventCard
       key={e.id}
-      width={sizes.eventCardMinWidth}
+      infoBelow
+      width={sizes.eventCard.width}
+      size="compact"
       title={e.title}
-      meta={[formatTime(new Date(e.date_time)), e.going_count ? `${e.going_count} going` : e.host?.name].filter(Boolean).join(' · ')}
+      banner={formatWhen(e.date_time)}
+      host={e.host ? { name: e.host.name, avatarUrl: e.host.avatar_url } : undefined}
+      imageUrl={e.cover_image}
+      friends={toFaces(e.friends)}
+      friendsCount={e.friends_count}
+      badge={badgeFor(e)}
+      onPress={() => openEvent(e.id)}
+    />
+  );
+
+  // Category rows: the same cards as This week, with the day as well as the time.
+  const categoryCard = (e: ExploreEvent) => (
+    <EventCard
+      key={e.id}
+      infoBelow
+      width={sizes.eventCard.width}
+      size="compact"
+      title={e.title}
+      banner={formatWhen(e.date_time)}
+      host={e.host ? { name: e.host.name, avatarUrl: e.host.avatar_url } : undefined}
       imageUrl={e.cover_image}
       friends={toFaces(e.friends)}
       friendsCount={e.friends_count}
@@ -302,6 +345,7 @@ export default function ExploreScreen() {
         thumbSize="lg"
         title={e.title}
         titleTag={e.invited ? <Tag label="Invited" variant="accent" /> : undefined}
+        titleTagEnd
         onPress={() => openEvent(e.id)}
       >
         <RowText>{[formatWhen(e.date_time), placeLabel(e.location_type, e.location)].join(' · ')}</RowText>
@@ -454,7 +498,7 @@ export default function ExploreScreen() {
               </View>
             )}
             <View style={{ gap: spacing.sm }}>
-              <SectionHeader title="On this week" />
+              <SectionHeader title="This week" />
               {thisWeek === null && <EventCarouselSkeleton />}
               {failed.week && <Text variant="body" tone="muted">{LOAD_ERROR}</Text>}
               {thisWeek?.length === 0 && !failed.week && (
@@ -468,6 +512,18 @@ export default function ExploreScreen() {
                 />
               )}
             </View>
+            {/* One row per category with upcoming events; "See all" opens that filter. */}
+            {failed.upcoming && <Text variant="body" tone="muted">{LOAD_ERROR}</Text>}
+            {categoryRows.map((c) => (
+              <View key={c.key} style={{ gap: spacing.sm }}>
+                <SectionHeader
+                  title={c.label}
+                  actionLabel={c.events.length > CATEGORY_ROW_MAX ? 'See all' : undefined}
+                  onAction={() => toggleCategory(c.key)}
+                />
+                <EventCarousel cardWidth={sizes.eventCard.width}>{c.events.slice(0, CATEGORY_ROW_MAX).map(categoryCard)}</EventCarousel>
+              </View>
+            ))}
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="Orgs to follow" />
               {orgs === null && <PersonListSkeleton rows={4} />}

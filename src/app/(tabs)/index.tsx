@@ -21,6 +21,7 @@ import {
   SlidePager,
   Tabs,
   Text,
+  Wordmark,
 } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { isPlaceTbc, loadMyEvents, type MyEvent } from '@/lib/events';
@@ -42,7 +43,7 @@ import {
   type SeenKind,
 } from '@/lib/feed';
 import { confirmNoClash } from '@/lib/calendar';
-import { formatLongDate, formatWhen, relativeUntil, timeAgo } from '@/lib/format';
+import { formatWhen, timeAgo } from '@/lib/format';
 import { loadMyGoing, loadMyInvites, rsvpHref, setRsvp, type FriendGoing, type GoingEvent, type MyInvite, type RsvpStatus } from '@/lib/rsvp';
 import { sizes, spacing } from '@/theme/tokens';
 
@@ -64,7 +65,6 @@ const FEED_LIMIT = 15;
 export default function HomeScreen() {
   const { session, profile, refreshProfile, pendingInvite, clearPendingInvite, showNotice } = useAuth();
   const userId = session?.user.id;
-  const firstName = profile?.name.split(' ')[0] || 'there';
 
   const [going, setGoing] = useState<GoingEvent[] | null>(null);
   const [hosting, setHosting] = useState<MyEvent[] | null>(null);
@@ -105,7 +105,7 @@ export default function HomeScreen() {
     const key = `${slide1BodyH}:${going?.length ?? 0}:${hosting?.length ?? 0}`;
     if (triedWidths.current.key !== key) triedWidths.current = { key, widths: new Set([cardWidth]) };
     const target = cardWidth - (slide1ContentH - slide1BodyH) / carousels;
-    const next = Math.round(Math.min(sizes.eventCard.width, Math.max(sizes.eventCardMinWidth, target)));
+    const next = Math.round(Math.min(sizes.homeEventCardMax, Math.max(sizes.eventCardMinWidth, target)));
     if (Math.abs(next - cardWidth) <= 1 || triedWidths.current.widths.has(next)) return;
     triedWidths.current.widths.add(next);
     setCardWidth(next);
@@ -293,13 +293,11 @@ export default function HomeScreen() {
             <View style={{ height: slide1BodyH, overflow: 'hidden' }}>
             <View style={{ gap: spacing.xl }} onLayout={(e) => setSlide1ContentH(Math.round(e.nativeEvent.layout.height))}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ gap: spacing.xxs }}>
-                  <Text variant="eyebrow">{formatLongDate(new Date())}</Text>
-                  <Text variant="title">Hey {firstName}</Text>
-                </View>
+                <Wordmark />
                 <IconButton
                   icon={<Icon name={{ ios: 'bell', android: 'notifications' }} />}
                   onPress={() => router.push('/notifications')}
+                  variant="ghost"
                   showBadge={unread > 0}
                   accessibilityLabel={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'}
                 />
@@ -313,17 +311,23 @@ export default function HomeScreen() {
                   </Card>
                 )}
                 {!!going?.length && (
-                  <EventCarousel cardWidth={cardWidth}>
+                  <EventCarousel cardWidth={cardWidth} overlap>
                     {going.map((e) => (
                       <EventCard
                         key={e.event_id}
                         width={cardWidth}
+                        size="compact"
                         title={e.title}
-                        meta={[formatWhen(e.date_time), e.location, `${e.going_count} going`].filter(Boolean).join(' · ')}
+                        photoOnly
+                        // On the photo there's no room for a corner tag as well, so Waitlist joins the date.
+                        banner={[e.waitlisted ? 'Waitlist' : null, formatWhen(e.date_time)].filter(Boolean).join(' · ')}
+                        where={e.location}
+                        organiser={{ id: e.host_id, name: e.host_name, avatarUrl: e.host_avatar_url }}
+                        note={`${e.going_count} going`}
                         imageUrl={e.cover_image}
-                        badge={e.waitlisted ? 'Waitlist' : relativeUntil(e.date_time) ?? undefined}
                         friends={e.friends_going_people.map(toFace)}
-                        friendsCount={e.friends_going}
+                        // Everyone else going (you aren't counted): faces for friends, "+N" for the rest.
+                        friendsCount={Math.max(e.friends_going_people.length, e.going_count - (e.waitlisted ? 0 : 1))}
                         onPress={() => openEvent(e.event_id)}
                       />
                     ))}
@@ -339,17 +343,18 @@ export default function HomeScreen() {
                   </Card>
                 )}
                 {!!hosting?.length && (
-                  <EventCarousel cardWidth={cardWidth}>
+                  <EventCarousel cardWidth={cardWidth} overlap>
                     {hosting.map((e) => (
                       <EventCard
                         key={e.id}
                         width={cardWidth}
+                        size="compact"
                         title={e.title}
-                        meta={
+                        when={formatWhen(e.date_time)}
+                        note={
                           e.status === 'draft'
-                            ? [formatWhen(e.date_time), 'Draft'].join(' · ')
+                            ? 'Draft'
                             : [
-                                formatWhen(e.date_time),
                                 `${e.goingCount} going`,
                                 e.pendingCount ? `${e.pendingCount} pending` : null,
                                 // Reminder: the place still needs adding.
@@ -371,7 +376,7 @@ export default function HomeScreen() {
               </View>
             </View>
             </View>
-            <PeekStrip direction="down" label="See Friends · Invites" badge={friendsBadge + invitesBadge} onPress={goToFeed} />
+            <PeekStrip direction="down" label="See Friends · Invites" badge={friendsBadge + invitesBadge} onPress={goToFeed} hidden={onSlide2} />
           </View>
 
           {/* ── Slide 2: Friends | Invites ─────────────────────────────── */}

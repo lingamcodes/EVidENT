@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { isFirm, plannerStatusLabel, type PlannerStatus } from '@/lib/planner';
-import { borders, colors, opacity, radii, sizes, spacing } from '@/theme/tokens';
+import { borders, colors, radii, sizes, spacing } from '@/theme/tokens';
 import { Chevron } from './Chevron';
 import { IconButton } from './IconButton';
 import { Tag } from './Tag';
@@ -82,8 +82,9 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: borders.hairline,
   },
-  firm: { backgroundColor: colors.background, borderColor: colors.border },
-  maybe: { borderColor: colors.neutralMuted, opacity: opacity.dimmed },
+  firm: { backgroundColor: colors.group, borderColor: colors.border },
+  // Fully opaque: the grey bar, border and dashed tag already say you're not going yet.
+  maybe: { borderColor: colors.text },
   tableRow: { borderWidth: 0, borderRadius: 0, paddingVertical: spacing.sm },
   pressed: { backgroundColor: colors.surfaceSunken },
   bar: { width: sizes.statusBar, alignSelf: 'stretch', borderRadius: radii.pill },

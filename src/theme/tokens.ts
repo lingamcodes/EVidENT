@@ -54,34 +54,71 @@ export const palette = {
   red700: '#902822',
   // Not in the design — bright red for unseen-count badges (notification convention).
   alertRed: '#e0443a',
+  // The red of the app icon's E (assets/images/evlore-mark.png).
+  brandRed: '#ad0f12',
+
+  // ── Evlore mood board (2026-12-31, Isaac's mockup): red, cream, yellow, orange ──
+  red: '#ca3537',
+  redSoft: '#fde4e1',
+  redMuted: '#f0a19b',
+  redLight: '#e0635f',
+  redDeep: '#b02b2e',
+  redPressed: '#932326',
+  redDarkest: '#7a1c1f',
+  /** Delete / leave / remove: a heavier red so it never reads as Continue. */
+  maroon: '#8e1f22',
+  maroonPressed: '#6e1619',
+  maroonSoft: '#f5d9d6',
+  maroonBorder: '#b5474a',
+  cream: '#f7feee',
+  creamRaised: '#fbfff6',
+  creamSunken: '#efedd6',
+  yellow: '#fcde96',
+  yellowTop: '#fddf99',
+  /** A lighter yellow than the page: event cards' fill. */
+  yellowSoft: '#fde9b5',
+  peach: '#f6b48b',
+  orange: '#fb845a',
 } as const;
 
 /* ── Semantic colours: name = job, not hue ── */
 export const colors = {
-  background: palette.sand,
-  surface: palette.sandDeep,
-  surfaceSunken: palette.neutral200,
+  background: palette.yellow,
+  /** Page background fade, top to bottom (Screen). */
+  backgroundGradient: [palette.peach, palette.yellowTop] as const,
+  /** Cards, chips, strips and bars on the page: see-through, so the page fade shows (2026-12-31). */
+  group: 'transparent',
+  /** Nothing: see-through (e.g. faces straight on a photo). */
+  clear: 'transparent',
+  /** Bottom colour of the page fade: the tab bar (outside Screen) uses it to match the page. */
+  pageBottom: palette.yellowTop,
+  /** Panels floating on the Planner map (date bar, date list, events of the day). */
+  mapPanel: palette.yellowSoft, // same yellow as the event cards
+  surface: palette.cream,
+  /** Event cards and tiles: solid, close to the page yellow (their shadow marks the edge). */
+  cardFill: palette.yellowSoft,
+  surfaceSunken: palette.creamSunken,
   /** Loading placeholders (skeleton shapes). */
-  skeleton: palette.neutral200,
-  surfaceRaised: palette.neutral100,
+  skeleton: 'rgba(247, 254, 238, 0.55)',
+  surfaceRaised: palette.creamRaised,
 
   text: palette.ink,
   textStrong: palette.neutral800,
   textMuted: palette.neutral700,
   textSubtle: palette.neutral600,
-  textOnAccent: palette.white,
+  textOnAccent: palette.cream,
   textOnOverlay: palette.white,
 
   border: 'rgba(32, 30, 29, 0.16)',
-  borderFocus: palette.clay400,
+  borderFocus: palette.redLight,
 
-  accent: palette.clay,
-  accentPressed: palette.clay700,
-  accentSoft: palette.clay100,
-  accentSoftBorder: palette.clay600,
-  accentText: palette.clay700,
-  accentStrongText: palette.clay800,
-  accentMuted: palette.clay300,
+  accent: palette.red,
+  accentPressed: palette.redPressed,
+  accentSoft: palette.redSoft,
+  accentSoftBorder: palette.redDeep,
+  accentText: palette.redDeep,
+  accentStrongText: palette.redDarkest,
+  accentMuted: palette.redMuted,
 
   secondary: palette.sage,
   secondarySoft: palette.sage100,
@@ -94,22 +131,24 @@ export const colors = {
   toggleOff: palette.neutral400,
 
   success: palette.sage800,
-  danger: palette.red700,
-  dangerBorder: palette.red400,
-  dangerSoft: palette.red100,
+  danger: palette.maroon,
+  dangerPressed: palette.maroonPressed,
+  dangerBorder: palette.maroonBorder,
+  dangerSoft: palette.maroonSoft,
   alertBadge: palette.alertRed,
+  brand: palette.brandRed,
 
   markerBorder: palette.neutral500,
-  dashedBorder: palette.clay400,
+  dashedBorder: palette.redLight,
 
   overlay: 'rgba(32, 30, 29, 0.72)',
   scrim: 'rgba(46, 43, 37, 0.5)',
-  /** Planner map: the date bar / date list floating over the map (sand, slightly see-through). */
-  backgroundFrosted: 'rgba(245, 234, 216, 0.94)',
+  /** Planner map: the date bar / date list floating over the map (yellow, slightly see-through). */
+  backgroundFrosted: 'rgba(252, 222, 150, 0.94)',
   /** Full-screen photo viewer background. */
   viewer: 'rgb(18, 17, 16)',
   pressedTint: 'rgba(32, 30, 29, 0.14)',
-  pressedAccentTint: 'rgba(198, 113, 57, 0.18)',
+  pressedAccentTint: 'rgba(202, 53, 55, 0.18)',
 } as const;
 
 /* ── Spacing (rounded from the phone mockups) ── */
@@ -193,6 +232,9 @@ export const sizes = {
   tabBarCreate: 42,
   progressBar: 4,
   badgeDot: 8,
+  /** Home wordmark: the icon's E, as tall as the Bebas capitals after it (0.7 × font size). */
+  wordmarkMarkHeight: 28,
+  wordmarkMarkWidth: 21,
   avatar: { inline: 16, xs: 30, sm: 32, smd: 40, md: 48, lg: 60, xl: 96, xxl: 132 },
   eventCard: { width: 220, imageHeight: 172 },
   /** ScrollPanel 'half' height: this share of the screen height. */
@@ -218,11 +260,21 @@ export const sizes = {
   countBadge: 18,
   /** Home slide 1 shrinks carousel cards to fit one screen, but never below this. */
   eventCardMinWidth: 150,
+  /** Home grows its cards up to this to fill the first screen (both rows still fit). */
+  homeEventCardMax: 320,
   /** Pull this far past the top of a list (iOS) to jump back to the previous slide. */
   pullBackDistance: 60,
   /** Always-visible scroll bar beside a ScrollPanel: track width, shortest handle. */
   scrollTrack: 4,
   scrollThumbMin: 24,
+} as const;
+
+/** Home's fanned card deck (EventCarousel overlap). */
+export const carousel = {
+  /** How far each card sits from the one before, as a share of the card width. */
+  deckStep: 0.34,
+  /** Size of the cards behind the front one. */
+  deckBackScale: 0.88,
 } as const;
 
 export const borders = {
@@ -255,11 +307,17 @@ export const shadows = {
   sm: '0px 1px 2px rgba(46, 43, 37, 0.14)',
   md: '0px 3px 10px rgba(46, 43, 37, 0.16)',
   lg: '0px 12px 32px rgba(46, 43, 37, 0.22)',
+  /** Event cards and tiles: strong enough that each card's edge reads against the page,
+   *  also where its see-through bottom strip meets it. */
+  card: '0px 4px 12px rgba(46, 43, 37, 0.32)',
 } as const;
 
 /* ── Typography ── */
 export const fonts = {
-  heading: 'Caprasimo_400Regular',
+  /** Inter Tight (Google Fonts, SIL Open Font License: free for the app and the website).
+   *  Headings Bold, big titles Extra Bold (2027-01-01; Butler before). */
+  heading: 'InterTight_700Bold',
+  title: 'InterTight_800ExtraBold',
   body: 'Figtree_400Regular',
   bodySemiBold: 'Figtree_600SemiBold',
   bodyBold: 'Figtree_700Bold',
@@ -270,8 +328,8 @@ export const fonts = {
  * restyling a preset here updates every screen that uses it.
  */
 export const typography = {
-  display: { fontFamily: fonts.heading, fontSize: 34, lineHeight: 36 },
-  title: { fontFamily: fonts.heading, fontSize: 27, lineHeight: 29 },
+  display: { fontFamily: fonts.title, fontSize: 36, lineHeight: 40 },
+  title: { fontFamily: fonts.title, fontSize: 29, lineHeight: 33 },
   heading: { fontFamily: fonts.heading, fontSize: 21, lineHeight: 24 },
   cardTitle: { fontFamily: fonts.heading, fontSize: 15.5, lineHeight: 17 },
   dialogTitle: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 24 },
@@ -302,6 +360,8 @@ export const typography = {
   meta: { fontFamily: fonts.body, fontSize: 10.5, lineHeight: 14 },
   badge: { fontFamily: fonts.bodyBold, fontSize: 10 },
   tabLabel: { fontFamily: fonts.bodyBold, fontSize: 9.5 },
+  /** Home wordmark letters after the E (the trial font's capitals). */
+  wordmark: { fontFamily: fonts.title, fontSize: 40, lineHeight: 44 },
   eyebrow: {
     fontFamily: fonts.bodyBold,
     fontSize: 9.5,

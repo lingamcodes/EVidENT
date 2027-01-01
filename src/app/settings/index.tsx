@@ -163,6 +163,8 @@ export default function SettingsScreen() {
           <ListRow label="Terms of Service" onPress={() => openPage('/terms')} />
           <ListRow label="Privacy Policy" onPress={() => openPage('/privacy')} divided />
           <ListRow label="Version" detail={Constants.expoConfig?.version ?? '—'} divided />
+          {/* Both fonts are under the SIL Open Font License (no credit required; shown anyway). */}
+          <ListRow label="Fonts: Inter Tight and Figtree" detail="openfontlicense.org" onPress={() => WebBrowser.openBrowserAsync('https://openfontlicense.org')} divided />
           {__DEV__ && (
             <ListRow label="Developer: components gallery" onPress={() => router.push('/dev-components')} divided />
           )}

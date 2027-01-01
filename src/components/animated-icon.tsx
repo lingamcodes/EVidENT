@@ -2,13 +2,21 @@ import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
+import { requireOptionalNativeModule } from 'expo';
+import Animated, { Easing, FadeOut, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors } from '@/theme/tokens';
 
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
+
+// The opening video needs the video player, which builds made before it was added don't
+// have: there the old fade plays instead (requiring expo-video there would crash).
+const IntroVideo: typeof import('./IntroVideo').IntroVideo | null = requireOptionalNativeModule('ExpoVideo')
+  ? require('./IntroVideo').IntroVideo
+  : null;
+if (__DEV__ && !IntroVideo) console.warn('Opening video skipped: this app has no video player (it needs a new build).');
 
 export function AnimatedSplashOverlay() {
   const [animate, setAnimate] = useState(false);
@@ -36,6 +44,15 @@ export function AnimatedSplashOverlay() {
   });
 
   const image = <Image style={styles.splashImage} source={require('@/assets/images/evlore-splash.png')} />;
+
+  if (animate && IntroVideo) {
+    return (
+      <Animated.View exiting={FadeOut.duration(DURATION / 2)} style={styles.splashOverlay}>
+        {image}
+        <IntroVideo onDone={() => setVisible(false)} />
+      </Animated.View>
+    );
+  }
 
   return animate ? (
     <Animated.View

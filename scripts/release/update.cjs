@@ -25,12 +25,19 @@ function latest(branch) {
   try {
     const list = JSON.parse(read(`${EAS} update:list --branch ${branch} --json --non-interactive --limit 1`));
     const u = (list.currentPage || list)[0];
-    return u ? { group: u.group, message: u.message, at: u.createdAt, runtime: u.runtimeVersion } : null;
+    return u ? { group: u.group, message: clean(u.message), age: ageOf(u.message), runtime: u.runtimeVersion } : null;
   } catch {
     return null;
   }
 }
-const show = (name, u) => console.log(`${name.padEnd(11)} ${u ? `${new Date(u.at).toLocaleString('en-SG')}  "${u.message}"  (group ${u.group})` : 'nothing yet'}`);
+// update:list gives the message as "\"<message>\" (5 minutes ago by name)": split off the age and the quotes.
+const ageOf = (m) => (m.match(/\(([^()]* ago)(?: by [^()]*)?\)$/) || [])[1] || '';
+const clean = (m) => {
+  let out = m.replace(/\s*\([^()]* ago(?: by [^()]*)?\)$/, '').trim();
+  if (out.startsWith('"') && out.endsWith('"')) out = out.slice(1, -1);
+  return out.replace(/^Release: '(.*)'$/, 'Release: $1');
+};
+const show = (name, u) => console.log(`${name.padEnd(11)} ${u ? `"${u.message}"  ${u.age}  (group ${u.group})` : 'nothing yet'}`);
 
 async function staging(message) {
   if (!message) throw new Error('Say what changed: npm run update:staging -- "Fix sign-up step 1"');

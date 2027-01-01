@@ -74,10 +74,11 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radii.lg,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
+    // Solid, so each card's edge (and the strip under the photo) stands out from the page.
+    backgroundColor: colors.cardFill,
     borderWidth: borders.hairline,
     borderColor: colors.border,
-    boxShadow: shadows.sm,
+    boxShadow: shadows.card,
   },
   pressed: { backgroundColor: colors.surfaceSunken },
   overlay: {

@@ -169,11 +169,11 @@ export function ResponsesSkeleton() {
 }
 
 const styles = StyleSheet.create({
-  carousel: { flexDirection: 'row', gap: spacing.md, overflow: 'hidden' },
+  carousel: { flexDirection: 'row', gap: spacing.md, overflow: 'hidden', paddingVertical: spacing.lg },
   card: {
     borderRadius: radii.lg,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
+    backgroundColor: colors.group,
     borderWidth: borders.hairline,
     borderColor: colors.border,
   },

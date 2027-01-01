@@ -66,6 +66,16 @@ and current state that grew out of building it. Update it when something here ch
   same Claude grading its own work.
 
 ## Decisions (and why)
+
+- **New look, on main since 2027-01-01 (Isaac):** red #CA3537 (main), cream #F7FEEE, a peach-to-yellow page
+  fade (drawn by React Native itself), maroon #8E1F22 for delete / leave / remove, green kept for success; event
+  cards solid soft yellow with a stronger shadow; Home's fanned card deck; Explore cards with the date on top and
+  the title under the photo, plus a row per category on All. Headings in **Inter Tight** (Google Fonts, OFL:
+  free for app and web; Butler and Caprasimo before). An opening video (assets/animations, expo-video: muted,
+  can't be skipped, 8 s safety net). The website (/web, invite page) matches. All colours in src/theme/tokens.ts.
+  expo-video needs a new build, so the version is **1.0.1**: updates from main only reach 1.0.1 builds. A fix
+  for the 1.0.0 builds (TestFlight build 4) must be sent from a branch that still says 1.0.0 (e.g. `profiles`).
+  Coolvetica and Cocogoose were tried: both need paid app (and web) licences.
 - **Explore v2 (2026-12-15, Isaac — Danzel please confirm):** "For you" is rules-based,
   never AI, and every suggestion shows its reason. Categories instead of hashtags: a fixed
   list of 12, ticked automatically from the title / notes / place (all 12 shown, suggested

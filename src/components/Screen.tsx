@@ -17,6 +17,23 @@ type Props = {
   collapsingHeader?: ReactNode;
 };
 
+/**
+ * The page fade is drawn by React Native itself (backgroundImage), so it needs no extra
+ * native module and works in every build. The plain page colour sits underneath.
+ */
+const PAGE_FADE = `linear-gradient(to bottom, ${colors.backgroundGradient.join(', ')})`;
+
+function Background({ children }: { children: ReactNode }) {
+  // The fade is its own layer behind the page: on iOS a backgroundImage on the page itself
+  // was drawn over the content.
+  return (
+    <View style={[styles.fill, styles.plain]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fade]} />
+      {children}
+    </View>
+  );
+}
+
 /** Lets inputs ask the screen to scroll them above the keyboard. */
 const KeyboardRevealContext = createContext<((field: ComponentRef<typeof View>) => void) | null>(null);
 export const useRevealAboveKeyboard = () => useContext(KeyboardRevealContext);
@@ -39,7 +56,7 @@ const END_THRESHOLD = 600;
 /** Gap kept between a focused field and the top of the keyboard. */
 const KEYBOARD_GAP = spacing.xl;
 
-/** Page wrapper: background, safe area, side gutters, and keeps focused fields above the keyboard. */
+/** Page wrapper: background fade (colors.backgroundGradient), safe area, side gutters, and keeps focused fields above the keyboard. */
 export function Screen({ children, scroll = true, footer, collapsingHeader }: Props) {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // Collapsing header: hide distance follows scroll, clamped to the header's height,
@@ -95,57 +112,59 @@ export function Screen({ children, scroll = true, footer, collapsingHeader }: Pr
   }, [reveal]);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      {scroll ? (
-        <ScrollEndContext.Provider value={registerEnd}>
-          <KeyboardRevealContext.Provider value={requestReveal}>
-            {/* Starts below the status bar and clips the header as it slides up. */}
-            <View style={styles.scrollArea}>
-              <Animated.ScrollView
-                ref={scrollRef}
-                contentContainerStyle={[styles.content, collapsingHeader ? { paddingTop: headerHeight + spacing.lg } : null]}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="interactive"
-                automaticallyAdjustKeyboardInsets
-                onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-                  useNativeDriver: true,
-                  listener: (e: {
-                    nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } };
-                  }) => {
-                    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-                    offsetY.current = contentOffset.y;
-                    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - END_THRESHOLD) endListener.current?.();
-                  },
-                })}
-                scrollEventThrottle={16}
-              >
-                {children}
-              </Animated.ScrollView>
-              {collapsingHeader && (
-                <Animated.View
-                  style={[styles.collapsingHeader, { transform: [{ translateY: headerOffset }] }]}
-                  onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+    <Background>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+        {scroll ? (
+          <ScrollEndContext.Provider value={registerEnd}>
+            <KeyboardRevealContext.Provider value={requestReveal}>
+              {/* Starts below the status bar and clips the header as it slides up. */}
+              <View style={styles.scrollArea}>
+                <Animated.ScrollView
+                  ref={scrollRef}
+                  contentContainerStyle={[styles.content, collapsingHeader ? { paddingTop: headerHeight + spacing.lg } : null]}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="interactive"
+                  automaticallyAdjustKeyboardInsets
+                  onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+                    useNativeDriver: true,
+                    listener: (e: {
+                      nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } };
+                    }) => {
+                      const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+                      offsetY.current = contentOffset.y;
+                      if (contentOffset.y + layoutMeasurement.height >= contentSize.height - END_THRESHOLD) endListener.current?.();
+                    },
+                  })}
+                  scrollEventThrottle={16}
                 >
-                  <View style={styles.column}>{collapsingHeader}</View>
-                </Animated.View>
-              )}
-            </View>
-          </KeyboardRevealContext.Provider>
-        </ScrollEndContext.Provider>
-      ) : (
-        <View style={[styles.content, styles.fill]}>{children}</View>
-      )}
-      {footer && (
-        <View style={styles.footer}>
-          <View style={styles.footerRow}>{footer}</View>
-        </View>
-      )}
-    </SafeAreaView>
+                  {children}
+                </Animated.ScrollView>
+                {collapsingHeader && (
+                  <Animated.View
+                    style={[styles.collapsingHeader, { transform: [{ translateY: headerOffset }] }]}
+                    onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+                  >
+                    <View style={styles.column}>{collapsingHeader}</View>
+                  </Animated.View>
+                )}
+              </View>
+            </KeyboardRevealContext.Provider>
+          </ScrollEndContext.Provider>
+        ) : (
+          <View style={[styles.content, styles.fill]}>{children}</View>
+        )}
+        {footer && (
+          <View style={styles.footer}>
+            <View style={styles.footerRow}>{footer}</View>
+          </View>
+        )}
+      </SafeAreaView>
+    </Background>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   content: {
     width: '100%',
     maxWidth: layout.contentMaxWidth,
@@ -157,6 +176,8 @@ const styles = StyleSheet.create({
   /** Keeps header / footer content in line with the page on wide screens. */
   column: { width: '100%', maxWidth: layout.contentMaxWidth - 2 * layout.screenGutter, alignSelf: 'center' },
   fill: { flex: 1 },
+  plain: { backgroundColor: colors.background },
+  fade: { backgroundImage: PAGE_FADE },
   scrollArea: { flex: 1, overflow: 'hidden' },
   collapsingHeader: {
     position: 'absolute',
@@ -166,7 +187,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenGutter,
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
-    backgroundColor: colors.background,
+    // See-through: just the arrow (and ···) over the page, no strip behind them.
+    backgroundColor: colors.clear,
   },
   footerRow: {
     flexDirection: 'row',
@@ -179,7 +201,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenGutter,
     paddingTop: spacing.md,
     paddingBottom: spacing.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.group,
     borderTopWidth: borders.hairline,
     borderTopColor: colors.border,
   },

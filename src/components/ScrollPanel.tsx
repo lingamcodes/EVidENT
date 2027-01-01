@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, radii, sizes, spacing } from '@/theme/tokens';
 import { usePullBack } from './pullBack';
+import { tabBarBottomPadding } from './TabBar';
 
 type PanelHeight = 'half' | 'fill' | number;
 
@@ -27,7 +28,8 @@ export function usePanelHeight(height: PanelHeight) {
   if (typeof height === 'number') return height;
   return Math.round(
     height === 'fill'
-      ? screenHeight - insets.top - insets.bottom - sizes.tabBarContentHeight - sizes.tabsRowHeight - spacing.md
+      ? // The bar used to end insets.bottom + spacing.sm below its icons; now tabBarBottomPadding.
+        screenHeight - insets.top - (tabBarBottomPadding(insets.bottom) - spacing.sm) - sizes.tabBarContentHeight - sizes.tabsRowHeight - spacing.md
       : screenHeight * sizes.scrollPanelScreenShare,
   );
 }

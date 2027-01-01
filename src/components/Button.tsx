@@ -109,6 +109,6 @@ const pressedStyles = StyleSheet.create({
   ghost: { backgroundColor: colors.pressedAccentTint },
   soft: { backgroundColor: colors.accentMuted },
   outline: { backgroundColor: colors.pressedAccentTint },
-  danger: { backgroundColor: colors.textStrong },
+  danger: { backgroundColor: colors.dangerPressed },
   dangerSoft: { backgroundColor: colors.dangerBorder },
 });

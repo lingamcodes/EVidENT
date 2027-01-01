@@ -7,11 +7,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { borders, colors, layout, radii, shadows, sizes, spacing } from '@/theme/tokens';
 import { Text } from './Text';
 
+/**
+ * Space under the tab bar's icons: they sit a little into the home-indicator area (like the
+ * built-in iPhone tab bars), so the bar is lower and slimmer; phones without it keep a small gap.
+ */
+export const tabBarBottomPadding = (insetBottom: number) => Math.max(insetBottom - spacing.xs, spacing.sm);
+
 /** The design's bottom bar: surface background, hairline on top. Children are the tabs. */
 export function TabBar({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
+    <View style={[styles.bar, { paddingBottom: tabBarBottomPadding(insets.bottom) }]}>
       <View style={styles.row}>{children}</View>
     </View>
   );
@@ -22,7 +28,7 @@ type ItemProps = TabTriggerSlotProps & {
   icon: SymbolViewProps['name'];
 };
 
-/** One tab: icon over a small bold label; accent when active. Used as a TabTrigger child. */
+/** One tab: just the icon (the name is read out by screen readers); accent when active. Used as a TabTrigger child. */
 export const TabBarItem = forwardRef<ComponentRef<typeof View>, ItemProps>(function TabBarItem(
   { label, icon, isFocused, ...pressable },
   ref,
@@ -38,7 +44,6 @@ export const TabBarItem = forwardRef<ComponentRef<typeof View>, ItemProps>(funct
       style={styles.item}
     >
       <SymbolView name={icon} size={sizes.icon} tintColor={tint} />
-      <Text variant="tabLabel" tone={isFocused ? 'accent' : 'subtle'}>{label}</Text>
     </Pressable>
   );
 });
@@ -61,7 +66,7 @@ const styles = StyleSheet.create({
   bar: {
     paddingTop: spacing.sm + 1,
     paddingHorizontal: spacing.xxl - 2,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.pageBottom,
     borderTopWidth: borders.hairline,
     borderTopColor: colors.border,
   },
@@ -73,7 +78,7 @@ const styles = StyleSheet.create({
     maxWidth: layout.contentMaxWidth,
     alignSelf: 'center',
   },
-  item: { alignItems: 'center', gap: spacing.xxs, minWidth: sizes.tabBarCreate },
+  item: { alignItems: 'center', justifyContent: 'center', minWidth: sizes.tabBarCreate, minHeight: layout.touchTarget },
   create: {
     width: sizes.tabBarCreate,
     height: sizes.tabBarCreate,

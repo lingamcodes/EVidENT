@@ -1,5 +1,5 @@
-import { Caprasimo_400Regular } from '@expo-google-fonts/caprasimo';
 import { Figtree_400Regular, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
+import { InterTight_700Bold, InterTight_800ExtraBold } from '@expo-google-fonts/inter-tight';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
@@ -11,12 +11,17 @@ import { useUpdateRequired } from '@/lib/appVersion';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { markReady, observeRoot } from '@/lib/observe';
 import { usePushNotifications } from '@/lib/push';
+import { colors } from '@/theme/tokens';
+
+// Behind screens while they slide in: the page colour, not the default grey-white.
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.background } };
 
 SplashScreen.preventAutoHideAsync();
 
 function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Caprasimo_400Regular,
+    InterTight_700Bold,
+    InterTight_800ExtraBold,
     Figtree_400Regular,
     Figtree_600SemiBold,
     Figtree_700Bold,
@@ -27,7 +32,7 @@ function RootLayout() {
 
   // Light mode only for MVP.
   return (
-    <ThemeProvider value={DefaultTheme}>
+    <ThemeProvider value={theme}>
       <AuthProvider>
         <RootNavigator />
       </AuthProvider>

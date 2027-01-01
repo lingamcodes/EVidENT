@@ -31,7 +31,8 @@ export function DayCarousel({ days }: { days: Day[] }) {
 
 const styles = StyleSheet.create({
   bleed: { marginHorizontal: -layout.screenGutter },
-  row: { gap: spacing.md, paddingHorizontal: layout.screenGutter },
+  // Room above and below so the cards' shadow isn't cut off (a ScrollView clips it).
+  row: { gap: spacing.md, paddingHorizontal: layout.screenGutter, paddingVertical: spacing.lg },
   day: { gap: spacing.sm },
   divided: { borderLeftWidth: borders.hairline, borderLeftColor: colors.border, paddingLeft: spacing.md },
   cards: { flexDirection: 'row', gap: spacing.md },

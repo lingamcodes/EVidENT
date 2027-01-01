@@ -348,7 +348,12 @@ export function ProfileView({
       </View>
 
       <View style={{ flexDirection: 'row', gap: spacing.lg }}>
-        <StatBlock value={profile.attended_count} label="Events attended" />
+        <StatBlock
+          value={profile.attended_count}
+          label="Events attended"
+          // Opens the Archive tab below (the events they went to).
+          onPress={profile.attended_count ? () => setTab('past') : undefined}
+        />
         <StatBlock
           value={profile.followers_count}
           label={followersLabel(profile)}

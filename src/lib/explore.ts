@@ -190,6 +190,15 @@ export async function loadCategoryOrder(): Promise<string[]> {
 /** Public events starting in the next 7 days, soonest first. */
 export const loadThisWeek = () => exploreEvents({ to: new Date(Date.now() + 7 * DAY_MS), order: 'date', limit: 40 });
 
+/**
+ * Upcoming public events for the category rows on Explore's All page (next 60 days, soonest
+ * first, at most 100: the RPC's cap). The app sorts them into rows by category.
+ */
+export const loadUpcoming = () => exploreEvents({ to: new Date(Date.now() + 60 * DAY_MS), order: 'date', limit: 100 });
+
+/** How many cards a category row shows before "See all". */
+export const CATEGORY_ROW_MAX = 10;
+
 export type ExploreFilters = { categories: string[]; weekend: boolean; free: boolean; tag: string | null };
 
 export const hasFilters = (f: ExploreFilters) => f.categories.length > 0 || f.weekend || f.free || !!f.tag;

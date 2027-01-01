@@ -14,6 +14,8 @@ type Props = {
   title?: string;
   /** Shown right after the title, e.g. a "Hosted" tag. */
   titleTag?: ReactNode;
+  /** Push the title tag to the right edge instead of right after the title. */
+  titleTagEnd?: boolean;
   /** A sentence (use <RowBold> for bold parts) or any lines under the title. */
   children?: ReactNode;
   /** Small grey line at the bottom (time). */
@@ -27,7 +29,7 @@ type Props = {
 };
 
 /** Plain full-width list row with a hairline under it: no card around it. */
-export function PlainRow({ thumbUrl, thumbSize = 'md', title, titleTag, children, meta, unread, dimmed, onPress, accessibilityLabel }: Props) {
+export function PlainRow({ thumbUrl, thumbSize = 'md', title, titleTag, titleTagEnd = false, children, meta, unread, dimmed, onPress, accessibilityLabel }: Props) {
   const side = sizes.listThumb[thumbSize];
   const thumbStyle = [{ width: side, height: side }, styles.thumb, dimmed && styles.dimmed];
 
@@ -47,7 +49,7 @@ export function PlainRow({ thumbUrl, thumbSize = 'md', title, titleTag, children
       <View style={styles.text}>
         {title && (
           <View style={styles.titleRow}>
-            <View style={styles.shrink}>
+            <View style={[styles.shrink, titleTagEnd && styles.grow]}>
               <Text variant="rowTitle" numberOfLines={2}>{title}</Text>
             </View>
             {titleTag}
@@ -91,5 +93,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: spacing.xs },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   shrink: { flexShrink: 1 },
+  grow: { flexGrow: 1 },
   dot: { width: sizes.badgeDot, height: sizes.badgeDot, borderRadius: radii.pill, backgroundColor: colors.accent },
 });

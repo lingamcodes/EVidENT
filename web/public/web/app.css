@@ -1,22 +1,28 @@
-/* Evlore on the web — same palette and type as the app (src/theme/tokens.ts), except
-   --accent-button and --subtle: darker here so text meets the 4.5:1 contrast standard.
+/* Evlore on the web — same palette and type as the app (src/theme/tokens.ts: the red / cream /
+   yellow-to-peach colours of 2026-12-31), except --subtle: darker here so text meets the 4.5:1
+   contrast standard. Headings in Inter Tight like the app.
    Phone first; wider screens get a two-column layout (see the media query at the end). */
 :root {
-  --bg: #f5ead8; --surface: #ebddc5; --sunken: #e3d3b8; --text: #201e1d; --muted: #645c50; --subtle: #645c50;
-  --accent: #c67139; --accent-button: #ad5c28; --accent-pressed: #8c491a; --accent-soft: #ffc6a5; --on-accent: #fff;
-  --success: #3f6b4a; --danger: #a33a2c; --border: rgba(32, 30, 29, 0.16);
-  --heading: "Caprasimo", system-ui, sans-serif; --body: "Figtree", system-ui, sans-serif;
+  --bg: #fcde96; --fade-top: #f6b48b; --fade-bottom: #fddf99;
+  --surface: #f7feee; --sunken: #efedd6; --card: #fde9b5; --text: #201e1d; --muted: #645c50; --subtle: #645c50;
+  --accent: #ca3537; --accent-button: #ca3537; --accent-pressed: #932326; --accent-text: #b02b2e; --accent-soft: #fde4e1;
+  --accent-strong: #7a1c1f; --on-accent: #f7feee; --brand: #ad0f12;
+  --success: #3f6b4a; --danger: #8e1f22; --border: rgba(32, 30, 29, 0.16);
+  --shadow-card: 0 4px 12px rgba(46, 43, 37, 0.32);
+  --heading: "Inter Tight", system-ui, sans-serif; --body: "Figtree", system-ui, sans-serif;
   --radius: 28px; --gutter: 22px;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { background: var(--bg); color: var(--text); font: 400 16px/1.45 var(--body); min-height: 100vh; display: flex; flex-direction: column; }
+body { background: linear-gradient(180deg, var(--fade-top), var(--fade-bottom)) fixed var(--bg); color: var(--text); font: 400 16px/1.45 var(--body); min-height: 100vh; display: flex; flex-direction: column; }
 a { color: var(--accent-pressed); }
 [hidden] { display: none !important; }
 
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: calc(14px + env(safe-area-inset-top)) var(--gutter) 14px; max-width: 1080px; width: 100%; margin: 0 auto; }
-.brand { font: 400 24px var(--heading); color: var(--accent); text-decoration: none; }
+/* The wordmark: the icon's red E (/evlore-mark.png) on the letters' baseline, then "vlore". */
+.brand { display: inline-flex; align-items: baseline; gap: 3px; font: 800 30px/1 var(--heading); color: var(--brand); text-decoration: none; }
+.brand img { height: 22px; width: auto; display: block; }
 .bar nav { display: flex; align-items: center; gap: 18px; font-weight: 600; font-size: 15px; }
 .bar nav a { color: var(--text); text-decoration: none; }
 .link { background: none; border: 0; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }
@@ -25,8 +31,8 @@ main { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: 8px var(
 .foot { text-align: center; font-size: 13px; color: var(--subtle); padding: 16px 0 calc(20px + env(safe-area-inset-bottom)); }
 .foot a { color: var(--subtle); }
 
-h1 { margin: 0; font: 400 32px/1.08 var(--heading); }
-h2 { margin: 0; font: 400 22px/1.15 var(--heading); }
+h1 { margin: 0; font: 800 32px/1.08 var(--heading); }
+h2 { margin: 0; font: 700 22px/1.15 var(--heading); }
 .eyebrow { font: 700 11px var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--subtle); }
 .note { margin: 0; font-size: 14px; color: var(--muted); }
 .small { font-size: 13px; color: var(--muted); }
@@ -36,12 +42,12 @@ h2 { margin: 0; font: 400 22px/1.15 var(--heading); }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; }
 
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.card { background: transparent; border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .value { font-weight: 700; font-size: 15px; margin-top: 2px; overflow-wrap: anywhere; }
-.cover { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: var(--radius); display: block; background: var(--surface); }
+.cover { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: var(--radius); display: block; background: var(--card); box-shadow: var(--shadow-card); }
 .host { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
 .avatar { width: 30px; height: 30px; border-radius: 999px; object-fit: cover; flex: none; }
-.initial { display: grid; place-items: center; background: var(--accent-soft); color: #643312; font: 400 14px var(--heading); }
+.initial { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong); font: 700 14px var(--heading); }
 
 .btn { display: block; width: 100%; padding: 14px 18px; border-radius: 999px; text-align: center; font: 700 15px var(--body);
   text-decoration: none; border: 1px solid transparent; cursor: pointer; background: var(--accent-button); color: var(--on-accent); }
@@ -64,21 +70,21 @@ input:focus, textarea:focus { border-color: var(--accent); }
 /* Questionnaire */
 .question { display: flex; flex-direction: column; gap: 10px; }
 .question img { max-width: 100%; border-radius: 18px; }
-.choice { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--bg); cursor: pointer; font-size: 15px; }
+.choice { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); cursor: pointer; font-size: 15px; }
 .choice input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; flex: none; }
 
 /* Invite / event list */
 .list { display: grid; gap: 12px; }
-.item { display: flex; gap: 14px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 10px; text-decoration: none; color: var(--text); }
+.item { display: flex; gap: 14px; align-items: center; background: var(--card); box-shadow: var(--shadow-card); border: 1px solid var(--border); border-radius: 22px; padding: 10px; text-decoration: none; color: var(--text); }
 .item:hover { border-color: var(--accent); }
 .item img, .item .ph { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; flex: none; background: var(--sunken); }
 .item .t { font-weight: 700; }
-.tag { display: inline-block; font: 700 11px var(--body); letter-spacing: .06em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: #643312; }
+.tag { display: inline-block; font: 700 11px var(--body); letter-spacing: .06em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); }
 
 .app-cta { background: var(--text); color: var(--bg); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
 .app-cta h2 { color: var(--bg); }
-.app-cta p { margin: 0; color: #d8cbb6; font-size: 14px; }
-.app-cta .btn { background: var(--bg); color: var(--text); }
+.app-cta p { margin: 0; color: #e6e2d2; font-size: 14px; }
+.app-cta .btn { background: var(--surface); color: var(--text); }
 
 /* Welcome panel beside the sign-in form, on wide screens only. */
 .auth .pitch { display: none; flex-direction: column; gap: 14px; }

@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: borders.hairline,
     borderColor: colors.border,
-    backgroundColor: colors.background,
+    backgroundColor: colors.group,
   },
   dashed: { borderStyle: 'dashed', borderColor: colors.dashedBorder },
 });
