@@ -13,7 +13,9 @@ export function Wordmark() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
+  // 'baseline': the E's bottom sits on the letters' baseline, and as it is as tall as the
+  // capitals its top lines up too ('center' centred it on the line box, below the letters).
+  row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xxs },
   mark: { width: sizes.wordmarkMarkWidth, height: sizes.wordmarkMarkHeight },
   letters: { ...typography.wordmark, color: colors.brand },
 });
