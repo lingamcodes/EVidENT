@@ -21,6 +21,7 @@ import {
   SlidePager,
   Tabs,
   Text,
+  Wordmark,
 } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { isPlaceTbc, loadMyEvents, type MyEvent } from '@/lib/events';
@@ -42,7 +43,7 @@ import {
   type SeenKind,
 } from '@/lib/feed';
 import { confirmNoClash } from '@/lib/calendar';
-import { formatLongDate, formatWhen, relativeUntil, timeAgo } from '@/lib/format';
+import { formatWhen, relativeUntil, timeAgo } from '@/lib/format';
 import { loadMyGoing, loadMyInvites, rsvpHref, setRsvp, type FriendGoing, type GoingEvent, type MyInvite, type RsvpStatus } from '@/lib/rsvp';
 import { sizes, spacing } from '@/theme/tokens';
 
@@ -64,7 +65,6 @@ const FEED_LIMIT = 15;
 export default function HomeScreen() {
   const { session, profile, refreshProfile, pendingInvite, clearPendingInvite, showNotice } = useAuth();
   const userId = session?.user.id;
-  const firstName = profile?.name.split(' ')[0] || 'there';
 
   const [going, setGoing] = useState<GoingEvent[] | null>(null);
   const [hosting, setHosting] = useState<MyEvent[] | null>(null);
@@ -293,10 +293,7 @@ export default function HomeScreen() {
             <View style={{ height: slide1BodyH, overflow: 'hidden' }}>
             <View style={{ gap: spacing.xl }} onLayout={(e) => setSlide1ContentH(Math.round(e.nativeEvent.layout.height))}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ gap: spacing.xxs }}>
-                  <Text variant="eyebrow">{formatLongDate(new Date())}</Text>
-                  <Text variant="title">Hey {firstName}</Text>
-                </View>
+                <Wordmark />
                 <IconButton
                   icon={<Icon name={{ ios: 'bell', android: 'notifications' }} />}
                   onPress={() => router.push('/notifications')}

@@ -42,6 +42,7 @@ export { StepProgress } from './StepProgress';
 export { Tabs } from './Tabs';
 export { Tag } from './Tag';
 export { Text } from './Text';
+export { Wordmark } from './Wordmark';
 export { Toggle } from './Toggle';
 export { AppleSignInButton } from './AppleSignInButton';
 export { Toast } from './Toast';

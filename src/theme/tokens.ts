@@ -54,6 +54,8 @@ export const palette = {
   red700: '#902822',
   // Not in the design — bright red for unseen-count badges (notification convention).
   alertRed: '#e0443a',
+  // The red of the app icon's E (assets/images/evlore-mark.png).
+  brandRed: '#ad0f12',
 } as const;
 
 /* ── Semantic colours: name = job, not hue ── */
@@ -98,6 +100,7 @@ export const colors = {
   dangerBorder: palette.red400,
   dangerSoft: palette.red100,
   alertBadge: palette.alertRed,
+  brand: palette.brandRed,
 
   markerBorder: palette.neutral500,
   dashedBorder: palette.clay400,
@@ -193,6 +196,9 @@ export const sizes = {
   tabBarCreate: 42,
   progressBar: 4,
   badgeDot: 8,
+  /** Home wordmark: the icon's E, as tall as the Bebas capitals after it (0.7 × font size). */
+  wordmarkMarkHeight: 28,
+  wordmarkMarkWidth: 21,
   avatar: { inline: 16, xs: 30, sm: 32, smd: 40, md: 48, lg: 60, xl: 96, xxl: 132 },
   eventCard: { width: 220, imageHeight: 172 },
   /** ScrollPanel 'half' height: this share of the screen height. */
@@ -305,6 +311,8 @@ export const typography = {
   meta: { fontFamily: fonts.body, fontSize: 10.5, lineHeight: 14 },
   badge: { fontFamily: fonts.bodyBold, fontSize: 10 },
   tabLabel: { fontFamily: fonts.bodyBold, fontSize: 9.5 },
+  /** Home wordmark letters after the E (Bebas capitals are 0.7 of the size: 28 tall). */
+  wordmark: { fontFamily: fonts.title, fontSize: 40, lineHeight: 40, letterSpacing: 1 },
   eyebrow: {
     fontFamily: fonts.bodyBold,
     fontSize: 9.5,
