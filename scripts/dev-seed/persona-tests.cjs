@@ -1188,17 +1188,21 @@ const JPEG = Buffer.from(
     const { data: devInvites2 } = await dev.rpc('get_my_invites');
     check('Once it has ended, someone who went can\'t leave (and the invite leaves Home)', !!leaveEnded && kopiWent?.my_status === 'yes'
       && !(devInvites2 ?? []).some((i) => i.event_id === evLive), errMsg(leaveEnded) || JSON.stringify(kopiWent));
-    // Add someone to an event that's over: Kopi went, so Kopi can add Mei; Arjun (didn't go) can't.
+    // Add someone to an event that's over. Kopi went; Dev follows Kopi; Mei is a stranger to Kopi.
+    const { error: privOff } = await kopi.rpc('add_to_past_event', { p_event: evLive, p_people: [ID.dev] });
+    check('A guest can\'t add people to a private event unless the host lets guests invite', !!privOff, errMsg(privOff));
+    await hall.from('events').update({ allow_guest_invites: true }).eq('id', evLive);
     const { error: notGoer } = await arjun.rpc('add_to_past_event', { p_event: evLive, p_people: [ID.rachel] });
-    const { data: addedN, error: addErr } = await kopi.rpc('add_to_past_event', { p_event: evLive, p_people: [ID.mei] });
+    const { data: addedN, error: addErr } = await kopi.rpc('add_to_past_event', { p_event: evLive, p_people: [ID.dev, ID.mei] });
+    const { data: devAsked } = await dev.rpc('get_past_invite', { p_event: evLive });
     const { data: meiAsked } = await mei.rpc('get_past_invite', { p_event: evLive });
-    const { data: meiNote } = await mei.from('notifications').select('id').eq('type', 'added_to_past_event').eq('related_event_id', evLive);
-    check('After an event, someone who went can add a friend; others can\'t', !!notGoer && !addErr && addedN === 1
-      && !!meiAsked?.added_by && (meiNote ?? []).length === 1, errMsg(addErr) || JSON.stringify({ addedN, meiAsked }));
-    await mei.rpc('answer_past_event', { p_event: evLive, p_went: true });
-    const { data: meiWent } = await mei.rpc('get_event_social', { p_event_id: evLive });
-    const { data: meiAskedAfter } = await mei.rpc('get_past_invite', { p_event: evLive });
-    check('…and once they say they went, it\'s an event they went to', meiWent?.my_status === 'yes' && !meiAskedAfter, JSON.stringify(meiWent));
+    const { data: againN } = await kopi.rpc('add_to_past_event', { p_event: evLive, p_people: [ID.dev] });
+    check('After an event, someone who went can add people they know (not strangers, no repeats); others can\'t', !!notGoer && !addErr
+      && addedN === 1 && !!devAsked?.added_by && !meiAsked && againN === 0, errMsg(addErr) || JSON.stringify({ addedN, devAsked, meiAsked, againN }));
+    await dev.rpc('answer_past_event', { p_event: evLive, p_went: true });
+    const { data: devWent } = await dev.rpc('get_event_social', { p_event_id: evLive });
+    const { data: devAskedAfter } = await dev.rpc('get_past_invite', { p_event: evLive });
+    check('…and once they say they went, it\'s an event they went to', devWent?.my_status === 'yes' && !devAskedAfter, JSON.stringify(devWent));
     const { error: tooEarly } = await hall.rpc('add_to_past_event', { p_event: ev4, p_people: [ID.dev] });
     check('Nobody can be added that way before the event is over', !!tooEarly, errMsg(tooEarly));
     await hall.from('events').delete().eq('id', evLive);
