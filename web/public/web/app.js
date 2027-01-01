@@ -646,6 +646,7 @@
     if (s === 'yes') return 'You’re going.';
     if (s === 'requested') return 'You’ve asked to join. The host will let you know.';
     if (s === 'refused') return 'The host didn’t accept your request this time.';
+    if (s === 'removed') return 'The host took you off the guest list for this event.';
     if (s === 'no') return 'You said you can’t go.';
     return null;
   }
@@ -655,7 +656,7 @@
     var line = statusLine(social);
     var out = h('p', { class: 'error', hidden: true });
     if (line) box.appendChild(h('p', { class: social.my_status === 'yes' ? 'ok' : 'note', text: line }));
-    if (social.my_status === 'refused') return;
+    if (social.my_status === 'refused' || social.my_status === 'removed') return; // neither can rejoin by themselves
     if (!social.rsvp_open) {
       box.appendChild(h('p', { class: 'note', text: 'Replies for this event are closed.' }));
       return;

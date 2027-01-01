@@ -18,22 +18,25 @@
   <meta property="og:image:alt" content="Evlore. Build Your Lore.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/caprasimo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/intertight-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f5ead8; color: #201e1d; font-family: "Figtree", system-ui, sans-serif; text-align: center; padding: 22px; }
-    h1 { margin: 0 0 8px; font: 400 44px "Caprasimo", system-ui, sans-serif; color: #c67139; }
+    /* Same look as the app and /web (web/app.css). */
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: linear-gradient(180deg, #f6b48b, #fddf99) fixed #fcde96; color: #201e1d; font-family: "Figtree", system-ui, sans-serif; text-align: center; padding: 22px; }
+    /* The wordmark: the icon's red E on the letters' baseline, then "vlore". */
+    h1 { margin: 0 0 8px; display: inline-flex; align-items: baseline; gap: 5px; font: 800 60px/1 "Inter Tight", system-ui, sans-serif; color: #ad0f12; }
+    h1 img { height: 44px; width: auto; display: block; }
     p { margin: 0; color: #645c50; }
     .tag { font-size: 18px; }
-    .btn { display: block; max-width: 300px; margin: 28px auto 16px; padding: 14px 18px; border-radius: 999px; background: #ad5c28; color: #fff; font-weight: 700; font-size: 15px; text-decoration: none; }
-    .btn:hover { background: #8c491a; }
+    .btn { display: block; max-width: 300px; margin: 28px auto 16px; padding: 14px 18px; border-radius: 999px; background: #ca3537; color: #f7feee; font-weight: 700; font-size: 15px; text-decoration: none; }
+    .btn:hover { background: #932326; }
     * { box-sizing: border-box; }
     main { width: 100%; }
   </style>
 </head>
 <body>
   <main>
-    <h1>Evlore</h1>
+    <h1 aria-label="Evlore"><img src="/evlore-mark.png" alt=""><span aria-hidden="true">vlore</span></h1>
     <p class="tag">Build Your Lore</p>
     <a class="btn" href="/web">Log in or sign up</a>
     <p>Coming soon to the App Store and Google Play.</p>
