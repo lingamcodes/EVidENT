@@ -91,7 +91,7 @@ export function InviteCard({
     <View style={styles.card}>
       {deadline && (
         <View style={[styles.deadline, deadline.urgent && styles.deadlineUrgent, deadline.closed && styles.deadlineClosed]}>
-          <Text variant="small" tone={deadline.closed ? 'muted' : deadline.urgent ? 'danger' : 'accent'} numberOfLines={1}>
+          <Text variant="small" tone={deadline.closed ? 'muted' : 'onAccent'} numberOfLines={1}>
             {deadline.label}
           </Text>
         </View>
@@ -152,8 +152,9 @@ export function InviteCard({
 }
 
 const styles = StyleSheet.create({
-  deadline: { paddingVertical: spacing.xs + 2, paddingHorizontal: spacing.md + 2, backgroundColor: colors.accentSoft },
-  deadlineUrgent: { backgroundColor: colors.dangerSoft },
+  // The theme's red strip with cream text; the heavier maroon once it's close (urgent).
+  deadline: { paddingVertical: spacing.xs + 2, paddingHorizontal: spacing.md + 2, backgroundColor: colors.accent },
+  deadlineUrgent: { backgroundColor: colors.danger },
   deadlineClosed: { backgroundColor: colors.surfaceSunken },
   card: {
     borderRadius: radii.lg,
