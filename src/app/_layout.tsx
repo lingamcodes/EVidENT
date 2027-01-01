@@ -1,3 +1,4 @@
+import { BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue';
 import { Caprasimo_400Regular } from '@expo-google-fonts/caprasimo';
 import { Figtree_400Regular, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
 import { useFonts } from 'expo-font';
@@ -16,6 +17,7 @@ SplashScreen.preventAutoHideAsync();
 
 function RootLayout() {
   const [fontsLoaded] = useFonts({
+    BebasNeue_400Regular,
     Caprasimo_400Regular,
     Figtree_400Regular,
     Figtree_600SemiBold,

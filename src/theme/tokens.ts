@@ -260,6 +260,8 @@ export const shadows = {
 /* ── Typography ── */
 export const fonts = {
   heading: 'Caprasimo_400Regular',
+  /** Bebas Neue (capitals only, narrow): the two big title styles. */
+  title: 'BebasNeue_400Regular',
   body: 'Figtree_400Regular',
   bodySemiBold: 'Figtree_600SemiBold',
   bodyBold: 'Figtree_700Bold',
@@ -270,8 +272,9 @@ export const fonts = {
  * restyling a preset here updates every screen that uses it.
  */
 export const typography = {
-  display: { fontFamily: fonts.heading, fontSize: 34, lineHeight: 36 },
-  title: { fontFamily: fonts.heading, fontSize: 27, lineHeight: 29 },
+  // Bebas Neue is narrower and shorter than Caprasimo at the same size, so these are bigger.
+  display: { fontFamily: fonts.title, fontSize: 44, lineHeight: 44, letterSpacing: 0.5 },
+  title: { fontFamily: fonts.title, fontSize: 36, lineHeight: 36, letterSpacing: 0.5 },
   heading: { fontFamily: fonts.heading, fontSize: 21, lineHeight: 24 },
   cardTitle: { fontFamily: fonts.heading, fontSize: 15.5, lineHeight: 17 },
   dialogTitle: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 24 },
