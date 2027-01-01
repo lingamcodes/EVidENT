@@ -7,7 +7,7 @@ export function Wordmark() {
   return (
     <View style={styles.row} accessible accessibilityRole="header" accessibilityLabel="Evlore">
       <Image source={require('@/assets/images/evlore-mark.png')} style={styles.mark} resizeMode="contain" />
-      <Text style={styles.letters}>VLORE</Text>
+      <Text style={styles.letters}>vlore</Text>
     </View>
   );
 }

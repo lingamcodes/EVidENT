@@ -265,9 +265,10 @@ export const shadows = {
 
 /* ── Typography ── */
 export const fonts = {
-  heading: 'Caprasimo_400Regular',
-  /** Bebas Neue (capitals only, narrow): the two big title styles. */
-  title: 'BebasNeue_400Regular',
+  /** Butler Bold (Fabian De Smet, free licence: assets/fonts/Butler-EULA.pdf; credited in
+   *  Settings → About). Every heading style uses it. */
+  heading: 'Butler-Bold',
+  title: 'Butler-Bold',
   body: 'Figtree_400Regular',
   bodySemiBold: 'Figtree_600SemiBold',
   bodyBold: 'Figtree_700Bold',
@@ -278,9 +279,8 @@ export const fonts = {
  * restyling a preset here updates every screen that uses it.
  */
 export const typography = {
-  // Bebas Neue is narrower and shorter than Caprasimo at the same size, so these are bigger.
-  display: { fontFamily: fonts.title, fontSize: 44, lineHeight: 44, letterSpacing: 0.5 },
-  title: { fontFamily: fonts.title, fontSize: 36, lineHeight: 36, letterSpacing: 0.5 },
+  display: { fontFamily: fonts.title, fontSize: 36, lineHeight: 40 },
+  title: { fontFamily: fonts.title, fontSize: 29, lineHeight: 33 },
   heading: { fontFamily: fonts.heading, fontSize: 21, lineHeight: 24 },
   cardTitle: { fontFamily: fonts.heading, fontSize: 15.5, lineHeight: 17 },
   dialogTitle: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 24 },
@@ -311,8 +311,8 @@ export const typography = {
   meta: { fontFamily: fonts.body, fontSize: 10.5, lineHeight: 14 },
   badge: { fontFamily: fonts.bodyBold, fontSize: 10 },
   tabLabel: { fontFamily: fonts.bodyBold, fontSize: 9.5 },
-  /** Home wordmark letters after the E (Bebas capitals are 0.7 of the size: 28 tall). */
-  wordmark: { fontFamily: fonts.title, fontSize: 40, lineHeight: 40, letterSpacing: 1 },
+  /** Home wordmark letters after the E (Butler capitals are 0.7 of the size: 28 tall). */
+  wordmark: { fontFamily: fonts.title, fontSize: 40, lineHeight: 44 },
   eyebrow: {
     fontFamily: fonts.bodyBold,
     fontSize: 9.5,

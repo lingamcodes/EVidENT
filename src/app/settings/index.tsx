@@ -163,6 +163,8 @@ export default function SettingsScreen() {
           <ListRow label="Terms of Service" onPress={() => openPage('/terms')} />
           <ListRow label="Privacy Policy" onPress={() => openPage('/privacy')} divided />
           <ListRow label="Version" detail={Constants.expoConfig?.version ?? '—'} divided />
+          {/* The font's licence asks for a credit and a link (assets/fonts/Butler-EULA.pdf). */}
+          <ListRow label="Font: Butler by Fabian De Smet" detail="fabiandesmet.com" onPress={() => WebBrowser.openBrowserAsync('https://www.fabiandesmet.com')} divided />
           {__DEV__ && (
             <ListRow label="Developer: components gallery" onPress={() => router.push('/dev-components')} divided />
           )}
