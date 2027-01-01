@@ -2,21 +2,14 @@ import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
-import { requireOptionalNativeModule } from 'expo';
-import Animated, { Easing, FadeOut, Keyframe } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 
 import { colors } from '@/theme/tokens';
 
+import { IntroAnimation } from './IntroAnimation';
+
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
-
-// The opening video needs the video player, which builds made before it was added don't
-// have: there the old fade plays instead (requiring expo-video there would crash).
-const IntroVideo: typeof import('./IntroVideo').IntroVideo | null = requireOptionalNativeModule('ExpoVideo')
-  ? require('./IntroVideo').IntroVideo
-  : null;
-if (__DEV__ && !IntroVideo) console.warn('Opening video skipped: this app has no video player (it needs a new build).');
 
 export function AnimatedSplashOverlay() {
   const [animate, setAnimate] = useState(false);
@@ -24,48 +17,17 @@ export function AnimatedSplashOverlay() {
 
   if (!visible) return null;
 
-  const splashKeyframe = new Keyframe({
-    0: {
-      transform: [{ scale: 1 }],
-      opacity: 1,
-    },
-    20: {
-      opacity: 1,
-    },
-    70: {
-      opacity: 0,
-      easing: Easing.elastic(0.7),
-    },
-    100: {
-      opacity: 0,
-      transform: [{ scale: 1 }],
-      easing: Easing.elastic(0.7),
-    },
-  });
-
   const image = <Image style={styles.splashImage} source={require('@/assets/images/evlore-splash.png')} />;
 
-  if (animate && IntroVideo) {
+  if (animate) {
     return (
-      <Animated.View exiting={FadeOut.duration(DURATION / 2)} style={styles.splashOverlay}>
-        {image}
-        <IntroVideo onDone={() => setVisible(false)} />
-      </Animated.View>
+      <IntroAnimation onDone={() => setVisible(false)}>
+        <View style={styles.splashOverlay}>{image}</View>
+      </IntroAnimation>
     );
   }
 
-  return animate ? (
-    <Animated.View
-      entering={splashKeyframe.duration(DURATION).withCallback((finished) => {
-        'worklet';
-        if (finished) {
-          scheduleOnRN(setVisible, false);
-        }
-      })}
-      style={styles.splashOverlay}>
-      {image}
-    </Animated.View>
-  ) : (
+  return (
     <View
       onLayout={() => {
         SplashScreen.hideAsync().finally(() => {
