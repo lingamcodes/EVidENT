@@ -1,3 +1,4 @@
+import { useNavigationState } from 'expo-router/react-navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import MapView, { Marker, type MapMarker } from 'react-native-maps';
@@ -67,9 +68,17 @@ export function PlannerMap({ month, events, onOpenEvent }: Props) {
     markerRefs.current.get(e.id)?.showCallout();
   };
 
-  // Frame the day's pins whenever the day changes.
-  const pinKey = pins.map((p) => p.id).join(',');
+  // react-native-maps 1.29.11 on iOS redraws a hidden map without its pins when it's shown
+  // again (their issue #6053), so leaving the Planner tab swaps in a fresh map.
+  // The cleanup also runs when screens stacked on top hide this one.
+  const tabShown = useNavigationState((s) => s.routes[s.index]?.name === 'planner');
+  const [mapKey, setMapKey] = useState(0);
   useEffect(() => {
+    if (!tabShown) return;
+    return () => setMapKey((k) => k + 1);
+  }, [tabShown]);
+
+  const framePins = () => {
     const coords = pins.map((p) => ({ latitude: p.lat!, longitude: p.lng! }));
     if (coords.length > 1) {
       mapRef.current?.fitToCoordinates(coords, {
@@ -79,7 +88,10 @@ export function PlannerMap({ month, events, onOpenEvent }: Props) {
     } else {
       mapRef.current?.animateToRegion(coords[0] ? singleSpotRegion(coords[0]) : SINGAPORE_REGION);
     }
-  }, [pinKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+  // Frame the day's pins whenever the day changes (and when a map first appears: onMapReady).
+  const pinKey = pins.map((p) => p.id).join(',');
+  useEffect(framePins, [pinKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = (dir: number) => {
     if (!current || !days.length) return;
@@ -90,7 +102,14 @@ export function PlannerMap({ month, events, onOpenEvent }: Props) {
 
   return (
     <View style={styles.fill}>
-      <MapView ref={mapRef} style={StyleSheet.absoluteFill} initialRegion={SINGAPORE_REGION} toolbarEnabled={false}>
+      <MapView
+        key={mapKey}
+        ref={mapRef}
+        style={StyleSheet.absoluteFill}
+        initialRegion={SINGAPORE_REGION}
+        onMapReady={framePins}
+        toolbarEnabled={false}
+      >
         {pins.map((e) => {
           const n = dayEvents.indexOf(e) + 1;
           return (
