@@ -28,7 +28,7 @@ a { color: var(--accent-pressed); }
 .link { background: none; border: 0; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }
 
 main { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: 8px var(--gutter) 40px; display: flex; flex-direction: column; gap: 18px; }
-.foot { text-align: center; font-size: 13px; color: var(--subtle); padding: 16px 0 calc(20px + env(safe-area-inset-bottom)); }
+.foot { text-align: center; font-size: 13px; line-height: 1.8; color: var(--subtle); padding: 16px 0 calc(20px + env(safe-area-inset-bottom)); }
 .foot a { color: var(--subtle); }
 
 h1 { margin: 0; font: 800 32px/1.08 var(--heading); }
